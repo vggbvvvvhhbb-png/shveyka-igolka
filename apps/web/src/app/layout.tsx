@@ -27,9 +27,9 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="ru">
-      <body className="antialiased flex flex-col min-h-screen text-stone-800">
+      <body className="antialiased flex flex-col min-h-screen">
         <Header />
-        <main className="max-w-5xl mx-auto px-4 py-8 w-full flex-1">{children}</main>
+        <main className="max-w-[1440px] mx-auto px-4 py-6 w-full flex-1">{children}</main>
         <Footer />
         {/* Service worker: офлайн-каталог. Работает только в production. */}
         <RegisterSW />
