@@ -1,31 +1,19 @@
 import Link from "next/link";
-import { AnatomyStory } from "@/components/AnatomyStory";
-import { AtlasPlate } from "@/components/AtlasPlate";
-import { IntroFilm } from "@/components/IntroFilm";
 
-/**
- * Главная — «Табл. I. Швейка».
- *
- * Плита-инфографика: титульный ряд, ряд из трёх колонок вокруг рисунка
- * машины, схема процесса, «что умеет Швейка», скролл-история «Анатомия» и
- * полоса-переход к помощнику.
- */
-
-/** Разделы справочника: иконка в круге, название зелёным, строка и ссылка. */
 const sections = [
   {
     title: "Ткани",
     description: "35 тканей с описанием, настройками машины и советами по работе.",
     href: "/fabrics",
     linkText: "Посмотреть каталог →",
-    icon: "fabric" as const,
+    active: true,
   },
   {
     title: "Швы",
     description: "16 швов с пошаговой инструкцией: от прямой строчки до подгибки.",
     href: "/seams",
     linkText: "Посмотреть каталог →",
-    icon: "seam" as const,
+    active: true,
   },
   {
     title: "Проекты",
@@ -33,192 +21,124 @@ const sections = [
       "6 готовых проектов — от наволочки до постельного комплекта. С расчётом расхода ткани.",
     href: "/projects",
     linkText: "Посмотреть каталог →",
-    icon: "project" as const,
+    active: true,
+  },
+  {
+    title: "Помощник Швейка",
+    description:
+      "AI-консультант ответит на вопросы по шитью и поможет выбрать ткань по каталогу Швейки.",
+    href: "/assistant",
+    linkText: "Спросить →",
+    active: true,
   },
 ];
 
-/** Плотность ткани: четыре класса, как цветовая классификация кружками. */
-const density = [
-  { label: "Лёгкая", filled: 1 },
-  { label: "Средняя", filled: 2 },
-  { label: "Плотная", filled: 3 },
-  { label: "Очень плотная", filled: 4 },
+const calculators = [
+  {
+    title: "Раскрой",
+    description: "Сколько метров ткани брать и какая ширина рулона выгоднее.",
+    href: "/calculator",
+  },
+  {
+    title: "Выгода",
+    description: "Своё изделие против цены в магазине: полная себестоимость.",
+    href: "/profit",
+  },
+  {
+    title: "Аналог ткани",
+    description: "Подберём похожую ткань подешевле и покажем отличия.",
+    href: "/analog",
+  },
+  {
+    title: "Фурнитура",
+    description: "Список покупок: пуговицы, молнии, нитки и резинки.",
+    href: "/hardware",
+  },
+  {
+    title: "Уход",
+    description: "Инструкция по уходу по составу ткани — как на бирке.",
+    href: "/care",
+  },
 ];
-
-/** Путь от ткани до изделия — пять шагов, соединённых пунктирной нитью. */
-const steps = [
-  { title: "Выбор ткани" },
-  { title: "Раскрой" },
-  { title: "Строчка" },
-  { title: "Утюжка" },
-  { title: "Готово" },
-];
-
-/** Что умеет Швейка — четыре колонки. */
-const abilities = [
-  { title: "Первое", text: "Подобрать ткань по каталогу: состав, плетение и плотность." },
-  { title: "Второе", text: "Настроить машину: игла, длина стежка, натяжение, лапка." },
-  { title: "Третье", text: "Рассчитать расход ткани на раскрой — с запасом на припуски." },
-  { title: "Четвёртое", text: "Узнать уход «как на бирке, только подробнее»." },
-];
-
-/** Иконки разделов: тонкие линии, как на всей плите. */
-function SectionIcon({ name }: { name: (typeof sections)[number]["icon"] }) {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" aria-hidden="true">
-      <g stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
-        {name === "fabric" && (
-          <>
-            <rect x="4" y="5" width="16" height="14" rx="1" />
-            <path d="M4 10.5h16M9 5v14M15 5v14" />
-          </>
-        )}
-        {name === "seam" && (
-          <>
-            <path d="M3 12h4l2-4 2.5 8 2.5-6 2 2h5" />
-            <path d="M20 4v4l-2.5-1.5" />
-          </>
-        )}
-        {name === "project" && (
-          <>
-            <path d="M6 4h8l4 4v12H6z" />
-            <path d="M14 4v4h4" />
-            <path d="M9 12h6M9 15.5h4" strokeDasharray="2 2" />
-          </>
-        )}
-      </g>
-    </svg>
-  );
-}
 
 export default function HomePage() {
   return (
-    <>
-      {/* Заставка: раз за сессию, поверх всей страницы. */}
-      <IntroFilm />
-
-      <div className="space-y-12">
-        {/* РЯД A — титул и разделы справочника */}
-        <section className="border-b border-hair pb-10 pt-6 text-center">
-          <p className="plate-label justify-center">Табл. I</p>
-
-          <h1 className="title-write mt-4 font-title text-6xl font-black text-green md:text-8xl">
-            Швейка
-          </h1>
-
-          <p className="plate-latin mt-3">Acus et Filum · Ars sartoria domestica</p>
-
-          <p className="mx-auto mt-4 max-w-2xl text-lg leading-relaxed text-ink-2">
+    <div className="space-y-10">
+      {/* Hero */}
+      <section className="grid gap-10 py-8 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="space-y-4 text-center lg:text-left">
+          <h1 className="text-4xl font-bold text-stone-900">Швейка</h1>
+          <p className="text-lg text-stone-600 max-w-2xl mx-auto lg:mx-0 leading-relaxed">
             Справочник по тканям, швам и проектам — всё для шитья на домашней машине.
           </p>
-
-          <div className="mt-7">
+          <div>
             <Link
               href="/start"
-              className="inline-block rounded-plate bg-thread px-6 py-2.5 font-medium text-paper-hi transition-colors hover:bg-thread-2"
+              className="inline-block rounded-lg bg-stone-900 px-5 py-2.5 font-medium text-white hover:bg-stone-700"
             >
               С чего начать
             </Link>
           </div>
+        </div>
 
-          <div className="mt-10 grid grid-cols-1 gap-4 sm:grid-cols-3">
-            {sections.map((s) => (
-              <div key={s.title} className="card-plate flex flex-col items-start p-6">
-                <span className="atlas-calc__icon mb-3">
-                  <SectionIcon name={s.icon} />
-                </span>
-                <h2 className="font-title text-2xl font-bold text-green">{s.title}</h2>
-                <p className="mt-2 flex-1 leading-relaxed text-ink-2">{s.description}</p>
-                <Link
-                  href={s.href}
-                  className="stitch-link mt-4 inline-flex items-center gap-1 font-medium"
-                >
-                  {s.linkText}
-                </Link>
-              </div>
-            ))}
-          </div>
-        </section>
+        {/* Гербарный образец — единственная картинка на сайте. */}
+        <figure className="mx-auto w-40 sm:w-52 lg:w-56 print:hidden">
+          <img
+            src="/images/oxeye-daisy.jpg"
+            alt="Гербарный рисунок нивяника: белый цветок с жёлтой сердцевиной, два бутона и зелёные листья на тёмном фоне"
+            width={760}
+            height={1018}
+            decoding="async"
+            className="w-full rounded-xl border border-stone-200 shadow-sm"
+          />
+          <figcaption className="mt-2 text-center text-xs text-stone-500">
+            Нивяник обыкновенный — гербарный образец
+          </figcaption>
+        </figure>
+      </section>
 
-        {/* РЯД B — плита в три колонки вокруг рисунка машины */}
-        <AtlasPlate />
-
-        {/* РЯД C — схема процесса и плотность ткани */}
-        <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-          <div>
-            <h2 className="plate-label drip mb-5">От ткани до изделия</h2>
-            <div className="relative">
-              {/* Пунктирная нить соединяет шаги — как строчка на ткани. */}
-              <div
-                className="absolute left-[10%] right-[10%] top-1/2 hidden border-t border-dashed border-thread sm:block"
-                aria-hidden="true"
-              />
-              <ol className="relative grid grid-cols-2 gap-4 sm:grid-cols-5">
-                {steps.map((step, index) => (
-                  <li
-                    key={step.title}
-                    className="rounded-plate border border-hair bg-paper-hi p-3 text-center"
-                  >
-                    <span className="font-latin text-lg italic text-thread">
-                      {index + 1}. {step.title}
-                    </span>
-                  </li>
-                ))}
-              </ol>
-            </div>
-          </div>
-
-          <aside>
-            <h2 className="plate-label drip mb-3">Плотность ткани</h2>
-            <ul className="space-y-2">
-              {density.map((item) => (
-                <li key={item.label} className="flex items-center gap-3">
-                  <span className="flex gap-1" aria-hidden="true">
-                    {[0, 1, 2, 3].map((i) => (
-                      <span
-                        key={i}
-                        className={`h-3 w-3 rounded-full border ${
-                          i < item.filled ? "border-gold bg-gold" : "border-hair-2 bg-transparent"
-                        }`}
-                      />
-                    ))}
-                  </span>
-                  <span className="text-sm text-ink-2">{item.label}</span>
-                </li>
-              ))}
-            </ul>
-          </aside>
-        </section>
-
-        {/* РЯД D — что умеет Швейка */}
-        <section>
-          <h2 className="plate-label drip mb-5">Что умеет Швейка</h2>
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            {abilities.map((item) => (
-              <div key={item.title} className="card-plate p-5">
-                <span className="font-latin text-lg italic text-thread">{item.title}</span>
-                <p className="mt-2 leading-relaxed text-ink-2">{item.text}</p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Скролл-история «Анатомия»: восемь деталей машины одна за другой */}
-        <AnatomyStory />
-
-        {/* Переход к помощнику */}
-        <section className="flex flex-col items-start justify-between gap-4 rounded-plate border border-hair bg-paper-hi px-6 py-5 sm:flex-row sm:items-center">
-          <p className="max-w-xl leading-relaxed text-ink-2">
-            Помощник отвечает по каталогу Швейки: по ткани, по шву, по настройкам машины.
-          </p>
-          <Link
-            href="/assistant"
-            className="inline-flex shrink-0 items-center gap-2 rounded-plate bg-thread px-5 py-2 font-medium text-paper-hi transition-colors hover:bg-thread-2"
+      {/* Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        {sections.map((s) => (
+          <div
+            key={s.title}
+            className="rounded-2xl border border-stone-200 bg-white p-6 flex flex-col gap-3 transition-colors hover:bg-stone-50"
           >
-            Спросить помощника
-          </Link>
-        </section>
-      </div>
-    </>
+            <h2 className="text-xl font-semibold text-stone-900">{s.title}</h2>
+            <p className="text-stone-600 leading-relaxed flex-1">{s.description}</p>
+            {s.active && s.href ? (
+              <Link
+                href={s.href}
+                className="text-stone-800 font-medium hover:text-stone-600 inline-flex items-center gap-1"
+              >
+                {s.linkText}
+              </Link>
+            ) : (
+              <span className="text-stone-500 inline-flex items-center gap-1">{s.linkText}</span>
+            )}
+          </div>
+        ))}
+      </section>
+
+      {/* Калькуляторы */}
+      <section className="space-y-4">
+        <div className="space-y-1">
+          <h2 className="text-2xl font-semibold text-stone-900">Калькуляторы</h2>
+          <p className="text-stone-600">Считают сами — помощник зовётся, если нужно уточнить.</p>
+        </div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          {calculators.map((c) => (
+            <Link
+              key={c.href}
+              href={c.href}
+              className="rounded-2xl border border-stone-200 bg-white p-5 flex flex-col gap-2 transition-colors hover:bg-stone-50"
+            >
+              <span className="text-lg font-semibold text-stone-900">{c.title}</span>
+              <span className="text-stone-600 leading-relaxed">{c.description}</span>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </div>
   );
 }

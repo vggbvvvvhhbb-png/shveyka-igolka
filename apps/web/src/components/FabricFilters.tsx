@@ -77,7 +77,7 @@ export function FabricFilters() {
           value={q}
           onChange={(e) => setQ((e.currentTarget as unknown as HTMLInputElement).value)}
           placeholder="Найти ткань…"
-          className="w-full rounded-plate border border-hair-2 bg-paper-hi px-4 py-2 text-base text-ink placeholder:text-ink-3 focus:ring-2 focus:ring-hair-2"
+          className="w-full rounded-xl border border-stone-300 bg-white px-4 py-2 text-base text-stone-800 placeholder:text-stone-400 focus:outline-none focus:ring-2 focus:ring-stone-300"
         />
       </div>
 
@@ -87,7 +87,7 @@ export function FabricFilters() {
           onChange={(e) =>
             updateParams({ category: (e.currentTarget as unknown as HTMLSelectElement).value })
           }
-          className="rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink focus:ring-2 focus:ring-hair-2"
+          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-base text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-300"
         >
           {categoryOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -101,7 +101,7 @@ export function FabricFilters() {
           onChange={(e) =>
             updateParams({ weight: (e.currentTarget as unknown as HTMLSelectElement).value })
           }
-          className="rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink focus:ring-2 focus:ring-hair-2"
+          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-base text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-300"
         >
           {weightOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -115,7 +115,7 @@ export function FabricFilters() {
           onChange={(e) =>
             updateParams({ stretch: (e.currentTarget as unknown as HTMLSelectElement).value })
           }
-          className="rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink focus:ring-2 focus:ring-hair-2"
+          className="rounded-xl border border-stone-300 bg-white px-3 py-2 text-base text-stone-800 focus:outline-none focus:ring-2 focus:ring-stone-300"
         >
           {stretchOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -131,7 +131,7 @@ export function FabricFilters() {
             setQ("");
             router.replace(pathname, { scroll: false });
           }}
-          className="rounded-plate border border-hair-2 px-4 py-2 text-base text-ink-2 hover:bg-wash transition-colors"
+          className="rounded-xl border border-stone-300 px-4 py-2 text-base text-stone-600 hover:bg-stone-100 transition-colors"
         >
           Сбросить фильтры
         </button>
