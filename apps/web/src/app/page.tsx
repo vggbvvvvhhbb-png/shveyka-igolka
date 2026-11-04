@@ -2,13 +2,14 @@ import Link from "next/link";
 import { AnatomyStory } from "@/components/AnatomyStory";
 import { AtlasPlate } from "@/components/AtlasPlate";
 import { IntroFilm } from "@/components/IntroFilm";
+import { SpecimenPlate } from "@/components/SpecimenPlate";
 
 /**
  * Главная — «Табл. I. Швейка».
  *
  * Плита-инфографика: титульный ряд, ряд из трёх колонок вокруг рисунка
- * машины, схема процесса, «что умеет Швейка», скролл-история «Анатомия» и
- * полоса-переход к помощнику.
+ * машины, плита образцов, схема процесса, «что умеет Швейка», скролл-история
+ * «Анатомия» и полоса-переход к помощнику.
  */
 
 /** Разделы справочника: иконка в круге, название зелёным, строка и ссылка. */
@@ -94,6 +95,9 @@ function SectionIcon({ name }: { name: (typeof sections)[number]["icon"] }) {
 export default function HomePage() {
   return (
     <>
+      {/* Лист заставки везём заранее: он на критическом пути первой отрисовки. */}
+      <link rel="preload" as="image" href="/specimens/herbarium-intro.webp" fetchPriority="high" />
+
       {/* Заставка: раз за сессию, поверх всей страницы. */}
       <IntroFilm />
 
@@ -142,6 +146,9 @@ export default function HomePage() {
 
         {/* РЯД B — плита в три колонки вокруг рисунка машины */}
         <AtlasPlate />
+
+        {/* РЯД B2 — плита образцов: живой цветок и снимки инструментов */}
+        <SpecimenPlate />
 
         {/* РЯД C — схема процесса и плотность ткани */}
         <section className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">

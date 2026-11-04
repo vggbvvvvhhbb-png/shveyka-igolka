@@ -23,3 +23,5 @@ catalog:
   '@types/qrcode': ^1.5.6
   dotenv: ^16.4.0
   tsx: ^4.23.15
+  three: ^0.187.0
+  '@types/three': ^0.187.0

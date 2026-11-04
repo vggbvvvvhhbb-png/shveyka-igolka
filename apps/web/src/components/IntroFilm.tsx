@@ -197,52 +197,66 @@ export function IntroFilm() {
     >
       <div className="intro-stage">
         <svg className="intro-sheet" viewBox="0 0 320 420" fill="none" aria-hidden="true">
+          <defs>
+            <clipPath id="intro-sheet-clip">
+              <path d="M24 16C68 8 118 18 166 12c48-6 94 4 130-2l2 388c-40 8-86-2-136 6-50 7-96-4-140 2Z" />
+            </clipPath>
+          </defs>
+
+          {/* Тень листа. */}
           <path
             className="intro-sheet__back"
             d="M24 16C68 8 118 18 166 12c48-6 94 4 130-2l2 388c-40 8-86-2-136 6-50 7-96-4-140 2Z"
           />
+
+          {/* Бумага: пока картинка не приехала, остаётся чистый лист. */}
           <path
             className="intro-sheet__paper"
             d="M24 16C68 8 118 18 166 12c48-6 94 4 130-2l2 388c-40 8-86-2-136 6-50 7-96-4-140 2Z"
           />
 
-          <g className="intro-sheet__rules">
-            <line x1="44" y1="86" x2="278" y2="86" />
-            <line x1="44" y1="126" x2="278" y2="126" />
-            <line x1="44" y1="166" x2="278" y2="166" />
-            <line x1="44" y1="206" x2="278" y2="206" />
-            <line x1="44" y1="330" x2="278" y2="330" />
-            <line x1="44" y1="370" x2="278" y2="370" />
+          {/* Гербарный лист: рисунок ромашки с катушкой и сантиметровой лентой. */}
+          <g clipPath="url(#intro-sheet-clip)">
+            <image
+              className="intro-sheet__plate"
+              href="/specimens/herbarium-intro.webp"
+              x="0"
+              y="0"
+              width="320"
+              height="420"
+              preserveAspectRatio="xMidYMid slice"
+            />
           </g>
 
-          {/* Строчка: машина шьёт по листу. */}
+          {/* Кромка листа поверх рисунка: лист лежит слегка неровно. */}
           <path
-            className="intro-stitch"
-            d="M48 290C72 287 100 278 124 278c28 0 52 12 82 18 26 5 50-4 74-16"
+            className="intro-sheet__edge"
+            d="M24 16C68 8 118 18 166 12c48-6 94 4 130-2l2 388c-40 8-86-2-136 6-50 7-96-4-140 2Z"
           />
 
+          {/* Строчка по венчику: цветок пришивают к ткани. */}
+          <ellipse className="intro-stitch" cx="152" cy="84" rx="78" ry="67" />
+
+          {/* Выноски на предметах: венчик, катушка, сантиметровая лента. */}
           <g className="intro-callouts">
             <g className="intro-callout intro-callout--1">
-              <path className="intro-callout__leader" d="M74 285 44 224" />
-              <circle className="intro-callout__dot" cx="74" cy="285" r="2.6" />
-              <circle className="intro-callout__ring" cx="74" cy="285" r="10" />
-              <text className="intro-callout__num" x="74" y="285">
+              <circle className="intro-callout__dot" cx="158" cy="89" r="2.6" />
+              <circle className="intro-callout__ring" cx="158" cy="89" r="10" />
+              <text className="intro-callout__num" x="158" y="89">
                 1
               </text>
             </g>
             <g className="intro-callout intro-callout--2">
-              <path className="intro-callout__leader" d="M148 281 138 206" />
-              <circle className="intro-callout__dot" cx="148" cy="281" r="2.6" />
-              <circle className="intro-callout__ring" cx="148" cy="281" r="10" />
-              <text className="intro-callout__num" x="148" y="281">
+              <circle className="intro-callout__dot" cx="55" cy="340" r="2.6" />
+              <circle className="intro-callout__ring" cx="55" cy="340" r="10" />
+              <text className="intro-callout__num" x="55" y="340">
                 2
               </text>
             </g>
             <g className="intro-callout intro-callout--3">
-              <path className="intro-callout__leader" d="M225 297 256 230" />
-              <circle className="intro-callout__dot" cx="225" cy="297" r="2.6" />
-              <circle className="intro-callout__ring" cx="225" cy="297" r="10" />
-              <text className="intro-callout__num" x="225" y="297">
+              <circle className="intro-callout__dot" cx="256" cy="371" r="2.6" />
+              <circle className="intro-callout__ring" cx="256" cy="371" r="10" />
+              <text className="intro-callout__num" x="256" y="371">
                 3
               </text>
             </g>

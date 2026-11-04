@@ -194,3 +194,140 @@
     display: none;
   }
 }
+
+/* ==========================================================================
+   Плита образцов: живой цветок и плоские снимки инструментов.
+
+   Тёмная подложка живой ячейки — #111d16: ровно тот цвет, что у фона
+   рисунка ромашки, поэтому постер и трёхмерная сцена совпадают без шва.
+   ========================================================================== */
+
+.specimen-plate {
+  border-top: 1px solid var(--hair);
+  padding-top: 2.5rem;
+}
+
+.specimen-plate__head {
+  margin-bottom: 1.75rem;
+}
+
+.specimen-plate__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.5rem;
+}
+
+@media (min-width: 900px) {
+  .specimen-plate__body {
+    grid-template-columns: minmax(0, 4fr) minmax(0, 8fr);
+    gap: 2rem;
+    align-items: start;
+  }
+}
+
+/* Сетка плоских образцов: два столбца на телефоне, три на плите. */
+.specimen-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1.25rem;
+}
+
+@media (min-width: 900px) {
+  .specimen-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.specimen-cell {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  margin: 0;
+}
+
+/* Окно образца: рамка и снимок, заполняющий её целиком. */
+.specimen-cell__frame {
+  position: relative;
+  overflow: hidden;
+  aspect-ratio: 4 / 3;
+  border: 1px solid var(--hair);
+  border-radius: var(--radius-plate);
+  background: var(--paper-hi);
+}
+
+.specimen-cell__frame img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Живая ячейка: тёмная подложка, цветок растёт вверх — рамка вертикальная. */
+.specimen-cell--hero .specimen-cell__frame {
+  aspect-ratio: 3 / 4;
+  background: #111d16;
+  border-color: #111d16;
+}
+
+.specimen-cell__caption {
+  padding-top: 0.6rem;
+}
+
+.specimen-cell__latin {
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-size: 0.95rem;
+  color: var(--thread);
+}
+
+.specimen-cell__title {
+  margin-top: 0.1rem;
+  font-family: var(--font-title);
+  font-weight: 700;
+  font-size: 1.05rem;
+  color: var(--green);
+}
+
+.specimen-cell__note {
+  margin-top: 0.3rem;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+
+/* Поворотка: постер и сцена лежат друг на друге, постер гаснет. */
+.specimen-turntable {
+  position: relative;
+  width: 100%;
+  height: 100%;
+}
+
+.specimen-turntable__canvas,
+.specimen-turntable__poster {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+/* Рисунок вписывается целиком: полей не видно, подложка под ними та же. */
+.specimen-turntable .specimen-turntable__poster {
+  object-fit: contain;
+  background: #111d16;
+  transition: opacity var(--t-ui) var(--ease-ink);
+}
+
+.specimen-turntable .specimen-turntable__poster[data-hidden] {
+  opacity: 0;
+}
+
+/* На бумаге печатаем плоский образец: трёхмерная сцена не печатается. */
+@media print {
+  .specimen-turntable__canvas {
+    display: none !important;
+  }
+
+  .specimen-turntable__poster {
+    opacity: 1 !important;
+  }
+}

@@ -1,4 +1,4 @@
-/* Короткий титульный лист: нить, выноски, название, разворот. */
+/* Заставка: гербарный лист, строчка по венчику, выноски и название. */
 .intro-film {
   --intro-paper: #f7f3e8;
   --intro-paper-hi: #fffdf6;
@@ -21,59 +21,107 @@
   animation: intro-close 1900ms linear forwards;
 }
 html[data-intro="off"] .intro-film { display: none; }
-.intro-stage { position: relative; display: grid; place-items: center; }
-.intro-sheet { width: min(72vw, 21rem); height: auto; animation: intro-paper 1900ms var(--ease-ink) both; }
+
+/* Лист и название стоят столбиком: рисунок не спорит с заголовком. */
+.intro-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4rem;
+}
+
+.intro-sheet {
+  width: min(58vw, 18rem, 40vh);
+  height: auto;
+  animation: intro-paper 1900ms var(--ease-ink) both;
+}
+
 .intro-sheet__back { fill: var(--intro-hair); transform: translate(5px, 6px); }
-.intro-sheet__paper { fill: var(--intro-paper-hi); stroke: var(--intro-hair-2); stroke-width: 1; }
-.intro-sheet__rules line { stroke: var(--intro-hair); stroke-width: 1; }
+.intro-sheet__paper { fill: var(--intro-paper-hi); }
+.intro-sheet__edge { fill: none; stroke: var(--intro-hair-2); stroke-width: 1; }
+
+/* Рисунок проступает, когда приедет; до этого видно чистую бумагу. */
+.intro-sheet__plate { opacity: 0; animation: intro-plate 420ms var(--ease-ink) forwards; }
+
 .intro-stitch {
-  fill: none; stroke: var(--intro-thread); stroke-width: 3.2; stroke-dasharray: 7 9;
+  fill: none;
+  stroke: var(--intro-thread);
+  stroke-width: 3.2;
+  stroke-dasharray: 7 9;
   animation: intro-draw 1900ms var(--ease-ink) both;
 }
+
 .intro-callout--1 { --d: 620ms; }
 .intro-callout--2 { --d: 730ms; }
 .intro-callout--3 { --d: 840ms; }
-.intro-callout__leader {
-  fill: none; stroke: var(--intro-hair-2); stroke-width: 1;
-  stroke-dasharray: 200; stroke-dashoffset: 200;
-  animation: intro-leader 220ms linear forwards; animation-delay: var(--d);
-}
-.intro-callout__dot, .intro-callout__ring, .intro-callout__num {
-  opacity: 0; animation: intro-fade 220ms linear forwards;
+.intro-callout__dot,
+.intro-callout__ring,
+.intro-callout__num {
+  opacity: 0;
+  animation: intro-fade 220ms linear forwards;
   animation-delay: calc(var(--d) + 110ms);
 }
 .intro-callout__dot { fill: var(--intro-thread); }
 .intro-callout__ring { fill: var(--intro-paper-hi); stroke: var(--intro-hair-2); stroke-width: 1; }
 .intro-callout__num {
-  font-family: var(--font-latin); font-size: 11px; fill: var(--intro-ink-2);
-  text-anchor: middle; dominant-baseline: central;
+  font-family: var(--font-latin);
+  font-size: 11px;
+  fill: var(--intro-ink-2);
+  text-anchor: middle;
+  dominant-baseline: central;
 }
+
 .intro-title {
-  position: absolute; inset: 0; display: grid; align-content: center;
-  justify-items: center; gap: 0.15rem; text-align: center; pointer-events: none;
+  display: grid;
+  justify-items: center;
+  gap: 0.15rem;
+  text-align: center;
+  pointer-events: none;
   animation: intro-title-out 280ms var(--ease-ink) 1620ms both;
 }
 .intro-title__word {
-  margin: 0; font-family: var(--font-title); font-weight: 900;
-  font-size: clamp(2.6rem, 11vw, 4.6rem); line-height: 1;
-  letter-spacing: -0.02em; color: var(--intro-green);
+  margin: 0;
+  font-family: var(--font-title);
+  font-weight: 900;
+  font-size: clamp(2.6rem, 11vw, 4.6rem);
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--intro-green);
   animation: intro-write 430ms var(--ease-ink) 950ms both;
 }
 .intro-title__latin {
-  margin: 0; font-family: var(--font-latin); font-style: italic;
-  font-size: clamp(0.8rem, 2.6vw, 1.05rem); letter-spacing: 0.1em;
-  color: var(--intro-ink-2); animation: intro-fade 300ms linear 1180ms both;
+  margin: 0;
+  font-family: var(--font-latin);
+  font-style: italic;
+  font-size: clamp(0.8rem, 2.6vw, 1.05rem);
+  letter-spacing: 0.1em;
+  color: var(--intro-ink-2);
+  animation: intro-fade 300ms linear 1180ms both;
 }
+
 .intro-controls {
-  position: absolute; left: 50%; bottom: clamp(1.5rem, 7vh, 3rem);
-  transform: translateX(-50%); display: flex; align-items: center; gap: 0.6rem;
+  position: absolute;
+  left: 50%;
+  bottom: clamp(1.5rem, 7vh, 3rem);
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
   animation: intro-fade 180ms linear 180ms both;
 }
 .intro-btn {
-  font-family: var(--font-body); font-size: 0.72rem; font-weight: 700;
-  letter-spacing: 0.14em; text-transform: uppercase; color: var(--intro-ink-2);
-  background: transparent; border: 1px solid var(--intro-hair-2);
-  border-radius: var(--radius-plate); padding: 0.5rem 0.85rem; cursor: pointer;
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--intro-ink-2);
+  background: transparent;
+  border: 1px solid var(--intro-hair-2);
+  border-radius: var(--radius-plate);
+  padding: 0.5rem 0.85rem;
+  cursor: pointer;
   transition: color var(--t-ui) var(--ease-ink), border-color var(--t-ui) var(--ease-ink),
     background-color var(--t-ui) var(--ease-ink);
 }
@@ -81,22 +129,29 @@ html[data-intro="off"] .intro-film { display: none; }
 .intro-skip { color: var(--intro-thread-2); border-color: var(--intro-thread-2); }
 .intro-skip:hover { background: var(--intro-paper-hi); }
 .intro-btn:focus-visible { outline: 2px dashed var(--intro-thread-2); outline-offset: 3px; }
+
 @keyframes intro-paper {
-  0% { opacity: 0; transform: translateY(12px) scale(.96); }
-  15%, 80% { opacity: 1; transform: none; }
+  0% { opacity: 0; transform: scale(1.12); }
+  15%, 80% { opacity: 1; transform: scale(1); }
   100% { opacity: 0; transform: translateX(-9%); }
 }
+@keyframes intro-plate { from { opacity: 0; } to { opacity: 1; } }
 @keyframes intro-draw { 0%, 18% { clip-path: inset(0 100% 0 0); } 58%, 100% { clip-path: inset(0); } }
-@keyframes intro-leader { to { stroke-dashoffset: 0; } }
 @keyframes intro-fade { to { opacity: 1; } }
 @keyframes intro-write { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
 @keyframes intro-title-out { to { opacity: 0; transform: translateY(-12px); } }
 @keyframes intro-close { 0%, 85% { opacity: 1; pointer-events: auto; } 100% { opacity: 0; pointer-events: none; } }
+
+/* Меньше движения: показываем лист и название как есть, без анимаций. */
 @media (prefers-reduced-motion: reduce) {
   .intro-film[data-reduced], .intro-film[data-reduced] * { animation: none !important; }
-  .intro-film[data-reduced] .intro-sheet { opacity: 0; }
-  .intro-film[data-reduced] .intro-title, .intro-film[data-reduced] .intro-controls,
+  .intro-film[data-reduced] .intro-sheet__plate { opacity: 1; }
+  .intro-film[data-reduced] .intro-title,
+  .intro-film[data-reduced] .intro-controls,
   .intro-film[data-reduced] .intro-title__latin { opacity: 1; }
   .intro-film[data-reduced] .intro-title__word { clip-path: none; }
+  .intro-film[data-reduced] .intro-callout__dot,
+  .intro-film[data-reduced] .intro-callout__ring,
+  .intro-film[data-reduced] .intro-callout__num { opacity: 1; }
 }
 @media print { .intro-film { display: none !important; } }
