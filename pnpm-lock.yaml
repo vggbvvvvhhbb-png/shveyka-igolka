@@ -163,6 +163,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@shveyka/agents':
+        specifier: workspace:*
+        version: link:../../packages/agents
       '@shveyka/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -215,6 +218,25 @@ importers:
       tailwindcss:
         specifier: ^4.0.0
         version: 4.2.4
+      typescript:
+        specifier: 'catalog:'
+        version: 5.9.3
+      vitest:
+        specifier: 'catalog:'
+        version: 2.1.9(@types/node@20.19.39)(jsdom@26.1.0)(lightningcss@1.32.0)(msw@2.13.5(@types/node@20.19.39)(typescript@5.9.3))
+
+  packages/agents:
+    dependencies:
+      '@shveyka/core':
+        specifier: workspace:*
+        version: link:../core
+      '@shveyka/pattern':
+        specifier: workspace:*
+        version: link:../pattern
+      zod:
+        specifier: 'catalog:'
+        version: 3.25.76
+    devDependencies:
       typescript:
         specifier: 'catalog:'
         version: 5.9.3

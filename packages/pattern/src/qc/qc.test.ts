@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec, PatternPiece } from "@shveyka/core/pattern/contracts";
 import { buildCircleSkirt, CIRCLE_SKIRT_EASE } from "../recipes/circle-skirt";
-import { checkClosed, runQc, walkSeams } from "./index";
+import {
+  checkClosed,
+  checkDartLegs,
+  checkPleatMath,
+  checkSizeLimit,
+  checkSleeveEase,
+  runQc,
+  walkSeams,
+} from "./index";
 
 const spec: DesignSpec = {
   garment: "circle-skirt",
@@ -109,5 +117,135 @@ describe("контролёр", () => {
     const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
     const report = runQc(pieces, spec, 740, 980);
     expect(report.issues.some((issue) => issue.code === "NOTCHES")).toBe(false);
+  });
+});
+
+/**
+ * Пара деталей с общим швом: как перед и спинка лифа.
+ */
+function sleevePair(capLength: number, armholeLength: number): [PatternPiece, PatternPiece] {
+  const make = (id: string, edgeName: string, length: number): PatternPiece => ({
+    id,
+    name: id === "sleeve" ? "Рукав" : "Перед",
+    outline: [
+      { kind: "line", a: { x: 0, y: 0 }, b: { x: length, y: 0 }, name: edgeName },
+      { kind: "line", a: { x: length, y: 0 }, b: { x: length, y: 100 }, name: "side" },
+      { kind: "line", a: { x: length, y: 100 }, b: { x: 0, y: 100 }, name: "top" },
+      { kind: "line", a: { x: 0, y: 100 }, b: { x: 0, y: 0 }, name: "side" },
+    ],
+    seamAllowance: { mm: 10 },
+    grain: { from: { x: length / 2, y: 0 }, to: { x: length / 2, y: 100 } },
+    notches: [],
+    darts: [],
+    cutCount: 1,
+    onFold: false,
+    pieceNumber: 1,
+    recipeRef: null,
+  });
+  return [make("sleeve", "sleeveCap", capLength), make("front", "armhole", armholeLength)];
+}
+
+describe("контролёр: правила книг", () => {
+  it("ловит неравные ноги вытачки", () => {
+    const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
+    const withDart: PatternPiece = {
+      ...pieces[0],
+      darts: [
+        {
+          apex: { x: 100, y: 100 },
+          legs: [
+            { x: 100, y: 60 },
+            { x: 130, y: 100 },
+          ],
+          widthMm: 30,
+        },
+      ],
+    };
+    const issues = checkDartLegs([withDart]);
+    expect(issues.some((issue) => issue.code === "DART_LEGS")).toBe(true);
+  });
+
+  it("принимает равные ноги вытачки", () => {
+    const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
+    const withDart: PatternPiece = {
+      ...pieces[0],
+      darts: [
+        {
+          apex: { x: 100, y: 100 },
+          legs: [
+            { x: 100, y: 60 },
+            { x: 140, y: 100 },
+          ],
+          widthMm: 40,
+        },
+      ],
+    };
+    expect(checkDartLegs([withDart])).toHaveLength(0);
+  });
+
+  it("проверяет посадку оката", () => {
+    // Окат 500 мм, пройма 460 мм: посадка 40 мм — в книжных пределах.
+    const [sleeve, front] = sleevePair(500, 460);
+    expect(checkSleeveEase([sleeve, front], spec)).toHaveLength(0);
+
+    // Окат 470 мм, пройма 460 мм: посадки нет.
+    const [tight, front2] = sleevePair(470, 460);
+    const issues = checkSleeveEase([tight, front2], spec);
+    expect(issues.some((issue) => issue.code === "SLEEVE_EASE")).toBe(true);
+    expect(issues[0].human).toContain("32");
+  });
+
+  it("требует меньшей посадки для жёсткой ткани", () => {
+    const [sleeve, front] = sleevePair(475, 460);
+    const soft = checkSleeveEase([sleeve, front], spec);
+    const rigid = checkSleeveEase([sleeve, front], {
+      ...spec,
+      fabric: { stretch: "none", shrinkagePercent: 0, widthMm: 1400 },
+    });
+    // 15 мм посадки: мягкой ткани мало, жёсткой — ещё меньше.
+    expect(soft.length).toBeGreaterThan(0);
+    expect(rigid.length).toBeGreaterThan(0);
+  });
+
+  it("ловит перебор посадки оката", () => {
+    const [sleeve, front] = sleevePair(560, 460);
+    const issues = checkSleeveEase([sleeve, front], spec);
+    expect(issues[0].human).toContain("запас");
+  });
+
+  it("проверяет метраж плиссировки", () => {
+    const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
+    const withPleats: PatternPiece = {
+      ...pieces[0],
+      pleats: { edge: "waist", count: 10, widthMm: 20 },
+    };
+    // Дуга талии детали — 185 мм, а по складкам должно быть 200 мм.
+    const issues = checkPleatMath([withPleats]);
+    expect(issues.some((issue) => issue.code === "PLEAT_MATH")).toBe(true);
+    expect(issues[0].human).toContain("600");
+  });
+
+  it("принимает плиссировку, сошедшуюся по счёту", () => {
+    const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
+    const pleatWidth = 18.5;
+    const withPleats: PatternPiece = {
+      ...pieces[0],
+      pleats: { edge: "waist", count: 10, widthMm: pleatWidth },
+    };
+    expect(checkPleatMath([withPleats])).toHaveLength(0);
+  });
+
+  it("ловит мерку за пределами размерных ограничений рецепта", () => {
+    const issues = checkSizeLimit(
+      { hip: 1200 },
+      { max: { hip: 1118 }, human: "Бёдра больше 44 дюймов — крой не сядет." }
+    );
+    expect(issues).toHaveLength(1);
+    expect(issues[0].level).toBe("error");
+    expect(issues[0].human).toContain("1118");
+  });
+
+  it("не ругается на мерки внутри диапазона", () => {
+    expect(checkSizeLimit({ hip: 1000 }, { max: { hip: 1118 } })).toHaveLength(0);
   });
 });

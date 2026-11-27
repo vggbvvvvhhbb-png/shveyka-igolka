@@ -68,7 +68,10 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
   const expectedWaist =
     typeof waistMeasure === "number" ? waistMeasure + (options.modernEase.waistMm ?? 0) : undefined;
 
-  const qc = runQc(pieces, input.spec, expectedWaist, input.measurements.hip);
+  const qc = runQc(pieces, input.spec, expectedWaist, input.measurements.hip, {
+    measurements: input.measurements,
+    sizeLimits: recipe.sizeLimits,
+  });
 
   return {
     id: input.id ?? "pattern",

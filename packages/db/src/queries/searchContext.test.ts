@@ -180,6 +180,7 @@ describe("searchContext with pglite", () => {
         waist INTEGER,
         hip INTEGER,
         height INTEGER,
+        profile JSONB,
         updated_at TIMESTAMPTZ DEFAULT NOW()
       )
     `);

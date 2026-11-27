@@ -1,10 +1,20 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { GARMENT_CATALOG, type DesignSpec, type GarmentId } from "@shveyka/core/pattern/contracts";
+import { useCallback, useMemo, useState } from "react";
+import {
+  GARMENT_CATALOG,
+  checkProfile,
+  recipeMeasurementsFromProfile,
+  toMillimeterProfile,
+  type DesignSpec,
+  type GarmentId,
+  type Trace,
+} from "@shveyka/core";
 import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
+import { readTraceStream } from "@/lib/traceStream";
 import { PatternCanvas } from "./PatternCanvas";
+import { TraceChat } from "./TraceChat";
 
 /**
  * Студия выкроек: мерки → чертёж → PDF 1:1.
@@ -12,6 +22,10 @@ import { PatternCanvas } from "./PatternCanvas";
  * Чертёж считается прямо в браузере — геометрия чистая и мгновенная, так
  * что видно результат без ожидания ответа сервера. PDF собирается на
  * сервере: там лежат шрифты с кириллицей.
+ *
+ * «Запустить студию» поднимает агентов: они собирают выкройку, проверяют её
+ * и объясняют замечания. Ход работы виден в чате, и по клику на замечание
+ * подсвечивается деталь на чертеже.
  */
 
 /** Готовые к печати изделия: те, для которых есть построение. */
@@ -27,6 +41,19 @@ const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
 /** Формат выгрузки. */
 type ExportFormat = "a4-tiles" | "a0";
 
+/** Профиль мерок, сохранённый в базе. */
+type SavedProfile = {
+  units: "mm" | "cm" | "inch";
+  values: Record<string, number>;
+  source: string;
+  flags: string[];
+  shape?: {
+    type: "hourglass" | "pear" | "apple" | "rectangle" | "triangle";
+    hipProjection: "high" | "normal" | "low";
+    pelvisWidth: "wide" | "medium" | "narrow";
+  };
+};
+
 export function StudioClient() {
   const [garment, setGarment] = useState<GarmentId>("circle-skirt");
   const [waistCm, setWaistCm] = useState(70);
@@ -35,8 +62,19 @@ export function StudioClient() {
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // Трасса работы агентов и событие, по которому подсвечены детали.
+  const [events, setEvents] = useState<Trace[]>([]);
+  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const [highlight, setHighlight] = useState<string[]>([]);
+  const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+
+  // Профиль мерок из базы.
+  const [profile, setProfile] = useState<SavedProfile | null>(null);
+  const [profileNote, setProfileNote] = useState<string | null>(null);
 
   const spec = useMemo<DesignSpec>(
     () => ({
@@ -70,6 +108,118 @@ export function StudioClient() {
     }
   }, [spec, measurements]);
 
+  const issues = "qc" in pattern ? pattern.qc.issues : [];
+  const pieces = "pieces" in pattern ? pattern.pieces : [];
+
+  /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
+  const selectEvent = useCallback(
+    (index: number) => {
+      setSelectedIndex(index);
+      const event = events[index];
+      if (!event) return;
+      if (event.t === "qc") setHighlight(event.pieces);
+      else if (event.t === "artifact") setHighlight(event.diff.changedPieces);
+    },
+    [events]
+  );
+
+  /** Запуск студии: агенты собирают выкройку и объясняют замечания. */
+  async function runStudio() {
+    setBusy(true);
+    setError(null);
+    setEvents([]);
+    setSelectedIndex(null);
+    setHighlight([]);
+    setPdfUrl(null);
+
+    try {
+      const response = await fetch("/api/studio/run", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ spec, measurements, format: "a4-tiles" }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Не удалось запустить студию.");
+      }
+
+      const collected: Trace[] = [];
+      await readTraceStream(response, (event) => {
+        collected.push(event);
+        setEvents([...collected]);
+        if (event.t === "done") setPdfUrl(event.pdfUrl);
+      });
+
+      const failure = collected.find((event) => event.t === "error");
+      if (failure && failure.t === "error") setError(failure.message);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось запустить студию.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Загрузка профиля мерок из базы. */
+  async function loadProfile() {
+    setProfileNote(null);
+    try {
+      const response = await fetch("/api/measurements");
+      if (!response.ok) throw new Error("Не удалось прочитать мерки.");
+      const data = (await response.json()) as { measurements?: { profile?: SavedProfile | null } };
+      const saved = data.measurements?.profile;
+      if (!saved) {
+        setProfileNote("В базе нет профиля мерок. Заполните форму и сохраните его.");
+        return;
+      }
+      setProfile(saved);
+
+      // Профиль может быть в сантиметрах, миллиметрах или дюймах: в форму
+      // идут сантиметры, поэтому приводим через ядро.
+      const mm = toMillimeterProfile(saved.values, saved.units);
+      const recipe = recipeMeasurementsFromProfile(mm);
+      if (typeof recipe.waist === "number") setWaistCm(Math.round(recipe.waist / 10));
+      if (typeof recipe.hip === "number") setHipCm(Math.round(recipe.hip / 10));
+
+      const notes = checkProfile(mm);
+      setProfileNote(
+        notes.length > 0
+          ? notes.map((note) => note.human).join(" ")
+          : "Профиль загружен: замечаний к меркам нет."
+      );
+    } catch (cause) {
+      setProfileNote(
+        cause instanceof Error ? cause.message : "Не удалось прочитать мерки из базы."
+      );
+    }
+  }
+
+  /** Сохранение профиля мерок в базу. */
+  async function saveProfile() {
+    setProfileNote(null);
+    try {
+      const response = await fetch("/api/measurements/profile", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          units: "cm",
+          values: {
+            waistFull: waistCm,
+            hipFull: hipCm,
+          },
+          source: "manual",
+          flags: [],
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Не удалось сохранить мерки.");
+      }
+      setProfileNote("Мерки сохранены в базе.");
+    } catch (cause) {
+      setProfileNote(cause instanceof Error ? cause.message : "Не удалось сохранить мерки в базу.");
+    }
+  }
+
   async function download(format: ExportFormat) {
     setBusy(true);
     setError(null);
@@ -98,9 +248,6 @@ export function StudioClient() {
       setBusy(false);
     }
   }
-
-  const issues = "qc" in pattern ? pattern.qc.issues : [];
-  const pieces = "pieces" in pattern ? pattern.pieces : [];
 
   return (
     <div className="space-y-6">
@@ -157,6 +304,21 @@ export function StudioClient() {
             ]}
           />
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button className={btnGhostCls} onClick={loadProfile} disabled={busy}>
+            Взять мерки из базы
+          </button>
+          <button className={btnGhostCls} onClick={saveProfile} disabled={busy}>
+            Сохранить мерки в базу
+          </button>
+        </div>
+        {profileNote && <p className="text-xs text-ink-2">{profileNote}</p>}
+        {profile && (
+          <p className="text-xs text-ink-3">
+            {`В базе мерок: ${Object.keys(profile.values).length} · единицы: ${profile.units}`}
+          </p>
+        )}
       </Card>
 
       <Card title="Чертёж">
@@ -164,7 +326,11 @@ export function StudioClient() {
           <p className="text-sm text-thread">{pattern.error}</p>
         ) : (
           <>
-            <PatternCanvas pieces={pieces} showAllowance={showAllowance} />
+            <PatternCanvas
+              pieces={pieces}
+              showAllowance={showAllowance}
+              highlightPieces={highlight}
+            />
             <div className="flex flex-wrap items-center gap-4">
               <Check
                 label="Показывать припуски"
@@ -186,6 +352,25 @@ export function StudioClient() {
             </p>
           </>
         )}
+      </Card>
+
+      <Card title="Студия: ход работы">
+        <div className="flex flex-wrap items-center gap-3">
+          <button className={btnCls} disabled={busy} onClick={runStudio}>
+            {busy ? "Собираю…" : "Запустить студию"}
+          </button>
+          {pdfUrl && (
+            <a className={btnGhostCls} href={pdfUrl} download>
+              Скачать PDF из запуска
+            </a>
+          )}
+        </div>
+        <TraceChat
+          events={events}
+          selectedIndex={selectedIndex}
+          onSelect={selectEvent}
+          busy={busy}
+        />
       </Card>
 
       {issues.length > 0 && (

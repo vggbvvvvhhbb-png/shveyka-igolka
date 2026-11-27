@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { createRequestId, MeasurementsSchema } from "@shveyka/core";
+import { createRequestId, MeasurementsSchema, PROFILE_KEYS } from "@shveyka/core";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 
@@ -15,23 +15,36 @@ function toResponse(row: {
   waist: number | null;
   hip: number | null;
   height: number | null;
+  profile: unknown;
 }) {
   return {
     bust: row.bust ?? undefined,
     waist: row.waist ?? undefined,
     hip: row.hip ?? undefined,
     height: row.height ?? undefined,
+    profile: row.profile ?? null,
   };
 }
 
-/** GET /api/measurements — текущие мерки. */
+/** GET /api/measurements — текущие мерки и профиль. */
 export async function GET(): Promise<Response> {
   const requestId = createRequestId();
   try {
     const db = getDbSingleton();
     const row = await queries.getMeasurements(db);
 
-    return NextResponse.json({ measurements: row ? toResponse(row) : null });
+    return NextResponse.json({
+      measurements: row ? toResponse(row) : null,
+      // Справочник ключей нужен форме студии: она сама решает, какие поля
+      // показывать и как их называть.
+      profileKeys: PROFILE_KEYS.map((spec) => ({
+        key: spec.key,
+        label: spec.label,
+        kind: spec.kind,
+        critical: spec.critical,
+        hint: spec.hint,
+      })),
+    });
   } catch (err) {
     logFailure("measurements", requestId, err);
     return errorResponse(GENERIC_ERROR, 500, requestId);

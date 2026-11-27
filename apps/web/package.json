@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@shveyka/agents": "workspace:*",
     "@shveyka/core": "workspace:*",
     "@shveyka/db": "workspace:*",
     "@shveyka/pattern": "workspace:*",

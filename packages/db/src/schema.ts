@@ -201,6 +201,30 @@ export const messages = pgTable(
 // ============================================================================
 
 /**
+ * Профиль мерок в том виде, в котором он лежит в базе.
+ *
+ * Повторяет MeasurementProfile из @shveyka/core/pattern/profile, но объявлен
+ * здесь: пакет базы не должен зависеть от формата ответа помощника, а
+ * значения профиля — это данные, а не контракт интерфейса.
+ */
+export type MeasurementProfileRow = {
+  /** Единицы значений: мм, см или дюймы. */
+  units: "mm" | "cm" | "inch";
+  /** Мерки: «ключ → число» в единицах `units`. */
+  values: Record<string, number>;
+  /** Откуда взялись мерки. */
+  source: "manual" | "bot" | "photo" | "derived";
+  /** Пометки: оценка, правка человека, подозрение на ошибку. */
+  flags: string[];
+  /** Сведения о фигуре, которые не выводятся из обхватов. */
+  shape?: {
+    type: "hourglass" | "pear" | "apple" | "rectangle" | "triangle";
+    hipProjection: "high" | "normal" | "low";
+    pelvisWidth: "wide" | "medium" | "narrow";
+  };
+};
+
+/**
  * Мерки хранятся плоской таблицей, а не в виде пар «название — значение».
  *
  * В приложении мерки заполняет один человек для себя, набор значений
@@ -208,6 +232,11 @@ export const messages = pgTable(
  * приходилось бы только в одном месте — в форме и в подсказках ассистента.
  * Плоская таблица даёт одну строку, у которой все поля опциональны, и не
  * требует справочника названий.
+ *
+ * Колонка `profile` добавляет полный набор мерок студии выкроек: глубины,
+ * длины до пола, обхват бедра и сведения о фигуре. Старые записи остаются
+ * валидными: полей `bust`, `waist`, `hip`, `height` по-прежнему хватает,
+ * а профиль для них просто пуст.
  */
 export const measurements = pgTable("measurements", {
   id: text("id").primaryKey(),
@@ -215,11 +244,49 @@ export const measurements = pgTable("measurements", {
   waist: integer("waist"),
   hip: integer("hip"),
   height: integer("height"),
+  /** Полный профиль мерок студии: ключи, значения, флаги и тип фигуры. */
+  profile: jsonb("profile").$type<MeasurementProfileRow | null>(),
   updated_at: timestamp("updated_at", { withTimezone: true })
     .defaultNow()
     .$onUpdate(() => new Date())
     .notNull(),
 });
+
+// ============================================================================
+// AGENT RUNS
+// ============================================================================
+
+/**
+ * Запуск агентов студии выкроек.
+ *
+ * В `trace` лежит трасса событий (план → инструмент → артефакт → замечание
+ * контролёра → готово). Трасса — единственное, что показывает человеку, как
+ * получилась выкройка, поэтому её можно перечитать позже и показать заново.
+ */
+export const agentRuns = pgTable(
+  "agent_runs",
+  {
+    id: text("id").primaryKey(),
+    /** Изделие, которое собирали. */
+    garment: text("garment").notNull(),
+    /** Идентификатор выкройки, если она уже сохранена. */
+    pattern_id: text("pattern_id"),
+    /** Как закончился запуск: done или failed. */
+    status: text("status").notNull(),
+    /** События трассы. */
+    trace: jsonb("trace").$type<unknown[]>().notNull(),
+    /** Модель, которая дала пояснения контролёра. */
+    model: text("model"),
+    /** Расход токенов. */
+    usage: jsonb("usage").$type<{
+      promptTokens: number;
+      completionTokens: number;
+      totalTokens: number;
+    } | null>(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("agent_runs_created_at_idx").on(table.created_at)]
+);
 
 // ============================================================================
 // MESSAGE FEEDBACK

@@ -41,4 +41,6 @@ export * from "./sewing/item";
 export * from "./ui/scrollFade";
 export * from "./pattern/units";
 export * from "./pattern/measurements";
+export * from "./pattern/profile";
 export * from "./pattern/contracts";
+export * from "./agents/controller";

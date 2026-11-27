@@ -286,6 +286,22 @@ export type Dart = {
   widthMm: number;
 };
 
+/**
+ * Плиссировка: складки на детали.
+ *
+ * Нужна контролёру, чтобы проверить метраж: по Pivnick (стр. 96) на складку
+ * шириной `widthMm` идёт троекратная длина ткани, поэтому
+ * `3 × ширина × количество` — это метраж, который пойдёт в изделие.
+ */
+export type Pleats = {
+  /** Ребро, на котором собраны складки. */
+  edge: string;
+  /** Сколько складок. */
+  count: number;
+  /** Ширина одной складки, миллиметры. */
+  widthMm: number;
+};
+
 /** Деталь выкройки — главный артефакт системы. */
 export interface PatternPiece {
   id: string;
@@ -297,6 +313,8 @@ export interface PatternPiece {
   grain: Grain;
   notches: Notch[];
   darts: Dart[];
+  /** Плиссировка: складки и их ширина — для проверки метража. */
+  pleats?: Pleats;
   /** Линия сгиба: «резать по сгибу». */
   foldLine?: { from: Point; to: Point };
   /**
@@ -372,8 +390,42 @@ export type Trace =
   | { t: "plan"; agent: string; steps: string[] }
   | { t: "tool"; agent: string; name: string; args: unknown }
   | { t: "artifact"; patternId: string; version: number; diff: PathDiff }
-  | { t: "qc"; level: "error" | "warn"; code: string; human: string; fix?: DesignSpecPatch }
-  | { t: "done"; pdfUrl: string; pages: number };
+  | {
+      t: "qc";
+      level: "error" | "warn" | "info";
+      code: string;
+      human: string;
+      /**
+       * Детали, к которым относится замечание.
+       *
+       * По ним клик по событию в чате подсвечивает нужные детали на канвасе.
+       */
+      pieces: string[];
+      /** Что предложил агент-«Контролёр» изменить: только параметры. */
+      fix?: DesignSpecPatch;
+      /** Пояснение контролёра для человека: зачем и что делать. */
+      explanation?: string;
+    }
+  | {
+      t: "done";
+      pdfUrl: string;
+      pages: number;
+      /**
+       * Итоговая спецификация.
+       *
+       * Если контролёр что-то поправил, спецификация отличается от исходной:
+       * по ней клиент перестраивает чертёж и показывает уже исправленную
+       * выкройку, а не ту, что была до правки.
+       */
+      spec?: DesignSpec;
+    }
+  | { t: "error"; message: string }
+  | {
+      t: "notice";
+      agent: string;
+      /** Что человек должен знать: например, что объяснил не контролёр, а код. */
+      message: string;
+    };
 
 // ============================================================================
 // РЕЦЕПТ
@@ -401,6 +453,22 @@ export type RecipeOptions = {
 };
 
 /**
+ * Размерные ограничения рецепта.
+ *
+ * У некоторых книжных кроёв есть честный предел: комбинация ICS (1926)
+ * рассчитана на бёдра не больше 44 дюймов, и на более крупной фигуре она
+ * просто не сядет. Ограничение — часть рецепта, а не замечание на стороне.
+ */
+export type SizeLimits = {
+  /** Нижняя граница по мерке, миллиметры. */
+  min?: Record<string, number>;
+  /** Верхняя граница по мерке, миллиметры. */
+  max?: Record<string, number>;
+  /** Пояснение для человека: почему мерка вне диапазона. */
+  human?: string;
+};
+
+/**
  * Рецепт построения.
  *
  * `build` — чистая функция: одни и те же мерки и спецификация всегда дают
@@ -425,6 +493,8 @@ export interface Recipe {
    * Книги строили одежду на фигурах в корсете; свободу в них задаём мы сами.
    */
   ease?(spec: DesignSpec): EaseTable;
+  /** Допустимый диапазон мерок: за его пределами крой не сядет. */
+  sizeLimits?: SizeLimits;
   /** Откуда взят алгоритм. */
   source?: { book: string; chapter: string; page: number };
 }

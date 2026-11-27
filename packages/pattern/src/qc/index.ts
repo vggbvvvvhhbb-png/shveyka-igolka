@@ -1,4 +1,10 @@
-import type { DesignSpec, PatternPiece, QcIssue, QcReport } from "@shveyka/core/pattern/contracts";
+import type {
+  DesignSpec,
+  PatternPiece,
+  QcIssue,
+  QcReport,
+  SizeLimits,
+} from "@shveyka/core/pattern/contracts";
 import {
   closestPointOnPath,
   pathIsClosed,
@@ -36,6 +42,16 @@ export const GRAIN_ANGLE_TOLERANCE_DEG = 1;
 
 /** Минимальная ширина низа сверх обхвата бёдер, миллиметры (6″ по Pivnick). */
 export const HEM_MIN_EXTRA_MM = 152;
+
+/**
+ * Посадка оката: минимум и максимум, миллиметры.
+ *
+ * По Pivnick (гл. X, стр. 115): 1¼–2 дюйма, то есть 32–50 мм. Для жёсткой
+ * ткани нижняя граница ниже — 1⅛ дюйма (29 мм), потому что окат не тянется.
+ */
+export const SLEEVE_EASE_MIN_MM = 32;
+export const SLEEVE_EASE_MAX_MM = 50;
+export const SLEEVE_EASE_MIN_RIGID_MM = 29;
 
 /**
  * Проверка замкнутости контуров.
@@ -307,6 +323,180 @@ export function checkShrinkage(spec: DesignSpec): QcIssue[] {
 }
 
 /**
+ * Проверка ног вытачки.
+ *
+ * Ноги вытачки должны быть равны: короткая нога означает, что вытачка
+ * вычерчена неровно и на сгибе получится перекос. Blair и Zeisler требуют
+ * равных ног, а книжные вытачки «вдвое уже к низу» — это уже про раскладку
+ * вытачки, а не про её ноги.
+ */
+export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
+  const issues: QcIssue[] = [];
+  for (const piece of pieces) {
+    for (const [index, dart] of piece.darts.entries()) {
+      const [legA, legB] = dart.legs;
+      const lengthA = Math.hypot(legA.x - dart.apex.x, legA.y - dart.apex.y);
+      const lengthB = Math.hypot(legB.x - dart.apex.x, legB.y - dart.apex.y);
+      if (Math.abs(lengthA - lengthB) > SEAM_TOLERANCE_MM) {
+        issues.push({
+          level: "error",
+          code: "DART_LEGS",
+          human:
+            `Ноги вытачки №${index + 1} детали «${piece.name}» разной длины: ` +
+            `${lengthA.toFixed(1)} мм и ${lengthB.toFixed(1)} мм. Вытачка вычерчена неровно, ` +
+            `на сгибе получится перекос.`,
+          pieces: [piece.id],
+          source: { book: "Zeisler 1917", page: 26 },
+        });
+      }
+    }
+  }
+  return issues;
+}
+
+/**
+ * Проверка посадки оката.
+ *
+ * По Pivnick (гл. X, стр. 115): посадка рукава — от 1¼ до 2 дюймов
+ * (32–50 мм); для жёстких тканей минимум 1⅛ дюйма (29 мм). Если посадки
+ * меньше, окат либо не влезет, либо придётся увеличивать высоту оката;
+ * если больше — рукав соберётся в складку у проймы.
+ *
+ * Окат и пройма сравниваются по длине дуги, а не по хорде.
+ */
+export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIssue[] {
+  const issues: QcIssue[] = [];
+
+  const capLengths: { piece: PatternPiece; length: number }[] = [];
+  const armholeLengths: { piece: PatternPiece; length: number }[] = [];
+  for (const piece of pieces) {
+    for (const segment of piece.outline) {
+      if (segment.name === "sleeveCap") {
+        capLengths.push({ piece, length: segmentLength(segment) });
+      } else if (segment.name === "armhole") {
+        armholeLengths.push({ piece, length: segmentLength(segment) });
+      }
+    }
+  }
+
+  if (capLengths.length === 0 || armholeLengths.length === 0) return issues;
+
+  // Жёсткая ткань: без эластана окат не тянется, и посадки нужно меньше.
+  const rigid = spec.fabric?.stretch === "none";
+  const minEase = rigid ? SLEEVE_EASE_MIN_RIGID_MM : SLEEVE_EASE_MIN_MM;
+
+  const cap = capLengths[0];
+  const armhole = armholeLengths[0];
+  const ease = cap.length - armhole.length;
+
+  if (ease < minEase) {
+    issues.push({
+      level: "warn",
+      code: "SLEEVE_EASE",
+      human:
+        `Посадка оката — ${ease.toFixed(0)} мм, а нужно от ${minEase} мм ` +
+        `(${rigid ? "жёсткая ткань" : "обычная ткань"}). Рукав не влезет в пройму: ` +
+        `либо увеличьте высоту оката, либо возьмите другую ткань.`,
+      pieces: [cap.piece.id, armhole.piece.id],
+      source: { book: "Pivnick 1949", page: 115 },
+    });
+  } else if (ease > SLEEVE_EASE_MAX_MM) {
+    issues.push({
+      level: "warn",
+      code: "SLEEVE_EASE",
+      human:
+        `Посадка оката — ${ease.toFixed(0)} мм, а больше ${SLEEVE_EASE_MAX_MM} мм уже не посадка, ` +
+        `а запас: у проймы соберётся складка.`,
+      pieces: [cap.piece.id, armhole.piece.id],
+      source: { book: "Pivnick 1949", page: 115 },
+    });
+  }
+
+  return issues;
+}
+
+/**
+ * Проверка метража плиссировки.
+ *
+ * По Pivnick (стр. 96): «three times the width of the pleat times the number
+ * of pleats» — на каждую складку идёт троекратная ширина ткани, потому что
+ * складка втрое сложена. Значит, длина ребра со складками должна равняться
+ * ширине складки, умноженной на их количество, а ткани уйдёт втрое больше.
+ */
+export function checkPleatMath(pieces: PatternPiece[]): QcIssue[] {
+  const issues: QcIssue[] = [];
+  for (const piece of pieces) {
+    const pleats = piece.pleats;
+    if (!pleats) continue;
+    const edge = piece.outline.find((segment) => segment.name === pleats.edge);
+    if (!edge) continue;
+    const length = segmentLength(edge);
+    const expected = pleats.widthMm * pleats.count;
+    if (Math.abs(length - expected) > SEAM_TOLERANCE_MM) {
+      issues.push({
+        level: "warn",
+        code: "PLEAT_MATH",
+        human:
+          `На ребре «${pleats.edge}» детали «${piece.name}» ${length.toFixed(0)} мм, ` +
+          `а по складкам должно быть ${expected.toFixed(0)} мм ` +
+          `(${pleats.count} × ${pleats.widthMm.toFixed(0)} мм). ` +
+          `Ткани уйдёт ${(expected * 3).toFixed(0)} мм.`,
+        pieces: [piece.id],
+        source: { book: "Pivnick 1949", page: 96 },
+      });
+    }
+  }
+  return issues;
+}
+
+/**
+ * Проверка размерных ограничений рецепта.
+ *
+ * У книжных кроёв бывают честные пределы: комбинация ICS (1926) рассчитана
+ * на бёдра не больше 44 дюймов. Мерка за пределами диапазона — это не
+ * «примерно подойдёт», а изделие, которое не сядет.
+ */
+export function checkSizeLimit(
+  measurements: Record<string, number> | undefined,
+  limits: SizeLimits | undefined
+): QcIssue[] {
+  if (!measurements || !limits) return [];
+  const issues: QcIssue[] = [];
+
+  for (const [key, max] of Object.entries(limits.max ?? {})) {
+    const value = measurements[key];
+    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+    if (value > max) {
+      issues.push({
+        level: "error",
+        code: "SIZE_LIMIT",
+        human:
+          `Мерка «${key}» — ${Math.round(value)} мм, а этот крой рассчитан максимум на ` +
+          `${Math.round(max)} мм.${limits.human ? ` ${limits.human}` : ""}`,
+        pieces: [],
+      });
+    }
+  }
+
+  for (const [key, min] of Object.entries(limits.min ?? {})) {
+    const value = measurements[key];
+    if (typeof value !== "number" || !Number.isFinite(value)) continue;
+    if (value < min) {
+      issues.push({
+        level: "warn",
+        code: "SIZE_LIMIT",
+        human:
+          `Мерка «${key}» — ${Math.round(value)} мм, а этот крой рассчитан минимум на ` +
+          `${Math.round(min)} мм.${limits.human ? ` ${limits.human}` : ""}`,
+        pieces: [],
+      });
+    }
+  }
+
+  return issues;
+}
+
+/**
  * Полная проверка выкройки.
  *
  * `expectedWaistMm` — талия изделия с прибавкой: именно та сумма, которую
@@ -316,15 +506,25 @@ export function runQc(
   pieces: PatternPiece[],
   spec: DesignSpec,
   expectedWaistMm?: number,
-  hipMm?: number
+  hipMm?: number,
+  context?: {
+    /** Мерки в миллиметрах — для проверки размерных ограничений. */
+    measurements?: Record<string, number>;
+    /** Пределы мерок рецепта. */
+    sizeLimits?: SizeLimits;
+  }
 ): QcReport {
   const issues: QcIssue[] = [
     ...checkClosed(pieces),
     ...walkSeams(pieces),
     ...checkGrain(pieces),
     ...checkNotches(pieces),
+    ...checkDartLegs(pieces),
+    ...checkSleeveEase(pieces, spec),
+    ...checkPleatMath(pieces),
     ...checkHemMin(pieces, hipMm, spec.silhouette),
     ...checkShrinkage(spec),
+    ...checkSizeLimit(context?.measurements, context?.sizeLimits),
   ];
   if (expectedWaistMm !== undefined) {
     issues.push(...checkWaistSum(pieces, expectedWaistMm));

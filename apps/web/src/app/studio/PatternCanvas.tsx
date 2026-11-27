@@ -31,9 +31,20 @@ export type PatternCanvasProps = {
   pieces: PatternPiece[];
   /** Показывать припуски на швы. */
   showAllowance?: boolean;
+  /**
+   * Детали, которые нужно подсветить.
+   *
+   * Список приходит из трассы: человек кликает по замечанию контролёра и
+   * видит, о какой детали оно говорит.
+   */
+  highlightPieces?: string[];
 };
 
-export function PatternCanvas({ pieces, showAllowance = true }: PatternCanvasProps) {
+export function PatternCanvas({
+  pieces,
+  showAllowance = true,
+  highlightPieces = [],
+}: PatternCanvasProps) {
   const view = useMemo(() => {
     const { placed } = layoutPieces(pieces, { fabricWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
 
@@ -137,31 +148,43 @@ export function PatternCanvas({ pieces, showAllowance = true }: PatternCanvasPro
           id="content"
           transform={`translate(${RULER_MM} ${(RULER_MM + view.height).toFixed(1)}) scale(1 -1)`}
         >
-          {view.items.map((item) => (
-            <g key={item.piece.id} transform={item.transform}>
-              {showAllowance && item.paths.allowance && (
-                <path
-                  d={item.paths.allowance}
-                  fill="none"
-                  stroke="var(--ink-3)"
-                  strokeWidth={0.25}
-                  strokeDasharray="4 3"
-                />
-              )}
-              <path d={item.paths.outline} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
-              <path d={item.paths.notches} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
-              {item.paths.fold && (
-                <path
-                  d={item.paths.fold}
-                  fill="none"
-                  stroke="var(--ink-2)"
-                  strokeWidth={0.3}
-                  strokeDasharray="6 2 2 2"
-                />
-              )}
-              <path d={item.paths.grain} fill="none" stroke="var(--thread)" strokeWidth={0.4} />
-            </g>
-          ))}
+          {view.items.map((item) => {
+            const highlighted = highlightPieces.includes(item.piece.id);
+            return (
+              <g key={item.piece.id} transform={item.transform}>
+                {showAllowance && item.paths.allowance && (
+                  <path
+                    d={item.paths.allowance}
+                    fill="none"
+                    stroke="var(--ink-3)"
+                    strokeWidth={0.25}
+                    strokeDasharray="4 3"
+                  />
+                )}
+                {highlighted && (
+                  <path
+                    d={item.paths.outline}
+                    fill="none"
+                    stroke="var(--thread)"
+                    strokeWidth={1.2}
+                    strokeLinejoin="round"
+                  />
+                )}
+                <path d={item.paths.outline} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
+                <path d={item.paths.notches} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
+                {item.paths.fold && (
+                  <path
+                    d={item.paths.fold}
+                    fill="none"
+                    stroke="var(--ink-2)"
+                    strokeWidth={0.3}
+                    strokeDasharray="6 2 2 2"
+                  />
+                )}
+                <path d={item.paths.grain} fill="none" stroke="var(--thread)" strokeWidth={0.4} />
+              </g>
+            );
+          })}
         </g>
 
         <g id="labels" fill="var(--ink-2)" fontSize={4} fontFamily="var(--font-golos), sans-serif">
