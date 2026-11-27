@@ -64,7 +64,7 @@ describe("контролёр", () => {
     const broken = {
       ...back,
       outline: back.outline.map((segment) =>
-        segment.name === "side" && segment.a.x === 200
+        segment.kind === "line" && segment.name === "side" && segment.a.x === 200
           ? { ...segment, b: { x: segment.b.x, y: segment.b.y + 12 } }
           : segment
       ),
@@ -78,7 +78,9 @@ describe("контролёр", () => {
     const broken: PatternPiece = {
       ...pieces[0],
       outline: pieces[0].outline.map((segment, index) =>
-        index === 0 ? { ...segment, b: { x: segment.b.x + 5, y: segment.b.y } } : segment
+        index === 0 && segment.kind === "line"
+          ? { ...segment, b: { x: segment.b.x + 5, y: segment.b.y } }
+          : segment
       ),
     };
     const issues = checkClosed([broken]);

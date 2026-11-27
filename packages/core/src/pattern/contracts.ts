@@ -171,8 +171,14 @@ export const SilhouetteSchema = z.enum([
   "princess",
 ]);
 
-/** Обработка талии. */
-export const WaistFinishSchema = z.enum(["band", "elastic", "yoke", "drawstring"]);
+/**
+ * Обработка талии.
+ *
+ * `none` — «без пояса»: талия не обрабатывается отдельной деталью (например,
+ * круглая юбка под резинкой или с подгибкой). Вариант нужен и в студии, и в
+ * спецификации: без него нельзя описать изделие, у которого пояса нет.
+ */
+export const WaistFinishSchema = z.enum(["band", "elastic", "yoke", "drawstring", "none"]);
 
 /** Расположение вытачек. */
 export const DartPlacementSchema = z.enum(["waist", "side", "shoulder", "none", "gathered"]);

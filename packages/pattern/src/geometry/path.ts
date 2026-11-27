@@ -19,13 +19,23 @@ export function pt(x: number, y: number): Point {
   return { x, y };
 }
 
-/** Прямой отрезок. */
-export function lineSegment(a: Point, b: Point): Segment {
+/**
+ * Прямой отрезок.
+ *
+ * Возвращается узкий тип сегмента, а не общий `Segment`: иначе вызывающий код
+ * не может обратиться к полям `a`/`b` без ручной проверки вида.
+ */
+export function lineSegment(a: Point, b: Point): Extract<Segment, { kind: "line" }> {
   return { kind: "line", a, b };
 }
 
 /** Кубическая кривая Безье. */
-export function bezierSegment(a: Point, c1: Point, c2: Point, b: Point): Segment {
+export function bezierSegment(
+  a: Point,
+  c1: Point,
+  c2: Point,
+  b: Point
+): Extract<Segment, { kind: "bezier" }> {
   return { kind: "bezier", a, c1, c2, b };
 }
 
@@ -36,7 +46,12 @@ export function bezierSegment(a: Point, c1: Point, c2: Point, b: Point): Segment
  * соглашении центр дуги всегда слева от направления движения — от этого
  * зависит знак смещения контура.
  */
-export function arcSegment(center: Point, r: number, from: number, to: number): Segment {
+export function arcSegment(
+  center: Point,
+  r: number,
+  from: number,
+  to: number
+): Extract<Segment, { kind: "arc" }> {
   return { kind: "arc", center, r, from, to };
 }
 
