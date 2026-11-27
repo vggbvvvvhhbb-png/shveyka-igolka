@@ -5,7 +5,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./calculator/*": "./src/calculator/*.ts",
-    "./ai/*": "./src/ai/*.ts"
+    "./ai/*": "./src/ai/*.ts",
+    "./pattern/*": "./src/pattern/*.ts"
   },
   "scripts": {
     "lint": "eslint src/",

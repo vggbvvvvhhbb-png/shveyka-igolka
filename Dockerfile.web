@@ -25,6 +25,7 @@ COPY apps/web/package.json ./apps/web/
 COPY apps/bot/package.json ./apps/bot/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
+COPY packages/pattern/package.json ./packages/pattern/
 
 # Ставим все зависимости, включая dev: typescript и @types нужны сборке.
 # NODE_ENV=production на этом шаге ставить нельзя — pnpm пропустил бы

@@ -1,0 +1,31 @@
+{
+  "name": "@shveyka/pattern",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./units": "./src/units.ts",
+    "./geometry/*": "./src/geometry/*.ts",
+    "./recipes/*": "./src/recipes/*.ts",
+    "./qc/*": "./src/qc/*.ts",
+    "./export/*": "./src/export/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint src/",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "build:font": "node scripts/build-font.mjs"
+  },
+  "dependencies": {
+    "@pdf-lib/fontkit": "catalog:",
+    "@shveyka/core": "workspace:*",
+    "pdf-lib": "catalog:"
+  },
+  "devDependencies": {
+    "dejavu-fonts-ttf": "catalog:",
+    "subset-font": "catalog:",
+    "tsx": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

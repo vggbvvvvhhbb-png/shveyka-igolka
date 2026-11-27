@@ -1,0 +1,424 @@
+import { z } from "zod";
+
+/**
+ * Контракты данных студии выкроек.
+ *
+ * Здесь описано, что значит «выкройка» для всей системы: контур в
+ * миллиметрах, припуски, долевая, надсечки, вытачки. Геометрию считает код,
+ * модель выбирает рецепт и его параметры — поэтому словарь закрытый и
+ * проверяется схемой, а не доверием к тексту модели.
+ */
+
+// ============================================================================
+// ТОЧКА И СЕГМЕНТ
+// ============================================================================
+
+/** Точка на плоскости выкройки, миллиметры. */
+export type Point = { x: number; y: number };
+
+/**
+ * Отрезок контура.
+ *
+ * Три вида: прямая, дуга и кубическая кривая Безье. У дуги угол идёт от `from`
+ * к `to`; знак разности (`to − from`) задаёт направление: положительный —
+ * против часовой стрелки, отрицательный — по часовой. Полный круг задаётся
+ * как `to = from ± 2π`.
+ *
+ * Направление важно для припусков: у выпуклого края детали (низ юбки) центр
+ * дуги лежит внутри детали, и припуск увеличивает радиус; у вогнутого края
+ * (линия талии круглой юбки) — наоборот, радиус уменьшается.
+ *
+ * `name` — имя ребра («талия», «бок», «низ»). По нему привязываются надсечки
+ * и припуски по отдельным рёбрам.
+ */
+export type Segment =
+  | { kind: "line"; a: Point; b: Point; name?: string }
+  | { kind: "bezier"; a: Point; c1: Point; c2: Point; b: Point; name?: string }
+  | { kind: "arc"; center: Point; r: number; from: number; to: number; name?: string };
+
+// ============================================================================
+// МЕРКИ
+// ============================================================================
+
+/** Откуда взялись мерки: вручную, из бота, с фото или посчитаны из других. */
+export const MeasurementSourceSchema = z.enum(["manual", "bot", "photo", "derived"]);
+
+/** Пометки к меркам: оценка, правка пользователя, подозрение на ошибку. */
+export const MeasurementFlagSchema = z.enum(["estimated", "user_corrected", "anomaly"]);
+
+/**
+ * Набор мерок.
+ *
+ * `values` — плоская карта «ключ → число» в единицах `units`. Ключи берутся из
+ * `MEASUREMENT_KEYS`, но словарь не закрыт: рецепт может попросить мерку,
+ * которую ядро ещё не знает.
+ */
+export const MeasurementSetSchema = z.object({
+  id: z.string().uuid(),
+  units: z.enum(["mm", "cm", "inch"]),
+  values: z.record(z.string(), z.number()),
+  source: MeasurementSourceSchema,
+  flags: z.array(MeasurementFlagSchema),
+  createdAt: z.date(),
+});
+
+export type MeasurementSet = z.infer<typeof MeasurementSetSchema>;
+
+// ============================================================================
+// КАТАЛОГ ИЗДЕЛИЙ
+// ============================================================================
+
+/**
+ * Словарь изделий.
+ *
+ * Новые изделия добавляются только сюда и только вместе с рецептом в
+ * `packages/pattern`: изделие без построения — это обещание, которое продукт
+ * не сможет выполнить.
+ */
+export const GARMENT_CATALOG = [
+  {
+    id: "circle-skirt",
+    label: "Юбка-солнце",
+    stage: 1,
+    status: "ready",
+    difficulty: "простое",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 101 },
+  },
+  {
+    id: "half-circle-skirt",
+    label: "Юбка-полусолнце",
+    stage: 1,
+    status: "ready",
+    difficulty: "простое",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 102 },
+  },
+  {
+    id: "quarter-circle-skirt",
+    label: "Юбка-четверть солнца",
+    stage: 1,
+    status: "ready",
+    difficulty: "простое",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 103 },
+  },
+  {
+    id: "gored-skirt",
+    label: "Юбка клиньевая (6–12 клиньев)",
+    stage: 4,
+    // Клиньевая юбка строится от основы юбки (Pivnick, гл. IV), а она требует
+    // шести мерок «от бока до бока». Пока основы нет, рецепт не выдумывается.
+    status: "planned",
+    difficulty: "среднее",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 88 },
+  },
+  {
+    id: "drawers-child",
+    label: "Панталоны детские",
+    stage: 3,
+    status: "planned",
+    difficulty: "простое",
+    source: { book: "Blair 1897", chapter: "Child's Drawers", page: 15 },
+  },
+  {
+    id: "drawers-adult",
+    label: "Панталоны взрослые",
+    stage: 3,
+    status: "planned",
+    difficulty: "простое",
+    source: { book: "Blair 1897", chapter: "Drawers", page: 31 },
+  },
+  {
+    id: "slip",
+    label: "Комбинация (слип)",
+    stage: 4,
+    status: "planned",
+    difficulty: "среднее",
+    source: { book: "ICS 1926", chapter: "Two-Piece Slip", page: 3 },
+  },
+  {
+    id: "bodice-sloper",
+    label: "Основа лифа (sloper)",
+    stage: 4,
+    status: "planned",
+    difficulty: "сложное",
+    source: { book: "Pivnick 1949", chapter: "II–III", page: 15 },
+  },
+] as const;
+
+export type GarmentId = (typeof GARMENT_CATALOG)[number]["id"];
+
+/** Изделия, для которых в ядре есть построение. */
+export const READY_GARMENTS = GARMENT_CATALOG.filter((g) => g.status === "ready").map(
+  (g) => g.id
+) as GarmentId[];
+
+/** Схема ключа изделия: только то, что действительно можно построить. */
+export const GarmentIdSchema = z.enum(READY_GARMENTS as [GarmentId, ...GarmentId[]]);
+
+// ============================================================================
+// ДИЗАЙН-СПЕЦИФИКАЦИЯ
+// ============================================================================
+
+/** Силуэт: как деталь расходится от талии или бёдер. */
+export const SilhouetteSchema = z.enum([
+  "straight",
+  "aline",
+  "circle",
+  "half-circle",
+  "quarter-circle",
+  "gored-4",
+  "gored-6",
+  "gored-12",
+  "princess",
+]);
+
+/** Обработка талии. */
+export const WaistFinishSchema = z.enum(["band", "elastic", "yoke", "drawstring"]);
+
+/** Расположение вытачек. */
+export const DartPlacementSchema = z.enum(["waist", "side", "shoulder", "none", "gathered"]);
+
+/** Рукав. */
+export const SleeveSchema = z.enum([
+  "none",
+  "set-in-1",
+  "set-in-2",
+  "raglan",
+  "kimono",
+  "cap",
+  "puff",
+]);
+
+/** Воротник. */
+export const CollarSchema = z.enum(["none", "flat", "peter-pan", "band", "shirt", "shawl"]);
+
+/** Застёжка. */
+export const ClosureSchema = z.enum([
+  "none",
+  "side-placket",
+  "center-front",
+  "back-zip",
+  "buttons",
+]);
+
+/** Профиль свободы: сколько ткани добавляем к меркам тела. */
+export const EaseProfileSchema = z.enum(["fitted", "classic", "loose", "knit"]);
+
+/** Свойства ткани, влияющие на построение. */
+export const FabricSpecSchema = z.object({
+  stretch: z.enum(["none", "low", "medium", "high"]),
+  shrinkagePercent: z.number().min(0).max(10),
+  widthMm: z.number().positive(),
+});
+
+/**
+ * Дизайн-спецификация: закрытый словарь параметров изделия.
+ *
+ * Всё, чего здесь нет, отклоняется с понятным объяснением. Свободный текст
+ * вместо спецификации означал бы, что модель сама придумывает числа в
+ * миллиметрах, а этого делать нельзя.
+ */
+export const DesignSpecSchema = z.object({
+  garment: GarmentIdSchema,
+  silhouette: SilhouetteSchema,
+  waistFinish: WaistFinishSchema,
+  dartPlacement: DartPlacementSchema,
+  sleeve: SleeveSchema,
+  collar: CollarSchema,
+  closure: ClosureSchema,
+  /** Длина изделия от талии (или от плеча — по рецепту), миллиметры. */
+  lengthMm: z.number().positive(),
+  /** Расширение книлеза: от какой линии и на сколько миллиметров. */
+  flare: z
+    .object({
+      from: z.enum(["waist", "hip"]),
+      mm: z.number(),
+    })
+    .optional(),
+  /** Припуск на швы; если не задан, берётся дефолт рецепта. */
+  seamAllowanceMm: z.number().min(5).max(40).optional(),
+  easeProfile: EaseProfileSchema,
+  fabric: FabricSpecSchema.optional(),
+});
+
+export type DesignSpec = z.infer<typeof DesignSpecSchema>;
+
+/** Правка спецификации: агент-«Контролёр» предлагает изменить параметры. */
+export type DesignSpecPatch = Partial<DesignSpec>;
+
+// ============================================================================
+// ДЕТАЛЬ ВЫКРОЙКИ
+// ============================================================================
+
+/** Припуски детали: общий и, при необходимости, по отдельным рёбрам. */
+export type SeamAllowance = {
+  mm: number;
+  perEdge?: Record<string, number>;
+};
+
+/**
+ * Долевая: стрелка от точки к точке.
+ *
+ * Долевая — не украшение: по ней кроят, и «косая» вместо «долевой» означает
+ * растянутое изделие.
+ */
+export type Grain = { from: Point; to: Point };
+
+/** Надсечка: метка на ребре, по которой детали сшиваются. */
+export type Notch = {
+  /** Имя ребра — как в контуре (см. `segmentLabel`). */
+  edge: string;
+  /** Положение надсечки на ребре: доля 0..1 от начала ребра. */
+  t: number;
+  /** Имя пары: надсечки с одинаковым `pair` сшиваются друг с другом. */
+  pair: string;
+};
+
+/** Вытачка: вершина и две ноги. */
+export type Dart = {
+  apex: Point;
+  legs: [Point, Point];
+  widthMm: number;
+};
+
+/** Деталь выкройки — главный артефакт системы. */
+export interface PatternPiece {
+  id: string;
+  /** Название для человека: «Перед», «Спинка», «Рукав». */
+  name: string;
+  /** Замкнутый контур детали, миллиметры. */
+  outline: Segment[];
+  seamAllowance: SeamAllowance;
+  grain: Grain;
+  notches: Notch[];
+  darts: Dart[];
+  /** Линия сгиба: «резать по сгибу». */
+  foldLine?: { from: Point; to: Point };
+  /**
+   * Рёбра, которые сшиваются с другой деталью.
+   *
+   * По этим рёбрам контролёр требует надсечки и сравнивает длины: если ребро
+   * не сшивается ни с чем (линия талии, низ), надсечки на нём не нужны.
+   */
+  seamEdges?: string[];
+  /** Сколько деталей вырезать: «резать 2». */
+  cutCount: number;
+  /** Деталь кроится по сгибу ткани. */
+  onFold: boolean;
+  pieceNumber: number;
+  /** Откуда взят рецепт: книга, глава, страница. */
+  recipeRef: { book: string; chapter: string; page: number } | null;
+}
+
+/** Комплект деталей одной выкройки. */
+export interface PatternSet {
+  id: string;
+  spec: DesignSpec;
+  measurementSetId: string;
+  pieces: PatternPiece[];
+  version: number;
+  qc: QcReport;
+}
+
+// ============================================================================
+// КОНТРОЛЬ КАЧЕСТВА
+// ============================================================================
+
+/** Замечание контролёра. */
+export interface QcIssue {
+  level: "error" | "warn" | "info";
+  /** Код правила: SEAM_MISMATCH, OPEN_CONTOUR, HEM_MIN… */
+  code: string;
+  /** Объяснение для человека: «Шов спинки 612 мм ≠ шов полочки 604 мм». */
+  human: string;
+  /** Детали, которые нужно подсветить на канвасе. */
+  pieces: string[];
+  /** Предлагаемая правка — только параметрами, геометрию руками не трогаем. */
+  fix?: { description: string; patch: DesignSpecPatch };
+  /** Откуда правило: книга и страница. */
+  source?: { book: string; page: number };
+}
+
+/** Отчёт контролёра. */
+export interface QcReport {
+  issues: QcIssue[];
+  passed: boolean;
+}
+
+// ============================================================================
+// ТРАССА АГЕНТОВ
+// ============================================================================
+
+/** Что изменилось между версиями выкройки. */
+export type PathDiff = {
+  fromVersion: number;
+  toVersion: number;
+  changedPieces: string[];
+  summary: string;
+};
+
+/**
+ * Событие трассы.
+ *
+ * Пользователь видит не сырой chain-of-thought, а понятные шаги:
+ * план → вызов инструмента → артефакт → замечание контролёра → готово.
+ */
+export type Trace =
+  | { t: "plan"; agent: string; steps: string[] }
+  | { t: "tool"; agent: string; name: string; args: unknown }
+  | { t: "artifact"; patternId: string; version: number; diff: PathDiff }
+  | { t: "qc"; level: "error" | "warn"; code: string; human: string; fix?: DesignSpecPatch }
+  | { t: "done"; pdfUrl: string; pages: number };
+
+// ============================================================================
+// РЕЦЕПТ
+// ============================================================================
+
+/**
+ * Современные прибавки поверх книжной геометрии.
+ *
+ * Книги XIX века строили одежду на фигурах в корсете и тканях без эластана.
+ * Их пропорции живут, но свободу в них задаём мы сами — по профилю.
+ */
+export type EaseTable = {
+  bustMm?: number;
+  waistMm?: number;
+  hipMm?: number;
+  lengthMm?: number;
+};
+
+/** Настройки рецепта: прибавки, припуски, имя пользователя для подписи. */
+export type RecipeOptions = {
+  modernEase: EaseTable;
+  seamAllowanceMm: number;
+  /** Имя на подписи деталей: «Деталь 1 — Юбка-солнце». */
+  label?: string;
+};
+
+/**
+ * Рецепт построения.
+ *
+ * `build` — чистая функция: одни и те же мерки и спецификация всегда дают
+ * одну и ту же выкройку. Именно поэтому «прибавь 2 см к бёдрам» — это
+ * пересчёт, а не перерисовывание.
+ */
+export interface Recipe {
+  id: string;
+  garment: GarmentId;
+  /** Мерки, без которых построение невозможно. */
+  requiredMeasurements: string[];
+  /** Поля спецификации, которые рецепт использует. */
+  requiredSpec: (keyof DesignSpec)[];
+  build(
+    measurements: Record<string, number>,
+    spec: DesignSpec,
+    options: RecipeOptions
+  ): PatternPiece[];
+  /**
+   * Современные прибавки для этого изделия.
+   *
+   * Книги строили одежду на фигурах в корсете; свободу в них задаём мы сами.
+   */
+  ease?(spec: DesignSpec): EaseTable;
+  /** Откуда взят алгоритм. */
+  source?: { book: string; chapter: string; page: number };
+}

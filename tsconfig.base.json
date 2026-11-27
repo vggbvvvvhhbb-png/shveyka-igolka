@@ -18,7 +18,8 @@
     "types": ["node"],
     "paths": {
       "@shveyka/core": ["./packages/core/src/index.ts"],
-      "@shveyka/db": ["./packages/db/src/index.ts"]
+      "@shveyka/db": ["./packages/db/src/index.ts"],
+      "@shveyka/pattern": ["./packages/pattern/src/index.ts"]
     }
   }
 }

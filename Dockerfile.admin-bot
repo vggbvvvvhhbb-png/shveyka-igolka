@@ -1,4 +1,4 @@
-# Запуск админ-бота Shveyka: отчёты о расходе токенов.
+﻿# Запуск админ-бота Shveyka: отчёты о расходе токенов.
 #
 # Бот — обычный Node-процесс с long polling: секретный токен приходит из
 # окружения, в образ не копируется.
@@ -23,6 +23,7 @@ COPY apps/bot/package.json ./apps/bot/
 COPY apps/admin-bot/package.json ./apps/admin-bot/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
+COPY packages/pattern/package.json ./packages/pattern/
 
 # Ставим все зависимости, включая dev: бот запускается через tsx,
 # который лежит в devDependencies.

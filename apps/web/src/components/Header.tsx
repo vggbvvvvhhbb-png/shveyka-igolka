@@ -25,6 +25,7 @@ const navItems = [
   { href: "/seams", label: "Швы", numeral: "IV" },
   { href: "/projects", label: "Проекты", numeral: "V" },
   { href: "/measurements", label: "Мерки", numeral: "VI" },
+  { href: "/studio", label: "Студия", numeral: "VII" },
 ];
 
 /** Калькуляторы: расчёты, которые считаем на месте, без помощника. */

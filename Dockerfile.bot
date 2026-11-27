@@ -1,4 +1,4 @@
-# Запуск Telegram-бота Shveyka.
+﻿# Запуск Telegram-бота Shveyka.
 #
 # Бот — обычный Node-процесс с long polling: секретный токен приходит из
 # окружения, в образ не копируется.
@@ -22,6 +22,7 @@ COPY apps/web/package.json ./apps/web/
 COPY apps/bot/package.json ./apps/bot/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
+COPY packages/pattern/package.json ./packages/pattern/
 
 # Ставим все зависимости, включая dev: бот запускается через tsx,
 # который лежит в devDependencies.

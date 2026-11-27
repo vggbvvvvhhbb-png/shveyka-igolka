@@ -16,6 +16,7 @@
 | 10  | [Бот, форма обращений, правила](10-bot-parity-contacts-rules.md)                | —           | `ai/limits`                                                     |
 | 11  | [Учёт токенов и админ-бот](11-token-usage-admin-bot.md)                         | —           | `ai/usage`                                                      |
 | 12  | [Пост в канал с кнопками и канал на сайте](12-channel-post-and-site-channel.md) | —           | —                                                               |
+| 13  | [Студия выкроек: геометрическое ядро и печать 1:1](13-pattern-studio-core.md)   | —           | `pattern/*` + `packages/pattern`                                |
 
 ## Состояние
 
@@ -37,7 +38,7 @@
 через `getDbSingleton()`, а не через экспортируемый `db` — в вебе используется
 `getDbSingleton()`.
 
-- пакеты `@shveyka/core`, `@shveyka/db`; алиас `@/` в `apps/web`;
+- пакеты `@shveyka/core`, `@shveyka/db`, `@shveyka/pattern`; алиас `@/` в `apps/web`;
 - `@shveyka/db` экспортирует `getDbSingleton`, таблицы `fabrics`, `seams`, `projects` и `withRetry`;
 - id записи — колонка `id` (в seed.ts, 01);
 - поля записей читаются в snake_case **и** camelCase (`catalog/normalize.ts`), так что регистр не важен;
@@ -48,6 +49,11 @@
 ## Подключение ядра
 
 В `packages/core/src/index.ts`: `export * from './stage11';`
+
+Пакет `packages/pattern` (геометрия выкроек) подключается отдельно: в вебе —
+как зависимость `@shveyka/pattern`, путь в `tsconfig.base.json` —
+`packages/pattern/src/index.ts`. Модуль PDF доступен по подпути
+`@shveyka/pattern/export/pdf` и подключается только на сервере.
 
 ## Переменные окружения (`.env.example`)
 

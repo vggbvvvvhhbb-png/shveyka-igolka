@@ -39,3 +39,6 @@ export * from "./sewing/command";
 export * from "./sewing/legacyProjects";
 export * from "./sewing/item";
 export * from "./ui/scrollFade";
+export * from "./pattern/units";
+export * from "./pattern/measurements";
+export * from "./pattern/contracts";
