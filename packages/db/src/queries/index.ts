@@ -17,3 +17,4 @@ export * from "./sewn";
 export * from "./contacts";
 export * from "./usage";
 export * from "./matchData";
+export * from "./printJobs";

@@ -16,6 +16,7 @@ import { careWizard, sendCareQr } from "./flows/care";
 import { cutWizard } from "./flows/cut";
 import { handleHardwareCallback, hardwareWizard } from "./flows/hardware";
 import { startMeasure, measureWizard } from "./flows/measure";
+import { patternWizard } from "./flows/pattern";
 import { profitWizard, showStats } from "./flows/profit";
 import { searchWizard } from "./flows/search";
 import { registerJournal } from "./journal";
@@ -41,6 +42,7 @@ const FLOWS: Record<string, Wizard> = {
   care: careWizard,
   find: searchWizard,
   ask: assistantWizard,
+  pattern: patternWizard,
 };
 Object.values(FLOWS).forEach(registerWizard);
 // Мерки запускаются отдельной командой: перед вопросами бот подставляет
@@ -56,6 +58,7 @@ export const BOT_COMMANDS = [
   { command: "hardware", description: "Сколько фурнитуры" },
   { command: "care", description: "Уход за тканью" },
   { command: "measure", description: "Мои мерки" },
+  { command: "pattern", description: "Выкройка в PDF" },
   { command: "find", description: "Поиск по справочнику" },
   { command: "ask", description: "Спросить помощника" },
   { command: "stats", description: "Итоги месяца" },
@@ -73,6 +76,7 @@ const HELP_TEXT = [
   "/hardware — сколько фурнитуры",
   "/care — уход за тканью",
   "/measure — мои мерки: обхват груди, талии, бёдер и рост",
+  "/pattern — выкройка в PDF: пришлю файл в чат",
   "/find — поиск по справочнику: ткани, швы, проекты",
   "/ask — спросить помощника: каталог, поиск, рассуждение, ресёрч",
   "/stats — итоги месяца",

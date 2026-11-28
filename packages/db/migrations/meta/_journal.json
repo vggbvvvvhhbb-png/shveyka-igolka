@@ -50,6 +50,13 @@
       "when": 1795821197248,
       "tag": "0006_special_vapor",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795899000000,
+      "tag": "0007_print_jobs",
+      "breakpoints": true
     }
   ]
 }

@@ -15,6 +15,11 @@ services:
     # Файлы читаются по порядку: следующий перекрывает предыдущий.
     env_file:
       - .env
+    environment:
+      # Выданные выкройки лежат в томе: иначе они пропадают при пересборке.
+      PRINT_JOBS_DIR: /app/data/print-jobs
+    volumes:
+      - web-data:/app/data
     expose:
       - "3000"
     restart: unless-stopped
@@ -75,5 +80,6 @@ services:
 volumes:
   bot-data:
   admin-bot-data:
+  web-data:
   caddy_data:
   caddy_config:

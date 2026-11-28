@@ -421,3 +421,46 @@ export const aiUsage = pgTable(
     index("ai_usage_feature_idx").on(table.feature),
   ]
 );
+
+// ============================================================================
+// PRINT JOBS
+// ============================================================================
+
+/**
+ * Заказ на печать выкройки.
+ *
+ * Запись появляется, когда выкройку собрали в PDF и отдали человеку: через
+ * бота или со страницы студии. По ней видно, что именно выдавали, кому и
+ * когда — и можно отдать тот же файл ещё раз.
+ *
+ * `pdf_path` — путь к файлу на диске сервера. Сам файл живёт отдельно от
+ * таблицы: база хранит заказ, а не картинку.
+ */
+export const printJobs = pgTable(
+  "print_jobs",
+  {
+    id: text("id").primaryKey(),
+    /** Кто заказал: `tg:<id>` для Telegram-бота, `web:<id>` для сайта. */
+    user_key: text("user_key").notNull(),
+    /** Изделие, которое напечатали. */
+    garment: text("garment").notNull(),
+    /** Спецификация, по которой строили. */
+    spec: jsonb("spec").$type<Record<string, unknown>>().notNull(),
+    /** Мерки, по которым строили, миллиметры. */
+    measurements: jsonb("measurements").$type<Record<string, number>>().notNull(),
+    /** Сколько страниц в PDF. */
+    pages: integer("pages"),
+    /** Где лежит файл. */
+    pdf_path: text("pdf_path"),
+    /** Как прошло: `issued` — выдан, `delivered` — доставлен, `failed` — не вышло. */
+    status: text("status").notNull().default("issued"),
+    /** Что пошло не так, если не удалось. */
+    error: text("error"),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    delivered_at: timestamp("delivered_at", { withTimezone: true }),
+  },
+  (table) => [
+    index("print_jobs_created_at_idx").on(table.created_at),
+    index("print_jobs_user_key_idx").on(table.user_key),
+  ]
+);

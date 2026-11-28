@@ -24,6 +24,7 @@
 | 18  | [Карта маршрутов: один адрес — одно место](18-routes-map.md)                             | —           | `routes`                                                        |
 | 19  | [Раскладка деталей на полотне](19-nesting-layout.md)                                     | —           | `packages/pattern/layout` + `calculator/cutting`                |
 | 20  | [Книжные рецепты этапа 4: что заблокировано](20-book-recipes-blockers.md)                | —           | `pattern/contracts`                                             |
+| 21  | [Доставка PDF выкройки в Telegram-бота](21-print-job-pdf-to-bot.md)                      | —           | `packages/db/queries/printJobs` + `apps/bot/flows/pattern`      |
 
 ## Состояние
 

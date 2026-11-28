@@ -7,7 +7,7 @@
  */
 
 import { config } from "../config";
-import { encodeUserName } from "@shveyka/core";
+import { encodeUserName, OWNER_COOKIE } from "@shveyka/core";
 
 /** Сколько ждём ответ сайта. */
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -205,4 +205,107 @@ export function failureText(reason: ApiFailure): string {
   return reason === "limit"
     ? "Слишком много запросов за минуту. Подожди немного и попробуй ещё раз."
     : "Сайт сейчас недоступен, попробуй позже.";
+}
+
+/** Ответ сайта на заказ выкройки. */
+export interface PrintJobCreated {
+  id: string;
+  pages: number | null;
+  filename: string;
+  status: string;
+}
+
+/**
+ * Заказывает выкройку: сайт собирает PDF и отдаёт заказ.
+ *
+ * Собирает выкройку сервер: бот о геометрии ничего не знает, иначе две
+ * копии правил разошлись бы.
+ */
+export function createPrintJob(
+  body: {
+    spec: unknown;
+    measurements: Record<string, number>;
+    format?: "a4-tiles" | "a0";
+    title?: string;
+  },
+  user?: BotUser | null
+): Promise<ApiResult<PrintJobCreated>> {
+  return request<PrintJobCreated>(
+    "/api/print-jobs",
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json", ...userHeaders(user) },
+      body: JSON.stringify(body),
+    },
+    90_000
+  );
+}
+
+/** Забирает файл выкройки по заказу. */
+export async function fetchPrintJobPdf(id: string): Promise<ApiResult<Uint8Array>> {
+  try {
+    const res = await fetch(`${config.webApiUrl}/api/print-jobs/${encodeURIComponent(id)}/pdf`, {
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (res.status === 429) return { ok: false, reason: "limit" };
+    if (!res.ok) return { ok: false, reason: "unavailable" };
+    const buffer = await res.arrayBuffer();
+    return { ok: true, value: new Uint8Array(buffer) };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
+}
+
+/** Отмечает, что файл доставлен человеку. */
+export function markPrintJobDelivered(
+  id: string
+): Promise<ApiResult<{ id: string; status: string }>> {
+  return request<{ id: string; status: string }>(
+    `/api/print-jobs/${encodeURIComponent(id)}/delivered`,
+    { method: "POST" }
+  );
+}
+
+/** Мерки с сайта: обхваты в сантиметрах и полный профиль студии. */
+export interface SiteMeasurements {
+  bust?: number;
+  waist?: number;
+  hip?: number;
+  height?: number;
+  profile: { units: string; values: Record<string, number> } | null;
+}
+
+/**
+ * Мерки с сайта.
+ *
+ * Мерки на сайте могут быть закрыты замком владельца: без ключа сайт отвечает
+ * 401, и бот должен сказать об этом прямо, а не молча.
+ */
+export async function fetchSiteMeasurements(): Promise<ApiResult<SiteMeasurements>> {
+  try {
+    const res = await fetch(`${config.webApiUrl}/api/measurements`, {
+      headers: config.ownerKey
+        ? { Cookie: `${OWNER_COOKIE}=${encodeURIComponent(config.ownerKey)}` }
+        : {},
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
+    if (res.status === 401) return { ok: false, reason: "unavailable" };
+    if (!res.ok) return { ok: false, reason: "unavailable" };
+
+    const data = (await res.json()) as { measurements?: SiteMeasurements | null };
+    const measurements = data.measurements ?? null;
+    if (!measurements) return { ok: true, value: { profile: null } };
+    return {
+      ok: true,
+      value: {
+        bust: measurements.bust,
+        waist: measurements.waist,
+        hip: measurements.hip,
+        height: measurements.height,
+        profile: measurements.profile ?? null,
+      },
+    };
+  } catch {
+    return { ok: false, reason: "unavailable" };
+  }
 }
