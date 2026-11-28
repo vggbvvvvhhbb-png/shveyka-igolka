@@ -14,6 +14,7 @@ import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
 import { PatternCanvas } from "./PatternCanvas";
+import { studioMeasurements, studioSpec } from "./studio-spec";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -30,13 +31,6 @@ import { TraceChat } from "./TraceChat";
 
 /** Готовые к печати изделия: те, для которых есть построение. */
 const READY = GARMENT_CATALOG.filter((item) => item.status === "ready");
-
-/** Силуэт под изделие: он следует из самого изделия. */
-const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
-  "circle-skirt": "circle",
-  "half-circle-skirt": "half-circle",
-  "quarter-circle-skirt": "quarter-circle",
-};
 
 /**
  * Панталоны: у них своя вторая мерка — от талии через бедро до колена, —
@@ -86,27 +80,23 @@ export function StudioClient() {
   const [profileNote, setProfileNote] = useState<string | null>(null);
 
   const spec = useMemo<DesignSpec>(
-    () => ({
-      garment,
-      silhouette: SILHOUETTE[garment] ?? "straight",
-      waistFinish,
-      dartPlacement: "none",
-      sleeve: "none",
-      collar: "none",
-      closure: "none",
-      lengthMm: Math.round(lengthCm * 10),
-      easeProfile,
-      seamAllowanceMm: 10,
-    }),
+    () =>
+      studioSpec({
+        garment,
+        lengthMm: Math.round(lengthCm * 10),
+        waistFinish,
+        easeProfile,
+      }),
     [garment, waistFinish, lengthCm, easeProfile]
   );
 
   const measurements = useMemo(
-    () => ({
-      waist: Math.round(waistCm * 10),
-      hip: Math.round(hipCm * 10),
-      waistToKnee: Math.round(waistToKneeCm * 10),
-    }),
+    () =>
+      studioMeasurements({
+        waistMm: Math.round(waistCm * 10),
+        hipMm: Math.round(hipCm * 10),
+        waistToKneeMm: Math.round(waistToKneeCm * 10),
+      }),
     [waistCm, hipCm, waistToKneeCm]
   );
 

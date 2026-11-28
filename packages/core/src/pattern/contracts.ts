@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { GarmentType } from "../calculator/cutting";
 
 /**
  * Контракты данных студии выкроек.
@@ -145,6 +146,24 @@ export const GARMENT_CATALOG = [
 ] as const;
 
 export type GarmentId = (typeof GARMENT_CATALOG)[number]["id"];
+
+/**
+ * Тип изделия для калькулятора раскроя.
+ *
+ * Калькулятор считает расход ткани по типу изделия («юбка», «брюки»), а студия
+ * работает с конкретными изделиями. Связь одна и явная, чтобы раскладка и
+ * калькулятор считали одно и то же.
+ */
+export const GARMENT_CUTTING_TYPE: Record<GarmentId, GarmentType> = {
+  "circle-skirt": "skirt",
+  "half-circle-skirt": "skirt",
+  "quarter-circle-skirt": "skirt",
+  "gored-skirt": "skirt",
+  "drawers-child": "pants",
+  "drawers-adult": "pants",
+  slip: "dress",
+  "bodice-sloper": "dress",
+};
 
 /** Изделия, для которых в ядре есть построение. */
 export const READY_GARMENTS = GARMENT_CATALOG.filter((g) => g.status === "ready").map(

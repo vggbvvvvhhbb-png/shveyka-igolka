@@ -22,6 +22,8 @@
 | 16  | [Relay вместо APInex: провайдер и ролевые ключи](16-relay-keys.md)                       | —           | `ai/llm ai/webConfig ai/exa`                                    |
 | 17  | [Перевод вытачки и круговой клёш](17-rotate-dart-and-flare.md)                           | —           | `pattern/contracts` + `packages/pattern`                        |
 | 18  | [Карта маршрутов: один адрес — одно место](18-routes-map.md)                             | —           | `routes`                                                        |
+| 19  | [Раскладка деталей на полотне](19-nesting-layout.md)                                     | —           | `packages/pattern/layout` + `calculator/cutting`                |
+| 20  | [Книжные рецепты этапа 4: что заблокировано](20-book-recipes-blockers.md)                | —           | `pattern/contracts`                                             |
 
 ## Состояние
 

@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { calculateCutting, describeResult, ROLL_WIDTHS, type CuttingInput } from "./cutting";
+import {
+  calculateCutting,
+  compareLayoutWithCutting,
+  describeResult,
+  LAYOUT_TOLERANCE_PERCENT,
+  ROLL_WIDTHS,
+  type CuttingInput,
+} from "./cutting";
 
 const baseInput: CuttingInput = {
   garment: "dress",
@@ -115,5 +122,52 @@ describe("calculateCutting", () => {
   it("знает типовые ширины рулона", () => {
     expect(ROLL_WIDTHS).toContain(140);
     expect(ROLL_WIDTHS).toContain(220);
+  });
+});
+
+describe("сверка раскладки с калькулятором", () => {
+  it("метраж считается от площади деталей, когда она задана", () => {
+    const byNorm = calculateCutting({ ...baseInput, garment: "skirt" });
+    const byArea = calculateCutting({ ...baseInput, garment: "skirt", netAreaM2: 0.5 });
+
+    expect(byNorm.bestByMeters.meters).toBe(1.6);
+    expect(byArea.bestByMeters.meters).toBeLessThan(byNorm.bestByMeters.meters);
+  });
+
+  it("считает расхождение с нормой и держит допуск в 10 %", () => {
+    const result = compareLayoutWithCutting({
+      layoutMeters: 1.5,
+      garment: "skirt",
+      widths: [{ widthCm: 140 }],
+    });
+
+    expect(result.normMeters).toBe(1.6);
+    expect(result.deviationPercent).toBeCloseTo(6.25, 5);
+    expect(result.withinTolerance).toBe(true);
+    expect(LAYOUT_TOLERANCE_PERCENT).toBe(10);
+  });
+
+  it("большое расхождение не скрывается", () => {
+    const result = compareLayoutWithCutting({
+      layoutMeters: 3,
+      garment: "skirt",
+      widths: [{ widthCm: 140 }],
+    });
+
+    expect(result.withinTolerance).toBe(false);
+    expect(result.notes.join(" ")).toContain("больше допустимых");
+  });
+
+  it("сравнивает и с моделью по площади деталей", () => {
+    const result = compareLayoutWithCutting({
+      layoutMeters: 1.5,
+      garment: "skirt",
+      widths: [{ widthCm: 140 }],
+      netAreaM2: 0.8,
+    });
+
+    expect(result.modelMeters).toBe(0.8);
+    expect(result.modelDeviationPercent).toBeCloseTo(87.5, 5);
+    expect(result.notes.join(" ")).toContain("м²");
   });
 });

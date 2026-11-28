@@ -68,6 +68,13 @@ export interface CuttingInput {
   seamAllowanceCm: number;
   /** Усадка ткани в процентах, 0–10. */
   shrinkagePercent: number;
+  /**
+   * Площадь деталей изделия, м².
+   *
+   * Если задана, метраж считается от неё, а не от нормы: так можно сверить
+   * калькулятор с раскладкой, где площадь деталей известна точно.
+   */
+  netAreaM2?: number;
 }
 
 export interface WidthResult {
@@ -115,7 +122,8 @@ export function calculateCutting(input: CuttingInput): CuttingResult {
   const shrinkFactor = 1 + input.shrinkagePercent / 100;
 
   // площадь самих деталей (м²) — не зависит от ширины рулона
-  const netArea = norm.meters * 1.4 * layoutEfficiency(140) * sizeFactor * seamFactor;
+  const netArea =
+    input.netAreaM2 ?? norm.meters * 1.4 * layoutEfficiency(140) * sizeFactor * seamFactor;
 
   const results: WidthResult[] = input.widths.map(({ widthCm, pricePerMeter }) => {
     const widthM = widthCm / 100;
@@ -176,4 +184,102 @@ export function describeResult(r: CuttingResult): string[] {
     );
   }
   return lines;
+}
+
+/** Допустимое расхождение раскладки и нормы калькулятора, проценты. */
+export const LAYOUT_TOLERANCE_PERCENT = 10;
+
+/** Сверка раскладки с калькулятором раскроя. */
+export type LayoutComparison = {
+  /** Метраж из раскладки: сколько ткани занимает разложенное изделие. */
+  layoutMeters: number;
+  /** Метраж по норме изделия: как считает калькулятор без деталей. */
+  normMeters: number;
+  /** Метраж по модели калькулятора для площади деталей из раскладки. */
+  modelMeters: number;
+  /** Расхождение раскладки с нормой, проценты. */
+  deviationPercent: number;
+  /** Расхождение раскладки с моделью калькулятора, проценты. */
+  modelDeviationPercent: number;
+  /** Укладывается ли расхождение с нормой в допуск. */
+  withinTolerance: boolean;
+  notes: string[];
+};
+
+/**
+ * Сравнивает метраж из раскладки с калькулятором.
+ *
+ * Сравниваются две величины, и они разные по смыслу:
+ *
+ * - норма — эмпирическая величина «сколько обычно уходит на такое изделие»:
+ *   она включает подкладку, укрепления и запас на ошибку;
+ * - модель — расчёт калькулятора для той же площади деталей, что и в
+ *   раскладке: она показывает, сколько ткани взял бы калькулятор, если бы
+ *   детали укладывались так плотно, как он предполагает.
+ *
+ * Расхождение с нормой и есть то, что видит человек в магазине: «калькулятор
+ * сказал 1,6 м, раскладка показывает 1,5 м». Расхождение с моделью говорит,
+ * насколько калькулятор оптимистичен для этого набора деталей.
+ */
+export function compareLayoutWithCutting(input: {
+  layoutMeters: number;
+  garment: GarmentType;
+  widths: WidthOption[];
+  size?: number;
+  netAreaM2?: number;
+  seamAllowanceCm?: number;
+  pattern?: PatternType;
+  direction?: CutDirection;
+  shrinkagePercent?: number;
+}): LayoutComparison {
+  const base: CuttingInput = {
+    garment: input.garment,
+    size: input.size ?? 48,
+    widths: input.widths,
+    direction: input.direction ?? "lengthwise",
+    pattern: input.pattern ?? "none",
+    seamAllowanceCm: input.seamAllowanceCm ?? 1.5,
+    shrinkagePercent: input.shrinkagePercent ?? 0,
+  };
+
+  const norm = calculateCutting(base);
+  const normMeters = norm.bestByMeters.meters;
+  const model = input.netAreaM2 ? calculateCutting({ ...base, netAreaM2: input.netAreaM2 }) : null;
+  const modelMeters = model?.bestByMeters.meters ?? normMeters;
+
+  const deviationPercent =
+    normMeters > 0 ? (Math.abs(input.layoutMeters - normMeters) / normMeters) * 100 : 0;
+  const modelDeviationPercent =
+    modelMeters > 0 ? (Math.abs(input.layoutMeters - modelMeters) / modelMeters) * 100 : 0;
+  const withinTolerance = deviationPercent <= LAYOUT_TOLERANCE_PERCENT;
+
+  const notes: string[] = [];
+  notes.push(
+    `Раскладка: ${input.layoutMeters.toFixed(1)} м. Норма калькулятора: ${normMeters.toFixed(1)} м.`
+  );
+  if (model) {
+    notes.push(
+      `По площади деталей (${input.netAreaM2!.toFixed(2)} м²) калькулятор взял бы ${modelMeters.toFixed(1)} м.`
+    );
+  }
+  if (!withinTolerance) {
+    notes.push(
+      `Расхождение ${deviationPercent.toFixed(0)} % больше допустимых ${LAYOUT_TOLERANCE_PERCENT} %: норма калькулятора описывает изделие целиком, а раскладка — только выбранные детали.`
+    );
+  }
+  if (model && modelDeviationPercent > LAYOUT_TOLERANCE_PERCENT) {
+    notes.push(
+      `Раскладка плотнее, чем предполагает модель калькулятора (${modelDeviationPercent.toFixed(0)} %): детали круглой формы укладываются в полотно хуже, чем средняя цифра.`
+    );
+  }
+
+  return {
+    layoutMeters: input.layoutMeters,
+    normMeters,
+    modelMeters,
+    deviationPercent,
+    modelDeviationPercent,
+    withinTolerance,
+    notes,
+  };
 }
