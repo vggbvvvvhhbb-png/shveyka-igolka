@@ -43,4 +43,5 @@ export * from "./pattern/units";
 export * from "./pattern/measurements";
 export * from "./pattern/profile";
 export * from "./pattern/contracts";
+export * from "./routes";
 export * from "./agents/controller";

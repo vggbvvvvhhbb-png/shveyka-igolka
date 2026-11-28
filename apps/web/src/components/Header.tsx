@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
-import { scrollFadeEdges, type ScrollFadeEdges } from "@shveyka/core";
+import { href, scrollFadeEdges, type ScrollFadeEdges } from "@shveyka/core";
 
 /**
  * Шапка «Атласа».
@@ -19,22 +19,22 @@ import { scrollFadeEdges, type ScrollFadeEdges } from "@shveyka/core";
  */
 
 const navItems = [
-  { href: "/", label: "Главная", numeral: "I" },
-  { href: "/start", label: "С чего начать", numeral: "II" },
-  { href: "/fabrics", label: "Ткани", numeral: "III" },
-  { href: "/seams", label: "Швы", numeral: "IV" },
-  { href: "/projects", label: "Проекты", numeral: "V" },
-  { href: "/measurements", label: "Мерки", numeral: "VI" },
-  { href: "/studio", label: "Студия", numeral: "VII" },
+  { href: href("home"), label: "Главная", numeral: "I" },
+  { href: href("start"), label: "С чего начать", numeral: "II" },
+  { href: href("fabrics"), label: "Ткани", numeral: "III" },
+  { href: href("seams"), label: "Швы", numeral: "IV" },
+  { href: href("projects"), label: "Проекты", numeral: "V" },
+  { href: href("measurements"), label: "Мерки", numeral: "VI" },
+  { href: href("studio"), label: "Студия", numeral: "VII" },
 ];
 
 /** Калькуляторы: расчёты, которые считаем на месте, без помощника. */
 const calculatorItems = [
-  { href: "/calculator", label: "Раскрой" },
-  { href: "/profit", label: "Выгода" },
-  { href: "/analog", label: "Аналог ткани" },
-  { href: "/hardware", label: "Фурнитура" },
-  { href: "/care", label: "Уход" },
+  { href: href("calculator"), label: "Раскрой" },
+  { href: href("profit"), label: "Выгода" },
+  { href: href("analog"), label: "Аналог ткани" },
+  { href: href("hardware"), label: "Фурнитура" },
+  { href: href("care"), label: "Уход" },
 ];
 
 /** Игла с красной ниткой — знак сайта. */
