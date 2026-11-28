@@ -26,11 +26,13 @@ const navItems = [
   { href: href("projects"), label: "Проекты", numeral: "V" },
   { href: href("measurements"), label: "Мерки", numeral: "VI" },
   { href: href("studio"), label: "Студия", numeral: "VII" },
+  { href: href("studioIdeas"), label: "Что сшить", numeral: "VIII" },
 ];
 
 /** Калькуляторы: расчёты, которые считаем на месте, без помощника. */
 const calculatorItems = [
   { href: href("calculator"), label: "Раскрой" },
+  { href: href("studioLayout"), label: "Раскладка" },
   { href: href("profit"), label: "Выгода" },
   { href: href("analog"), label: "Аналог ткани" },
   { href: href("hardware"), label: "Фурнитура" },

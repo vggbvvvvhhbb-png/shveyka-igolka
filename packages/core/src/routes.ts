@@ -28,6 +28,7 @@ export const ROUTES = {
   measurements: { path: "/measurements", params: z.undefined() },
   studio: { path: "/studio", params: z.undefined() },
   studioLayout: { path: "/studio/layout", params: z.undefined() },
+  studioIdeas: { path: "/studio/ideas", params: z.undefined() },
   calculator: { path: "/calculator", params: z.undefined() },
   profit: { path: "/profit", params: z.undefined() },
   analog: { path: "/analog", params: z.undefined() },

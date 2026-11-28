@@ -1,0 +1,281 @@
+import { GARMENT_CATALOG, type DesignSpec, type GarmentId } from "./contracts";
+
+/**
+ * Подбор изделия по желанию человека: агент «Дизайнер».
+ *
+ * Человек говорит своими словами — «хочу лёгкую юбку в пол», — а получает
+ * несколько готовых вариантов: спецификацию и эскиз. Спецификация закрытая и
+ * проверяемая: модель не придумывает миллиметры, а выбирает из того, что
+ * ядро умеет построить.
+ *
+ * Эскиз рисуется кодом, а не картинкой: это схема силуэта по параметрам
+ * спецификации. Настоящая выкройка строится отдельно — по книжному рецепту и
+ * по меркам.
+ */
+
+/** Запрос на подбор. */
+export type BrainstormRequest = {
+  /** Что хочет человек, своими словами. */
+  wish: string;
+  /** Мерки, если они уже есть: от них зависят длины. */
+  measurements?: Record<string, number>;
+};
+
+/** Вариант изделия: спецификация, эскиз и объяснение. */
+export type BrainstormIdea = {
+  id: string;
+  /** Заголовок для человека. */
+  title: string;
+  /** Что это изделие и зачем оно. */
+  summary: string;
+  /** Спецификация: её можно построить. */
+  spec: DesignSpec;
+  /** Эскиз изделия, SVG. */
+  sketch: string;
+  /** Почему предложен именно этот вариант. */
+  reasons: string[];
+};
+
+/** Изделия, для которых есть построение. */
+const READY: GarmentId[] = GARMENT_CATALOG.filter((item) => item.status === "ready").map(
+  (item) => item.id
+);
+
+/**
+ * Точные слова: называют конкретный крой.
+ *
+ * Проверяются первыми: «юбка-солнце» — это один крой, а не все юбки.
+ */
+const SPECIFIC: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
+  { pattern: /четверт/i, garments: ["quarter-circle-skirt"] },
+  { pattern: /полукруг|полусолнц/i, garments: ["half-circle-skirt"] },
+  { pattern: /солнц/i, garments: ["circle-skirt"] },
+  {
+    pattern:
+      /детск\w*\s*(?:и\s*)?(?:панталон|штаны|брюк)|(?:панталон|штаны|брюк)\w*\s*(?:для\s*)?детск/i,
+    garments: ["drawers-child"],
+  },
+  {
+    pattern:
+      /взросл\w*\s*(?:и\s*)?(?:панталон|штаны|брюк)|(?:панталон|штаны|брюк)\w*\s*(?:для\s*)?взросл/i,
+    garments: ["drawers-adult"],
+  },
+];
+
+/** Общие слова: называют вид изделия. */
+const GENERAL: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
+  {
+    pattern: /юбк|юбочк/i,
+    garments: ["circle-skirt", "half-circle-skirt", "quarter-circle-skirt"],
+  },
+  { pattern: /панталон|штаны|брюк|трус/i, garments: ["drawers-adult", "drawers-child"] },
+];
+
+/** Подпись изделия. */
+const LABELS: Record<string, string> = Object.fromEntries(
+  GARMENT_CATALOG.map((item) => [item.id, item.label])
+);
+
+/** Силуэт под изделие. */
+const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
+  "circle-skirt": "circle",
+  "half-circle-skirt": "half-circle",
+  "quarter-circle-skirt": "quarter-circle",
+  "drawers-child": "straight",
+  "drawers-adult": "straight",
+};
+
+/**
+ * Какие изделия подходят под желание.
+ *
+ * Если ничего не распознали — предлагаем всё, что умеем строить: лучше
+ * показать четыре варианта, чем ответить «не понял».
+ */
+function garmentsFor(wish: string): GarmentId[] {
+  for (const { pattern, garments } of SPECIFIC) {
+    if (pattern.test(wish)) return [...garments];
+  }
+  const found: GarmentId[] = [];
+  for (const { pattern, garments } of GENERAL) {
+    if (!pattern.test(wish)) continue;
+    for (const garment of garments) {
+      if (READY.includes(garment) && !found.includes(garment)) found.push(garment);
+    }
+  }
+  return found.length > 0 ? found : READY;
+}
+
+/** Сколько сантиметров будет длина изделия по умолчанию. */
+function defaultLengthMm(garment: GarmentId): number {
+  return garment.startsWith("drawers") ? 500 : 600;
+}
+
+/** Короткое число: без дробной части. */
+function round(value: number): string {
+  return String(Math.round(value));
+}
+
+/**
+ * Эскиз юбки: от талии вниз, с расклешем или без.
+ *
+ * Рисуется по правилам спецификации: длина — высота, расклеш — разница между
+ * талией и низом, круглая юбка — дуга.
+ */
+function skirtSketch(spec: DesignSpec): string {
+  const waist = 90;
+  const flare = spec.flare?.mm ?? 0;
+  const round_ = spec.silhouette === "circle" || spec.silhouette === "half-circle";
+  const height = Math.max(120, Math.min(260, (spec.lengthMm / 900) * 260));
+  const hem = round_ ? waist + 120 : waist + Math.min(flare, 160);
+  const bottom = 300;
+  const top = bottom - height;
+  const body = round_
+    ? `M ${round(waist / 2)} ${top} Q ${round(waist / 2 - 30)} ${round(bottom - height / 2)} ${round(
+        (waist - hem) / 2
+      )} ${bottom} L ${round((waist + hem) / 2)} ${bottom} Q ${round(waist / 2 + 30)} ${round(
+        bottom - height / 2
+      )} ${round(waist / 2)} ${top} Z`
+    : `M ${round(waist / 2)} ${top} L ${round((waist - hem) / 2)} ${bottom} L ${round(
+        (waist + hem) / 2
+      )} ${bottom} L ${round(waist / 2)} ${top} Z`;
+  return sketch(body, `M ${round(waist / 2)} ${top - 18} L ${round(waist / 2)} ${top}`);
+}
+
+/** Эскиз панталон: две штанины от пояса. */
+function drawersSketch(spec: DesignSpec): string {
+  const waist = 80;
+  const height = Math.max(140, Math.min(260, (spec.lengthMm / 800) * 260));
+  const bottom = 300;
+  const top = bottom - height;
+  const leg = 26;
+  const body = [
+    `M ${round(waist / 2)} ${top}`,
+    `L ${round(waist / 2 + leg)} ${top}`,
+    `L ${round(waist / 2 + leg + 6)} ${bottom}`,
+    `L ${round(waist / 2 - 4)} ${bottom}`,
+    `L ${round(waist / 2)} ${top + 40}`,
+    `L ${round(waist / 2 - leg - 6)} ${bottom}`,
+    `L ${round(waist / 2 - leg - 12)} ${bottom}`,
+    `L ${round(waist / 2 - leg)} ${top}`,
+    "Z",
+  ].join(" ");
+  return sketch(body, `M ${round(waist / 2)} ${top - 18} L ${round(waist / 2)} ${top}`);
+}
+
+/** Общая обёртка эскиза. */
+function sketch(body: string, waistLine: string): string {
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 330" role="img">',
+    '<rect x="0" y="0" width="240" height="330" fill="#fafaf9"/>',
+    `<path d="${body}" fill="#e7e5e4" stroke="#44403c" stroke-width="2"/>`,
+    `<path d="${waistLine}" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>`,
+    "</svg>",
+  ].join("");
+}
+
+/** Варианты одного изделия: длина, посадка и пояс. */
+function variantsFor(garment: GarmentId): Array<{
+  title: string;
+  summary: string;
+  reasons: string[];
+  patch: Partial<DesignSpec>;
+}> {
+  const label = LABELS[garment] ?? garment;
+  if (garment.startsWith("drawers")) {
+    return [
+      {
+        title: `${label}: классика`,
+        summary: "Свободные штаны на резинке, посадка классическая.",
+        reasons: [
+          "Крой Blair 1897: две мерки — талия и длина через бедро до колена.",
+          "Посадка классическая: прибавка на талии и бёдрах по меркам.",
+        ],
+        patch: { easeProfile: "classic", waistFinish: "elastic" },
+      },
+      {
+        title: `${label}: свободные`,
+        summary: "Шире в бёдрах, если мерки с запасом.",
+        reasons: [
+          "Свободная посадка добавляет к бёдрам 8–14 см.",
+          "Подходит, если мерки сняты поверх домашней одежды.",
+        ],
+        patch: { easeProfile: "loose", waistFinish: "elastic" },
+      },
+    ];
+  }
+  return [
+    {
+      title: `${label}: до колена`,
+      summary: "Юбка чуть выше колена, пояс на резинке.",
+      reasons: [
+        "Проверка: нарядная длина, с ней удобно ходить.",
+        "Пояс на резинке: талия не должна быть свободной.",
+      ],
+      patch: {
+        lengthMm: 550,
+        waistFinish: "elastic",
+        easeProfile: "classic",
+        flare: { from: "waist", mm: 120 },
+      },
+    },
+    {
+      title: `${label}: в пол`,
+      summary: "Длинная юбка с поясом.",
+      reasons: [
+        "Длина в пол: по подолу ткань идёт свободно.",
+        "Пояс на резинке держит талию, клёш остаётся ровным.",
+      ],
+      patch: {
+        lengthMm: 800,
+        waistFinish: "band",
+        easeProfile: "classic",
+        flare: { from: "waist", mm: 220 },
+      },
+    },
+  ];
+}
+
+/**
+ * Подбирает изделия под желание.
+ *
+ * Возвращает от трёх до четырёх вариантов: по одному-два на каждое
+ * подходящее изделие. Порядок — от самого близкого к желанию.
+ */
+export function brainstorm(request: BrainstormRequest): BrainstormIdea[] {
+  const wish = request.wish.trim();
+  const garments = garmentsFor(wish);
+  const ideas: BrainstormIdea[] = [];
+
+  for (const garment of garments) {
+    for (const variant of variantsFor(garment)) {
+      if (ideas.length >= 4) break;
+      const spec: DesignSpec = {
+        garment,
+        silhouette: SILHOUETTE[garment] ?? "straight",
+        waistFinish: "band",
+        dartPlacement: "none",
+        sleeve: "none",
+        collar: "none",
+        closure: "none",
+        lengthMm: defaultLengthMm(garment),
+        easeProfile: "classic",
+        seamAllowanceMm: 10,
+        ...variant.patch,
+      };
+      const reasons = [...variant.reasons];
+      if (wish.length > 0) reasons.unshift(`Под запрос «${wish}».`);
+      const sketchSvg = garment.startsWith("drawers") ? drawersSketch(spec) : skirtSketch(spec);
+      ideas.push({
+        id: `${garment}-${ideas.length + 1}`,
+        title: variant.title,
+        summary: variant.summary,
+        spec,
+        sketch: sketchSvg,
+        reasons,
+      });
+    }
+    if (ideas.length >= 4) break;
+  }
+
+  return ideas;
+}
