@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
-import type { DesignSpec, PatternPiece } from "@shveyka/core/pattern/contracts";
+import type { DesignSpec, PatternPiece, Point } from "@shveyka/core/pattern/contracts";
 import { buildCircleSkirt, CIRCLE_SKIRT_EASE } from "../recipes/circle-skirt";
 import {
   checkClosed,
   checkDartLegs,
+  checkGrain,
+  checkHemMin,
   checkPleatMath,
   checkSizeLimit,
   checkSleeveEase,
@@ -145,6 +147,64 @@ function sleevePair(capLength: number, armholeLength: number): [PatternPiece, Pa
   return [make("sleeve", "sleeveCap", capLength), make("front", "armhole", armholeLength)];
 }
 
+/**
+ * Прямоугольная деталь с ребром «waist» и заданной долевой стрелкой.
+ *
+ * Ребро талии лежит горизонтально, поэтому перпендикуляр к нему — вертикаль:
+ * так проверку долевой можно писать без расчёта углов.
+ */
+function pieceWithGrain(grain: { from: Point; to: Point }): PatternPiece {
+  return {
+    id: "front",
+    name: "Перед",
+    outline: [
+      { kind: "line", a: { x: 0, y: 0 }, b: { x: 200, y: 0 }, name: "waist" },
+      { kind: "line", a: { x: 200, y: 0 }, b: { x: 200, y: 300 }, name: "side" },
+      { kind: "line", a: { x: 200, y: 300 }, b: { x: 0, y: 300 }, name: "hem" },
+      { kind: "line", a: { x: 0, y: 300 }, b: { x: 0, y: 0 }, name: "side" },
+    ],
+    seamAllowance: { mm: 10 },
+    grain,
+    notches: [],
+    darts: [],
+    cutCount: 1,
+    onFold: false,
+    pieceNumber: 1,
+    recipeRef: null,
+  };
+}
+
+/**
+ * Прямая юбка заданной ширины низа.
+ *
+ * Нужен размах низа: правило Pivnick — бёдра плюс 6 дюймов, иначе нужна шлица.
+ */
+function straightSkirt(hemMm: number): PatternPiece {
+  return {
+    id: "straight-skirt",
+    name: "Прямая юбка",
+    outline: [
+      { kind: "line", a: { x: 0, y: 0 }, b: { x: 500, y: 0 }, name: "waist" },
+      { kind: "line", a: { x: 500, y: 0 }, b: { x: 250 + hemMm / 2, y: 600 }, name: "side" },
+      {
+        kind: "line",
+        a: { x: 250 + hemMm / 2, y: 600 },
+        b: { x: 250 - hemMm / 2, y: 600 },
+        name: "hem",
+      },
+      { kind: "line", a: { x: 250 - hemMm / 2, y: 600 }, b: { x: 0, y: 0 }, name: "side" },
+    ],
+    seamAllowance: { mm: 10 },
+    grain: { from: { x: 250, y: 0 }, to: { x: 250, y: 600 } },
+    notches: [],
+    darts: [],
+    cutCount: 1,
+    onFold: false,
+    pieceNumber: 1,
+    recipeRef: null,
+  };
+}
+
 describe("контролёр: правила книг", () => {
   it("ловит неравные ноги вытачки", () => {
     const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
@@ -247,5 +307,41 @@ describe("контролёр: правила книг", () => {
 
   it("не ругается на мерки внутри диапазона", () => {
     expect(checkSizeLimit({ hip: 1000 }, { max: { hip: 1118 } })).toHaveLength(0);
+  });
+
+  it("принимает долевую перпендикуляром к талии", () => {
+    const issues = checkGrain([pieceWithGrain({ from: { x: 100, y: 0 }, to: { x: 100, y: 300 } })]);
+    expect(issues).toHaveLength(0);
+  });
+
+  it("ловит долевую, отклонённую от перпендикуляра к талии", () => {
+    // Кроить «по диагонали» — значит получить растянутое изделие.
+    const issues = checkGrain([pieceWithGrain({ from: { x: 100, y: 0 }, to: { x: 200, y: 0 } })]);
+    expect(issues.some((issue) => issue.code === "GRAIN")).toBe(true);
+    expect(issues[0].level).toBe("warn");
+    expect(issues[0].human).toContain("талии");
+  });
+
+  it("ловит деталь без долевой стрелки", () => {
+    const issues = checkGrain([pieceWithGrain({ from: { x: 100, y: 0 }, to: { x: 100, y: 5 } })]);
+    expect(issues.some((issue) => issue.code === "GRAIN")).toBe(true);
+    expect(issues[0].level).toBe("error");
+  });
+
+  it("предупреждает о слишком узком низе юбки", () => {
+    // Бёдра 980 мм: по Pivnick нужно 980 + 152 = 1132 мм размаха низа.
+    const issues = checkHemMin([straightSkirt(600)], 980, "straight");
+    expect(issues.some((issue) => issue.code === "HEM_MIN")).toBe(true);
+    expect(issues[0].level).toBe("warn");
+    expect(issues[0].human).toContain("1132");
+  });
+
+  it("принимает низ шире бёдер плюс 6 дюймов", () => {
+    expect(checkHemMin([straightSkirt(1200)], 980, "straight")).toHaveLength(0);
+  });
+
+  it("круглую юбку по размаху низа не проверяет", () => {
+    // У круглой юбки размах заведомо больше: правило для прямых фасонов.
+    expect(checkHemMin([straightSkirt(600)], 980, "circle")).toHaveLength(0);
   });
 });
