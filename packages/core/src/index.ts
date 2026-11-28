@@ -43,6 +43,7 @@ export * from "./pattern/units";
 export * from "./pattern/measurements";
 export * from "./pattern/profile";
 export * from "./pattern/contracts";
+export * from "./pattern/format";
 export * from "./pattern/brainstorm";
 export * from "./routes";
 export * from "./agents/controller";

@@ -7,7 +7,7 @@
  */
 
 import { config } from "../config";
-import { encodeUserName, OWNER_COOKIE } from "@shveyka/core";
+import { encodeUserName, OWNER_COOKIE, type PatternFormat } from "@shveyka/core";
 
 /** Сколько ждём ответ сайта. */
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -225,7 +225,7 @@ export function createPrintJob(
   body: {
     spec: unknown;
     measurements: Record<string, number>;
-    format?: "a4-tiles" | "a0";
+    format?: PatternFormat;
     title?: string;
   },
   user?: BotUser | null

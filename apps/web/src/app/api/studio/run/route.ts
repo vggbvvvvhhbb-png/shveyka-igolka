@@ -1,4 +1,5 @@
 import { DesignSpecSchema, createRequestId, GARMENT_CATALOG, type Trace } from "@shveyka/core";
+import { parsePatternFormat } from "@shveyka/core/pattern/format";
 import { runStudio } from "@shveyka/agents";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
@@ -28,6 +29,8 @@ type RunRequest = {
   measurements?: unknown;
   format?: unknown;
   title?: unknown;
+  /** Отразить детали: нужно проектору, который переворачивает изображение. */
+  mirror?: unknown;
 };
 
 /** Мерки: только числа. */
@@ -101,7 +104,8 @@ export async function POST(request: Request): Promise<Response> {
     return errorResponse("Мерки должны быть числами.", 400, requestId);
   }
 
-  const format = payload.format === "a0" ? "a0" : "a4-tiles";
+  const format = parsePatternFormat(payload.format);
+  const mirror = payload.mirror === true;
   const title = typeof payload.title === "string" ? payload.title.slice(0, 120) : undefined;
   const runId = crypto.randomUUID();
   const garmentLabel = GARMENT_CATALOG.find((item) => item.id === spec.data.garment)?.label;
@@ -128,6 +132,7 @@ export async function POST(request: Request): Promise<Response> {
         const pdf = await buildPatternPdf({
           pieces: result.pattern.pieces,
           format,
+          mirror,
           title: title ?? "Выкройка",
         });
 

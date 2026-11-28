@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { DesignSpecSchema } from "@shveyka/core/pattern/contracts";
+import { parsePatternFormat } from "@shveyka/core/pattern/format";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
@@ -21,6 +22,8 @@ type PrintJobRequest = {
   measurements?: unknown;
   format?: unknown;
   title?: unknown;
+  /** Отразить детали: нужно проектору, который переворачивает изображение. */
+  mirror?: unknown;
 };
 
 /** Мерки: только числа. */
@@ -64,7 +67,8 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Мерки должны быть числами." }, { status: 400 });
   }
 
-  const format = payload.format === "a0" ? "a0" : "a4-tiles";
+  const format = parsePatternFormat(payload.format);
+  const mirror = payload.mirror === true;
   const title = typeof payload.title === "string" ? payload.title.slice(0, 120) : undefined;
 
   try {
@@ -72,6 +76,7 @@ export async function POST(request: Request) {
     const pdf = await buildPatternPdf({
       pieces: pattern.pieces,
       format,
+      mirror,
       title: title ?? "Выкройка",
     });
 

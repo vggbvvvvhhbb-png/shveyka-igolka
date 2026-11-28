@@ -1,6 +1,8 @@
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import type { PatternFormat } from "@shveyka/core/pattern/format";
 import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
 import { arcSweep, type BBox, type Point, type Segment } from "../geometry/path";
+import { mirrorPiece } from "../geometry/mirror";
 import { registerPdfFonts, type PdfFonts } from "./font";
 import { layoutPieces, type PlacedPiece } from "./layout";
 import { pieceAllowance } from "./svg";
@@ -59,8 +61,8 @@ const THICKNESS = {
   grid: 0.15,
 };
 
-/** Формат печати. */
-export type PatternFormat = "a4-tiles" | "a0" | "projector";
+/** Формат печати. Словарь общий с ядром — его читают и веб, и бот. */
+export type { PatternFormat };
 
 export type BuildPdfInput = {
   pieces: PatternPiece[];
@@ -69,6 +71,14 @@ export type BuildPdfInput = {
   fabricWidthMm?: number;
   /** Заголовок документа. */
   title?: string;
+  /**
+   * Отразить детали по вертикальной оси.
+   *
+   * Нужно проектору: он переворачивает изображение, и без отражения деталь
+   * придётся вырезать зеркально. Раскладка при этом не меняется — меняется
+   * только форма деталей.
+   */
+  mirror?: boolean;
 };
 
 /** Что получилось напечатать. */
@@ -96,10 +106,13 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   pdf.setProducer("Швейка");
   pdf.setCreator("Швейка");
 
-  const { placed, bbox } = layoutPieces(input.pieces, {
-    fabricWidthMm: input.fabricWidthMm ?? 1400,
-    gapMm: 20,
-  });
+  const { placed, bbox } = layoutPieces(
+    input.mirror ? input.pieces.map(mirrorPiece) : input.pieces,
+    {
+      fabricWidthMm: input.fabricWidthMm ?? 1400,
+      gapMm: 20,
+    }
+  );
 
   const sheet = normalizeSheet(placed, bbox);
 

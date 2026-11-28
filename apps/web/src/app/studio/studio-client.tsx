@@ -8,6 +8,7 @@ import {
   toMillimeterProfile,
   type DesignSpec,
   type GarmentId,
+  type PatternFormat,
   type Trace,
 } from "@shveyka/core";
 import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
@@ -39,7 +40,7 @@ const READY = GARMENT_CATALOG.filter((item) => item.status === "ready");
 const DRAWERS = new Set<string>(["drawers-child", "drawers-adult"]);
 
 /** Формат выгрузки. */
-type ExportFormat = "a4-tiles" | "a0";
+type ExportFormat = PatternFormat;
 
 /** Профиль мерок, сохранённый в базе. */
 type SavedProfile = {
@@ -65,6 +66,9 @@ export function StudioClient() {
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
+  // Проектор переворачивает изображение: без отражения деталь пришлось бы
+  // вырезать зеркально.
+  const [mirror, setMirror] = useState(false);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +143,7 @@ export function StudioClient() {
       const response = await fetch("/api/studio/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, measurements, format: "a4-tiles" }),
+        body: JSON.stringify({ spec, measurements, format: "a4-tiles", mirror }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -234,7 +238,7 @@ export function StudioClient() {
       const response = await fetch("/api/studio/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, measurements, format }),
+        body: JSON.stringify({ spec, measurements, format, mirror }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -357,6 +361,11 @@ export function StudioClient() {
                 checked={showAllowance}
                 onChange={setShowAllowance}
               />
+              <Check
+                label="Отразить детали (для проектора)"
+                checked={mirror}
+                onChange={setMirror}
+              />
               <div className="flex flex-wrap gap-2">
                 <button className={btnCls} disabled={busy} onClick={() => download("a4-tiles")}>
                   Скачать PDF (A4, 1:1)
@@ -364,11 +373,23 @@ export function StudioClient() {
                 <button className={btnGhostCls} disabled={busy} onClick={() => download("a0")}>
                   Скачать PDF (A0)
                 </button>
+                <button
+                  className={btnGhostCls}
+                  disabled={busy}
+                  onClick={() => download("projector")}
+                >
+                  Скачать PDF (проектор)
+                </button>
               </div>
             </div>
             <p className="text-xs text-ink-3">
               Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть
               калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.
+            </p>
+            <p className="text-xs text-ink-3">
+              Режим проектора: тёмный фон, светлые толстые линии, без припусков. Масштаб проектора
+              калибруется на самом проекторе — выведите на него калибровочный квадрат и сверьте
+              сторону линейкой.
             </p>
           </>
         )}

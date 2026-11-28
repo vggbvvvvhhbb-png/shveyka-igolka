@@ -43,4 +43,29 @@ describe("PDF выкройки", () => {
     });
     expect(pdf.tilePages).toBe(1);
   });
+
+  it("режим проектора: одна страница с выкройкой плюс схема и калибровка", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      format: "projector",
+    });
+    expect(pdf.tilePages).toBe(1);
+    expect(pdf.pages).toBe(pdf.tilePages + 2);
+    expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe("%PDF-");
+  });
+
+  it("отражение не ломает сборку и не меняет размер раскладки", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const straight = await buildPatternPdf({ pieces: pattern.pieces, format: "projector" });
+    const mirrored = await buildPatternPdf({
+      pieces: pattern.pieces,
+      format: "projector",
+      mirror: true,
+    });
+    expect(mirrored.pages).toBe(straight.pages);
+    // Габариты раскладки не меняются: отражается форма детали, а не раскладка.
+    expect(mirrored.sheet.width).toBeCloseTo(straight.sheet.width, 6);
+    expect(mirrored.sheet.height).toBeCloseTo(straight.sheet.height, 6);
+  });
 });
