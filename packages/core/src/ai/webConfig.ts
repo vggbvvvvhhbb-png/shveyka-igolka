@@ -2,18 +2,20 @@
  * Настройка режимов с интернетом.
  *
  * Режимы «Поиск», «Рассуждение» и «Ресёрч» работают через две внешние
- * службы: поиск в интернете (Exa) и ответы моделей (APInex). Ключи у них
+ * службы: поиск в интернете (Exa) и ответы моделей (relay). Ключи у них
  * разные, и без ключа поиска режим всё равно отвечает — по каталогу.
  * Поэтому проверка живёт в ядре и разбирает службы по отдельности:
  * одинаково нужна маршруту и диагностике владельца.
  */
 
+import { providerKeyEnv } from "./llm";
+
 /** Службы режимов с интернетом и переменные с их ключами. */
 export const WEB_SERVICES = {
   /** Поиск страниц в интернете. */
   search: "EXA_API_KEY",
-  /** Ответы моделей. */
-  llm: "APINEX_API_KEY",
+  /** Ответы моделей (relay; APInex — только по явному выбору). */
+  llm: "RELAY_API_KEY",
 } as const;
 
 /** Имя службы. */
@@ -35,7 +37,7 @@ export type WebServicesStatus = {
 /** Человеческие названия служб: для страницы владельца и логов. */
 export const WEB_SERVICE_LABELS: Record<WebService, string> = {
   search: "Поиск в интернете (Exa)",
-  llm: "Модели (APInex)",
+  llm: "Модели (relay)",
 };
 
 /** Значение переменной считается заданным, если в нём есть непустой текст. */
@@ -54,10 +56,12 @@ export function webServicesStatus(
   env: Record<string, string | undefined> = process.env
 ): WebServicesStatus {
   const search: WebServiceState = hasKey(env, WEB_SERVICES.search) ? "ready" : "missing";
-  const llm: WebServiceState = hasKey(env, WEB_SERVICES.llm) ? "ready" : "missing";
-  const missing = (Object.keys(WEB_SERVICES) as WebService[])
-    .filter((service) => (service === "search" ? search : llm) === "missing")
-    .map((service) => WEB_SERVICES[service]);
+  // Ключ моделей: relay по умолчанию, APInex — только по явному выбору.
+  const llmKey = providerKeyEnv(env);
+  const llm: WebServiceState = llmKey.present ? "ready" : "missing";
+  const missing: string[] = [];
+  if (search === "missing") missing.push(WEB_SERVICES.search);
+  if (llm === "missing") missing.push(llmKey.name);
 
   return { search, llm, missing };
 }

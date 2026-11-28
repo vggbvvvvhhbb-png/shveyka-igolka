@@ -199,6 +199,8 @@ export async function runPipeline(
     messages,
     temperature: skill.modelKind === "fast" ? 0.3 : 0.2,
     maxTokens: budgetFor(skill, input.style),
+    // Роль запроса: композитор или рассуждение — под неё свой ключ.
+    modelKind: skill.modelKind,
     // В коротком ответе размышление не помогает: человек просил одну мысль,
     // и время до ответа важнее его глубины.
     reasoningEffort: input.style === "short" ? undefined : skill.reasoningEffort,

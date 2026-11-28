@@ -99,14 +99,26 @@ function buildSnippet(result: ExaResult): string {
 }
 
 /**
+ * Ключи поиска: основной и запасной.
+ *
+ * У поиска есть лимит запросов, и когда основной ключ его исчерпал, запрос
+ * уходит второму ключу — человек получает результат, а не отказ.
+ */
+function searchKeys(env: Record<string, string | undefined> = process.env): string[] {
+  return [env.EXA_API_KEY, env.EXA_API_KEY_FALLBACK]
+    .map((key) => key?.trim())
+    .filter((key): key is string => Boolean(key));
+}
+
+/**
  * Ищет страницы в интернете.
  *
  * Бросает ExaError, если ключ не настроен или провайдер ответил ошибкой.
  * Пустой результат — не ошибка: просто нечего показать.
  */
 export async function exaSearch(query: string, options: ExaSearchOptions = {}): Promise<Source[]> {
-  const apiKey = process.env.EXA_API_KEY;
-  if (!apiKey) {
+  const keys = searchKeys();
+  if (keys.length === 0) {
     throw new ExaError("Ключ поиска не настроен");
   }
 
@@ -115,41 +127,49 @@ export async function exaSearch(query: string, options: ExaSearchOptions = {}): 
   const timer = setTimeout(() => controller.abort(), options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
 
   try {
-    const response = await fetch(`${baseUrl}/search`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "x-api-key": apiKey,
-      },
-      body: JSON.stringify({
-        query,
-        type: options.type ?? "auto",
-        numResults: options.numResults ?? 5,
-        contents: { highlights: true },
-      }),
-      signal: controller.signal,
-    });
+    let lastError: ExaError | null = null;
 
-    if (!response.ok) {
-      const detail = await response.text().catch(() => "");
-      console.error("[exa] search responded with an error", {
-        status: response.status,
-        detail: detail.slice(0, 300),
+    for (const apiKey of keys) {
+      const response = await fetch(`${baseUrl}/search`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-api-key": apiKey,
+        },
+        body: JSON.stringify({
+          query,
+          type: options.type ?? "auto",
+          numResults: options.numResults ?? 5,
+          contents: { highlights: true },
+        }),
+        signal: controller.signal,
       });
-      throw new ExaError(`Поиск ответил ошибкой ${response.status}`);
+
+      if (!response.ok) {
+        const detail = await response.text().catch(() => "");
+        console.error("[exa] search responded with an error", {
+          status: response.status,
+          detail: detail.slice(0, 300),
+        });
+        lastError = new ExaError(`Поиск ответил ошибкой ${response.status}`);
+        // Ключ исчерпал лимит: пробуем запасной.
+        continue;
+      }
+
+      const payload = (await response.json()) as ExaResponse;
+      const results = payload.results ?? [];
+
+      return results
+        .filter((item): item is ExaResult & { url: string } => typeof item.url === "string")
+        .map((item) => ({
+          title: item.title?.trim() || item.url,
+          url: item.url,
+          snippet: buildSnippet(item),
+          ...(item.publishedDate ? { date: item.publishedDate } : {}),
+        }));
     }
 
-    const payload = (await response.json()) as ExaResponse;
-    const results = payload.results ?? [];
-
-    return results
-      .filter((item): item is ExaResult & { url: string } => typeof item.url === "string")
-      .map((item) => ({
-        title: item.title?.trim() || item.url,
-        url: item.url,
-        snippet: buildSnippet(item),
-        ...(item.publishedDate ? { date: item.publishedDate } : {}),
-      }));
+    throw lastError ?? new ExaError("Поиск недоступен");
   } catch (err) {
     if (err instanceof ExaError) throw err;
     throw new ExaError("Поиск недоступен");

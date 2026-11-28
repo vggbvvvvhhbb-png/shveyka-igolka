@@ -3,7 +3,11 @@ import {
   chat,
   LlmError,
   modelChain,
+  modelForProvider,
   parseModelChain,
+  providerKeyEnv,
+  resolveProvider,
+  roleApiKey,
   stripThinking,
   DEFAULT_MODEL_CHAIN,
   DEFAULT_MODEL_CHAINS,
@@ -23,10 +27,7 @@ const MESSAGES = [{ role: "user" as const, content: "Какая игла?" }];
 
 describe("parseModelChain", () => {
   it("разбирает список через запятую", () => {
-    expect(parseModelChain("free/gpt-6-luna, free/minimax-m3-1-flash")).toEqual([
-      "free/gpt-6-luna",
-      "free/minimax-m3-1-flash",
-    ]);
+    expect(parseModelChain("gpt-6-luna, qwen3.8-max")).toEqual(["gpt-6-luna", "qwen3.8-max"]);
   });
 
   it("пустая строка и undefined дают пустой список", () => {
@@ -64,11 +65,95 @@ describe("modelChain", () => {
   });
 
   it("цепочка по умолчанию состоит из проверенных моделей", () => {
-    expect(DEFAULT_MODEL_CHAIN).toContain("free/gpt-6-luna");
+    expect(DEFAULT_MODEL_CHAIN).toContain("gpt-6-luna");
     expect(DEFAULT_MODEL_CHAIN.length).toBeGreaterThan(1);
     for (const chain of Object.values(DEFAULT_MODEL_CHAINS)) {
       expect(chain.length).toBeGreaterThan(1);
     }
+  });
+});
+
+describe("resolveProvider", () => {
+  it("relay выбирается по умолчанию", () => {
+    const provider = resolveProvider({ RELAY_API_KEY: "relay-key" });
+    expect(provider?.name).toBe("relay");
+    expect(provider?.apiKey).toBe("relay-key");
+    expect(provider?.baseUrl).toBe("https://relay.fast/v1");
+  });
+
+  it("базовый адрес relay берётся из переменной", () => {
+    const provider = resolveProvider({
+      RELAY_API_KEY: "relay-key",
+      RELAY_BASE_URL: "https://my-relay.dev/",
+    });
+    expect(provider?.baseUrl).toBe("https://my-relay.dev/v1");
+  });
+
+  it("APInex без явного выбора не используется", () => {
+    // Ключ APInex есть, но провайдер не выбран: баланса у него нет,
+    // тратить на него запросы по умолчанию нельзя.
+    expect(resolveProvider({ APINEX_API_KEY: "apinex-key" })).toBeNull();
+  });
+
+  it("APInex подключается только по явному выбору", () => {
+    const provider = resolveProvider({
+      APINEX_API_KEY: "apinex-key",
+      WEB_LLM_PROVIDER: "apinex",
+    });
+    expect(provider?.name).toBe("apinex");
+    expect(provider?.baseUrl).toBe("https://api.apinex.bond/v1");
+  });
+
+  it("без ключа провайдера — null", () => {
+    expect(resolveProvider({})).toBeNull();
+    expect(resolveProvider({ RELAY_API_KEY: "  " })).toBeNull();
+  });
+});
+
+describe("providerKeyEnv", () => {
+  it("по умолчанию спрашивается ключ relay", () => {
+    expect(providerKeyEnv({ RELAY_API_KEY: "k" })).toEqual({
+      name: "RELAY_API_KEY",
+      present: true,
+    });
+    expect(providerKeyEnv({})).toEqual({ name: "RELAY_API_KEY", present: false });
+  });
+
+  it("при явном выборе APInex спрашивается его ключ", () => {
+    expect(providerKeyEnv({ WEB_LLM_PROVIDER: "apinex", APINEX_API_KEY: "k" })).toEqual({
+      name: "APINEX_API_KEY",
+      present: true,
+    });
+  });
+});
+
+describe("roleApiKey", () => {
+  it("у каждой роли своя переменная", () => {
+    const env = {
+      RELAY_KEY_COMPOSER: "composer",
+      RELAY_KEY_REASON: "reason",
+      RELAY_KEY_RESEARCHER: "researcher",
+    };
+    expect(roleApiKey("fast", env)).toBe("composer");
+    expect(roleApiKey("reason", env)).toBe("reason");
+    expect(roleApiKey("navigator", env)).toBe("researcher");
+  });
+
+  it("без ролевого ключа — общий", () => {
+    expect(roleApiKey("fast", { RELAY_API_KEY: "common" })).toBeUndefined();
+    expect(roleApiKey(undefined, { RELAY_API_KEY: "common" })).toBeUndefined();
+  });
+});
+
+describe("modelForProvider", () => {
+  it("у relay имя без префикса free/", () => {
+    expect(modelForProvider("free/gpt-6-luna", "relay")).toBe("gpt-6-luna");
+    expect(modelForProvider("gpt-6-luna", "relay")).toBe("gpt-6-luna");
+  });
+
+  it("у APInex имя с префиксом free/", () => {
+    expect(modelForProvider("gpt-6-luna", "apinex")).toBe("free/gpt-6-luna");
+    expect(modelForProvider("free/gpt-6-luna", "apinex")).toBe("free/gpt-6-luna");
   });
 });
 
@@ -90,7 +175,7 @@ describe("chat", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubGlobal("fetch", vi.fn());
-    vi.stubEnv("APINEX_API_KEY", "test-key");
+    vi.stubEnv("RELAY_API_KEY", "test-key");
     // Пауза перед повтором не нужна: тест проверяет логику, а не ожидание.
     vi.stubEnv("LLM_RATE_LIMIT_BACKOFF_MS", "0");
   });
@@ -170,10 +255,29 @@ describe("chat", () => {
   });
 
   it("без ключа провайдера → LlmError", async () => {
-    vi.stubEnv("APINEX_API_KEY", "");
+    vi.stubEnv("RELAY_API_KEY", "");
 
     await expect(chat({ models: ["m1"], messages: MESSAGES })).rejects.toBeInstanceOf(LlmError);
     expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("ролевой ключ подставляется в заголовок", async () => {
+    vi.stubEnv("RELAY_KEY_COMPOSER", "composer-key");
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(OK_BODY));
+
+    await chat({ models: ["m1"], messages: MESSAGES, modelKind: "fast" });
+
+    const headers = (vi.mocked(fetch).mock.calls[0][1]?.headers ?? {}) as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer composer-key");
+  });
+
+  it("без ролевого ключа берётся общий", async () => {
+    vi.mocked(fetch).mockResolvedValue(jsonResponse(OK_BODY));
+
+    await chat({ models: ["m1"], messages: MESSAGES, modelKind: "fast" });
+
+    const headers = (vi.mocked(fetch).mock.calls[0][1]?.headers ?? {}) as Record<string, string>;
+    expect(headers.Authorization).toBe("Bearer test-key");
   });
 
   it("пустая цепочка моделей → LlmError", async () => {

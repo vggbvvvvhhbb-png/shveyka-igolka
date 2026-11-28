@@ -66,7 +66,7 @@ const PIPELINE_RESULT = {
   answer: "Ответ по каталогу.",
   sources: [{ title: "Страница", url: "https://example.com/a", snippet: "выдержка" }],
   steps: ["Ищу в интернете", "Собираю ответ"],
-  model: "free/gpt-6-luna",
+  model: "gpt-6-luna",
   degraded: null,
   notice: null,
   usage: { promptTokens: 900, completionTokens: 300, totalTokens: 1200 },
@@ -104,7 +104,7 @@ describe("POST /api/assistant", () => {
     mocks.saveAssistantTurn.mockResolvedValue(undefined);
     mocks.runPipeline.mockResolvedValue(PIPELINE_RESULT);
     vi.stubEnv("EXA_API_KEY", "test-exa");
-    vi.stubEnv("APINEX_API_KEY", "test-apinex");
+    vi.stubEnv("RELAY_API_KEY", "test-relay");
   });
 
   afterEach(() => {
@@ -127,7 +127,7 @@ describe("POST /api/assistant", () => {
     expect(body.mode).toBe("search");
     expect(body.sources).toHaveLength(1);
     expect(body.steps).toContain("Ищу в интернете");
-    expect(body.model).toBe("free/gpt-6-luna");
+    expect(body.model).toBe("gpt-6-luna");
   });
 
   it("заметка о платной модели доходит до человека", async () => {
@@ -180,7 +180,7 @@ describe("POST /api/assistant", () => {
   });
 
   it("без ключа модели → 503 и никаких обращений к провайдерам", async () => {
-    vi.stubEnv("APINEX_API_KEY", "");
+    vi.stubEnv("RELAY_API_KEY", "");
     const POST = await loadRoute();
     const res = await POST(assistantRequest({ message: "какая игла", mode: "search" }));
     const body = (await res.json()) as { error: string };

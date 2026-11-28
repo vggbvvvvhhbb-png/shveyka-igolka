@@ -19,6 +19,7 @@
 | 13  | [Студия выкроек: геометрическое ядро и печать 1:1](13-pattern-studio-core.md)            | —           | `pattern/*` + `packages/pattern`                                |
 | 14  | [Профиль мерок, Контролёр и чат студии с трассой](14-stage3-profile-controller-trace.md) | —           | `pattern/profile` + `agents/controller` + `packages/agents`     |
 | 15  | [Панталоны Blair: книжный крой по рисункам](15-drawers-blair.md)                         | —           | `pattern/contracts` + `packages/pattern`                        |
+| 16  | [Relay вместо APInex: провайдер и ролевые ключи](16-relay-keys.md)                       | —           | `ai/llm ai/webConfig ai/exa`                                    |
 
 ## Состояние
 

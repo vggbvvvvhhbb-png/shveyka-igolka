@@ -138,6 +138,8 @@ export async function navigate(question: string, options: NavigateOptions = {}):
       temperature: 0,
       maxTokens: 400,
       timeoutMs: options.timeoutMs ?? 20_000,
+      // Роль «исследователь»: под неё выбирается свой ключ.
+      modelKind: "navigator",
     });
     const plan = parsePlan(result.text, question);
     const maxQueries = options.maxQueries ?? 3;

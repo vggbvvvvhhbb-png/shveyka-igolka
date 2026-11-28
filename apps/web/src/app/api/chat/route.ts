@@ -62,7 +62,11 @@ function getModel(provider: ChatProvider): string | null {
 function getApiKey(provider: ChatProvider): string | undefined {
   if (provider === "anthropic") return process.env.ANTHROPIC_API_KEY;
   if (provider === "openrouter") return process.env.OPENROUTER_API_KEY;
-  if (provider === "relay") return process.env.RELAY_API_KEY;
+  if (provider === "relay") {
+    // Обычный чат — это роль «Композитор»: под неё свой ключ и свой лимит.
+    // Если ролевого ключа нет, берётся общий.
+    return process.env.RELAY_KEY_COMPOSER?.trim() || process.env.RELAY_API_KEY;
+  }
   return process.env.KIMI_API_KEY;
 }
 

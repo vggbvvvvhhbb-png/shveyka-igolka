@@ -1,9 +1,14 @@
 /**
- * Клиент LLM через APInex.
+ * Клиент LLM для режимов с интернетом.
  *
- * Провайдер один, но моделей несколько: если модель не ответила или ответила
- * пустотой, берётся следующая из цепочки. Это спасает и от перегрузки
+ * Провайдеров два, но моделей в цепочке несколько: если модель не ответила или
+ * ответила пустотой, берётся следующая из цепочки. Это спасает и от перегрузки
  * бесплатного тарифа, и от неверно указанного идентификатора модели.
+ *
+ * Основной провайдер — relay: у него есть баланс, и через него же работает
+ * обычный чат. APInex оставлен как запасной путь, но включается только явно
+ * (WEB_LLM_PROVIDER=apinex): у его ключа баланса нет, и тратить на него
+ * запросы по умолчанию незачем.
  */
 
 import { parseProviderUsage, type TokenUsage } from "./usage";
@@ -13,6 +18,7 @@ import {
   noteProviderFailure,
   noteProviderSuccess,
 } from "./providerStatus";
+import { DEFAULT_RELAY_BASE_URL } from "./providers";
 
 /** Роль сообщения в диалоге с моделью. */
 export type ChatRole = "system" | "user" | "assistant";
@@ -46,6 +52,104 @@ export class LlmError extends Error {
 const DEFAULT_BASE_URL = "https://api.apinex.bond/v1";
 const DEFAULT_TIMEOUT_MS = 45_000;
 
+/** Провайдер, через который идут запросы моделей. */
+export type LlmProvider = {
+  /** Имя провайдера для логов и для правил именования моделей. */
+  name: "relay" | "apinex";
+  /** Ключ доступа. */
+  apiKey: string;
+  /** Базовый адрес без пути `/chat/completions`. */
+  baseUrl: string;
+};
+
+/**
+ * Переменная с выбором провайдера режимов с интернетом.
+ *
+ * Значение по умолчанию — relay. APInex выбирается только явно: у его ключа
+ * нет баланса, и молча тратить на него запросы нельзя.
+ */
+export const WEB_LLM_PROVIDER_ENV = "WEB_LLM_PROVIDER";
+
+/** Имя провайдера, выбранного явно. */
+function requestedProvider(env: Record<string, string | undefined>): "relay" | "apinex" {
+  return env[WEB_LLM_PROVIDER_ENV]?.trim().toLowerCase() === "apinex" ? "apinex" : "relay";
+}
+
+/**
+ * Ключ моделей: имя переменной и задан ли он.
+ *
+ * Служба одна, а переменных может быть две: relay основной, APInex — запасной,
+ * и он включается только по явному выбору.
+ */
+export function providerKeyEnv(env: Record<string, string | undefined> = process.env): {
+  name: string;
+  present: boolean;
+} {
+  if (requestedProvider(env) === "apinex") {
+    return { name: "APINEX_API_KEY", present: Boolean(env.APINEX_API_KEY?.trim()) };
+  }
+  return { name: "RELAY_API_KEY", present: Boolean(env.RELAY_API_KEY?.trim()) };
+}
+
+/**
+ * Провайдер для режимов с интернетом.
+ *
+ * Relay — основной: у него есть баланс, и обычный чат работает через него же.
+ * APInex подключается только по явному выбору в `WEB_LLM_PROVIDER`: у его
+ * ключа баланса нет, и по умолчанию тратить на него запросы незачем.
+ */
+export function resolveProvider(
+  env: Record<string, string | undefined> = process.env
+): LlmProvider | null {
+  if (requestedProvider(env) === "apinex") {
+    const apinexKey = env.APINEX_API_KEY?.trim();
+    if (!apinexKey) return null;
+    const base = (env.APINEX_BASE_URL?.trim() || DEFAULT_BASE_URL).replace(/\/+$/, "");
+    return { name: "apinex", apiKey: apinexKey, baseUrl: base };
+  }
+  const relayKey = env.RELAY_API_KEY?.trim();
+  if (!relayKey) return null;
+  const base = (env.RELAY_BASE_URL?.trim() || DEFAULT_RELAY_BASE_URL).replace(/\/+$/, "");
+  return { name: "relay", apiKey: relayKey, baseUrl: `${base}/v1` };
+}
+
+/** Переменная окружения с ключом под роль. */
+const ROLE_KEY_ENV: Record<ModelKind, string> = {
+  /** Композитор: обычный ответ и поиск. */
+  fast: "RELAY_KEY_COMPOSER",
+  /** Рассуждение: разбор вопроса. */
+  reason: "RELAY_KEY_REASON",
+  /** Исследователь: работа с интернетом и планирование. */
+  navigator: "RELAY_KEY_RESEARCHER",
+};
+
+/**
+ * Ключ под роль.
+ *
+ * У каждой роли может быть свой ключ: композитор, рассуждение, исследователь.
+ * Если ролевого ключа нет, берётся общий `RELAY_API_KEY`.
+ */
+export function roleApiKey(
+  kind: ModelKind | undefined,
+  env: Record<string, string | undefined> = process.env
+): string | undefined {
+  if (!kind) return undefined;
+  return env[ROLE_KEY_ENV[kind]]?.trim() || undefined;
+}
+
+/**
+ * Имя модели для провайдера.
+ *
+ * У APInex модели называются `free/gpt-6-luna`, у relay — `gpt-6-luna`. Имя в
+ * цепочке хранится в виде relay, а провайдеру отдаётся в его виде.
+ */
+export function modelForProvider(model: string, provider: LlmProvider["name"]): string {
+  if (provider === "apinex") {
+    return model.startsWith("free/") ? model : `free/${model}`;
+  }
+  return model.replace(/^free\//, "");
+}
+
 /**
  * Бесплатный тариф APInex отдаёт не больше 5 запросов в минуту, поэтому на
  * 429 запрос повторяется с паузой, а не падает сразу.
@@ -78,7 +182,7 @@ function sleep(ms: number): Promise<void> {
 /**
  * Разбирает цепочку моделей из переменной окружения.
  *
- * Формат — список через запятую: `free/gpt-6-luna,free/minimax-m3.1-flash`.
+ * Формат — список через запятую: `gpt-6-luna,qwen3.8-max`.
  */
 export function parseModelChain(raw: string | undefined): string[] {
   return (raw ?? "")
@@ -95,7 +199,7 @@ export function parseModelChain(raw: string | undefined): string[] {
  * Обе модели проверены у провайдера; вторая подстраховывает на случай,
  * если первую он перестанет отдавать.
  */
-export const DEFAULT_MODEL_CHAIN: readonly string[] = ["free/gpt-6-luna", "free/kimi-k3"];
+export const DEFAULT_MODEL_CHAIN: readonly string[] = ["gpt-6-luna", "gpt-5.6-terra"];
 
 /**
  * Цепочки моделей по умолчанию для каждого назначения.
@@ -110,11 +214,11 @@ export const DEFAULT_MODEL_CHAIN: readonly string[] = ["free/gpt-6-luna", "free/
  */
 export const DEFAULT_MODEL_CHAINS: Record<ModelKind, readonly string[]> = {
   // Быстрый ответ: скорость важнее глубины.
-  fast: ["free/gpt-6-luna", "free/qwen-3.8-max"],
+  fast: ["gpt-6-luna", "qwen3.8-flash"],
   // Рассуждение: нужна модель, которая держит структуру и пишет подробно.
-  reason: ["free/qwen-3.8-max", "free/deepseek-v4-pro-0813", "free/gpt-6-luna"],
+  reason: ["qwen3.8-max", "gpt-6.2-sol", "gpt-6-luna"],
   // Планировщик поиска: отвечает коротким списком запросов, скорость здесь главное.
-  navigator: ["free/gpt-6-luna", "free/qwen-3.8-max"],
+  navigator: ["gpt-6-luna", "qwen3.8-flash"],
 };
 
 /**
@@ -160,6 +264,13 @@ export type ChatOptions = {
   maxTokens?: number;
   /** Таймаут одного запроса в миллисекундах. */
   timeoutMs?: number;
+  /**
+   * Роль запроса: под неё выбирается ключ.
+   *
+   * Ролевые ключи позволяет развести роли по разным аккаунтам: композитор,
+   * рассуждение, исследователь. Если ролевого ключа нет, берётся общий.
+   */
+  modelKind?: ModelKind;
   /** Имя провайдера для логов. */
   provider?: string;
   /**
@@ -339,22 +450,33 @@ async function askModel(
  * бросает LlmError.
  */
 export async function chat(options: ChatOptions): Promise<ChatResult> {
-  const apiKey = process.env.APINEX_API_KEY;
-  if (!apiKey) {
+  const provider = resolveProvider();
+  if (!provider) {
     throw new LlmError("Ключ LLM-провайдера не настроен");
   }
   if (options.models.length === 0) {
     throw new LlmError("Цепочка моделей не настроена");
   }
 
-  const baseUrl = (process.env.APINEX_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/+$/, "");
+  // Ролевой ключ, если он есть; иначе — общий ключ провайдера.
+  // Ролевые ключи относятся к relay: у APInex ролей нет.
+  const apiKey =
+    provider.name === "relay"
+      ? (roleApiKey(options.modelKind) ?? provider.apiKey)
+      : provider.apiKey;
+  const baseUrl = provider.baseUrl;
   let lastError: LlmError | null = null;
   // Ответ ушёл на платную модель: хотя бы одна свободная была недоступна.
   let paidFallback = false;
 
   for (const model of options.models) {
     try {
-      const answer = await askModel(model, options, apiKey, baseUrl);
+      const answer = await askModel(
+        modelForProvider(model, provider.name),
+        options,
+        apiKey,
+        baseUrl
+      );
       noteProviderSuccess(model);
       return { text: answer.text, model, usage: answer.usage, paidFallback };
     } catch (err) {
