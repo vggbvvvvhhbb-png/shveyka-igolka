@@ -19,13 +19,17 @@ WORKDIR /app
 # Сначала манифесты: слой с зависимостями кешируется и не пересобирается
 # при каждом изменении исходников.
 # Нужны манифесты ВСЕХ пакетов рабочего пространства, иначе pnpm
-# откажется ставить с --frozen-lockfile: в lockfile есть импортёр apps/bot.
+# не поставит их зависимости: @shveyka/agents подключается к вебу как
+# workspace-пакет, и без его манифеста сборка падает на «не найден
+# @shveyka/core» — импорт из пакета ищется вверх по дереву, а в корне
+# рабочего пространства таких ссылок нет.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/web/package.json ./apps/web/
 COPY apps/bot/package.json ./apps/bot/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
 COPY packages/pattern/package.json ./packages/pattern/
+COPY packages/agents/package.json ./packages/agents/
 
 # Ставим все зависимости, включая dev: typescript и @types нужны сборке.
 # NODE_ENV=production на этом шаге ставить нельзя — pnpm пропустил бы

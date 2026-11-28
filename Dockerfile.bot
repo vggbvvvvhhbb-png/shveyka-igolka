@@ -23,6 +23,7 @@ COPY apps/bot/package.json ./apps/bot/
 COPY packages/core/package.json ./packages/core/
 COPY packages/db/package.json ./packages/db/
 COPY packages/pattern/package.json ./packages/pattern/
+COPY packages/agents/package.json ./packages/agents/
 
 # Ставим все зависимости, включая dev: бот запускается через tsx,
 # который лежит в devDependencies.

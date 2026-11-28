@@ -26,6 +26,7 @@
 | 20  | [Книжные рецепты этапа 4: что заблокировано](20-book-recipes-blockers.md)                | —           | `pattern/contracts`                                             |
 | 21  | [Доставка PDF выкройки в Telegram-бота](21-print-job-pdf-to-bot.md)                      | —           | `packages/db/queries/printJobs` + `apps/bot/flows/pattern`      |
 | 22  | [Агент «Дизайнер»: подбор изделия по желанию](22-brainstorm-designer.md)                 | —           | `pattern/brainstorm`                                            |
+| 23  | [Деплой: не хватало манифеста пакета](23-deploy-missing-package-manifest.md)             | —           | —                                                               |
 
 ## Состояние
 
