@@ -14,6 +14,7 @@ import {
   segmentPointAt,
   segmentTangentAt,
 } from "../geometry/path";
+import { baseEdgeName } from "../geometry/split";
 
 /**
  * Контролёр: проверки выкройки кодом.
@@ -85,19 +86,31 @@ export function checkClosed(pieces: PatternPiece[]): QcIssue[] {
  */
 export function walkSeams(pieces: PatternPiece[]): QcIssue[] {
   const issues: QcIssue[] = [];
-  const byName = new Map<string, { piece: PatternPiece; length: number }[]>();
+  // Шов → деталь → длина. Ребро может состоять из нескольких сегментов
+  // (кривая талии, разрезанное ребро «side#2»), поэтому длины сначала
+  // складываются внутри детали, а потом сравниваются между деталями.
+  const byName = new Map<string, Map<string, { piece: PatternPiece; length: number }>>();
 
   for (const piece of pieces) {
     for (const segment of piece.outline) {
       const name = segment.name;
       if (!name) continue;
-      const list = byName.get(name) ?? [];
-      list.push({ piece, length: segmentLength(segment) });
-      byName.set(name, list);
+      // Разрезанное ребро состоит из кусков «side», «side#2» — для контролёра
+      // это всё ещё один шов, поэтому группируем по базовому имени.
+      const base = baseEdgeName(name);
+      const piecesForName = byName.get(base) ?? new Map();
+      const current = piecesForName.get(piece.id);
+      if (current) {
+        current.length += segmentLength(segment);
+      } else {
+        piecesForName.set(piece.id, { piece, length: segmentLength(segment) });
+      }
+      byName.set(base, piecesForName);
     }
   }
 
-  for (const [name, list] of byName) {
+  for (const [name, piecesForName] of byName) {
+    const list = [...piecesForName.values()];
     if (list.length < 2) continue;
     const lengths = list.map((item) => item.length);
     const min = Math.min(...lengths);
@@ -143,7 +156,7 @@ export function checkWaistSum(pieces: PatternPiece[], expectedWaistMm: number): 
   for (const piece of pieces) {
     const factor = cutTotal(piece);
     for (const segment of piece.outline) {
-      if (segment.name !== "waist") continue;
+      if (!segment.name || baseEdgeName(segment.name) !== "waist") continue;
       sum += segmentLength(segment) * factor;
       used.push(piece.name);
     }
@@ -222,7 +235,9 @@ export function checkNotches(pieces: PatternPiece[]): QcIssue[] {
   for (const piece of pieces) {
     const seams = piece.seamEdges ?? [];
     for (const edge of seams) {
-      const notches = piece.notches.filter((notch) => notch.edge === edge);
+      const notches = piece.notches.filter(
+        (notch) => baseEdgeName(notch.edge) === baseEdgeName(edge)
+      );
       if (notches.length === 0) {
         issues.push({
           level: "warn",
@@ -281,9 +296,11 @@ export function checkHemMin(
   const issues: QcIssue[] = [];
   const required = hipMm + HEM_MIN_EXTRA_MM;
   for (const piece of pieces) {
-    const hem = piece.outline.find((segment) => segment.name === "hem");
-    if (!hem) continue;
-    const sweep = segmentLength(hem);
+    // Низ может состоять из нескольких кусков (после клёша) — считаем их все.
+    const sweep = piece.outline
+      .filter((segment) => segment.name && baseEdgeName(segment.name) === "hem")
+      .reduce((sum, segment) => sum + segmentLength(segment), 0);
+    if (sweep === 0) continue;
     if (sweep < required) {
       issues.push({
         level: "warn",

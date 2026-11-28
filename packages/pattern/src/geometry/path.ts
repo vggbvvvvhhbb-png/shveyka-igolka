@@ -508,6 +508,7 @@ export function translateSegment(segment: Segment, dx: number, dy: number): Segm
         kind: "line",
         a: { x: segment.a.x + dx, y: segment.a.y + dy },
         b: { x: segment.b.x + dx, y: segment.b.y + dy },
+        name: segment.name,
       };
     case "bezier":
       return {
@@ -516,6 +517,7 @@ export function translateSegment(segment: Segment, dx: number, dy: number): Segm
         c1: { x: segment.c1.x + dx, y: segment.c1.y + dy },
         c2: { x: segment.c2.x + dx, y: segment.c2.y + dy },
         b: { x: segment.b.x + dx, y: segment.b.y + dy },
+        name: segment.name,
       };
     case "arc":
       return {
@@ -524,6 +526,7 @@ export function translateSegment(segment: Segment, dx: number, dy: number): Segm
         r: segment.r,
         from: segment.from,
         to: segment.to,
+        name: segment.name,
       };
   }
 }
@@ -539,7 +542,7 @@ export function rotatePath(segments: Segment[], pivot: Point, angle: number): Se
   return segments.map((segment) => {
     switch (segment.kind) {
       case "line":
-        return { kind: "line", a: rotate(segment.a), b: rotate(segment.b) };
+        return { kind: "line", a: rotate(segment.a), b: rotate(segment.b), name: segment.name };
       case "bezier":
         return {
           kind: "bezier",
@@ -547,6 +550,7 @@ export function rotatePath(segments: Segment[], pivot: Point, angle: number): Se
           c1: rotate(segment.c1),
           c2: rotate(segment.c2),
           b: rotate(segment.b),
+          name: segment.name,
         };
       case "arc":
         return {
@@ -555,6 +559,7 @@ export function rotatePath(segments: Segment[], pivot: Point, angle: number): Se
           r: segment.r,
           from: segment.from + angle,
           to: segment.to + angle,
+          name: segment.name,
         };
     }
   });

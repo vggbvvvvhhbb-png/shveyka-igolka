@@ -9,6 +9,9 @@
 
 export * from "./geometry/path";
 export * from "./geometry/offset";
+export * from "./geometry/split";
+export * from "./geometry/dart";
+export * from "./geometry/transform";
 export * from "./recipes";
 export * from "./qc";
 export * from "./build";
