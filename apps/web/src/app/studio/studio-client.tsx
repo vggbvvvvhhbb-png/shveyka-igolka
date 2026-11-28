@@ -38,6 +38,12 @@ const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
   "quarter-circle-skirt": "quarter-circle",
 };
 
+/**
+ * Панталоны: у них своя вторая мерка — от талии через бедро до колена, —
+ * и своя обработка пояса. В форме это другие поля, поэтому список отдельный.
+ */
+const DRAWERS = new Set<string>(["drawers-child", "drawers-adult"]);
+
 /** Формат выгрузки. */
 type ExportFormat = "a4-tiles" | "a0";
 
@@ -59,6 +65,9 @@ export function StudioClient() {
   const [waistCm, setWaistCm] = useState(70);
   const [hipCm, setHipCm] = useState(98);
   const [lengthCm, setLengthCm] = useState(60);
+  // Длина ноги от талии через бедро до колена — вторая мерка книжного кроя
+  // панталон (Blair 1897, стр. 15 и 31).
+  const [waistToKneeCm, setWaistToKneeCm] = useState(45);
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
@@ -93,8 +102,12 @@ export function StudioClient() {
   );
 
   const measurements = useMemo(
-    () => ({ waist: Math.round(waistCm * 10), hip: Math.round(hipCm * 10) }),
-    [waistCm, hipCm]
+    () => ({
+      waist: Math.round(waistCm * 10),
+      hip: Math.round(hipCm * 10),
+      waistToKnee: Math.round(waistToKneeCm * 10),
+    }),
+    [waistCm, hipCm, waistToKneeCm]
   );
 
   const pattern = useMemo(() => {
@@ -179,6 +192,9 @@ export function StudioClient() {
       const recipe = recipeMeasurementsFromProfile(mm);
       if (typeof recipe.waist === "number") setWaistCm(Math.round(recipe.waist / 10));
       if (typeof recipe.hip === "number") setHipCm(Math.round(recipe.hip / 10));
+      if (typeof recipe.waistToKnee === "number") {
+        setWaistToKneeCm(Math.round(recipe.waistToKnee / 10));
+      }
 
       const notes = checkProfile(mm);
       setProfileNote(
@@ -205,6 +221,7 @@ export function StudioClient() {
           values: {
             waistFull: waistCm,
             hipFull: hipCm,
+            waistToKnee: waistToKneeCm,
           },
           source: "manual",
           flags: [],
@@ -285,24 +302,37 @@ export function StudioClient() {
             suffix="см"
             step={1}
           />
-          <NumberField
-            label="Длина юбки"
-            value={lengthCm}
-            onChange={setLengthCm}
-            suffix="см"
-            step={1}
-            hint="От талии до низа, по фигуре"
-          />
-          <SelectField
-            label="Пояс"
-            value={waistFinish}
-            onChange={(value) => setWaistFinish(value as DesignSpec["waistFinish"])}
-            options={[
-              { value: "band", label: "С поясом" },
-              { value: "elastic", label: "На резинке" },
-              { value: "none", label: "Без пояса" },
-            ]}
-          />
+          {DRAWERS.has(garment) ? (
+            <NumberField
+              label="От талии до колена"
+              value={waistToKneeCm}
+              onChange={setWaistToKneeCm}
+              suffix="см"
+              step={1}
+              hint="Через бедро, по боку"
+            />
+          ) : (
+            <NumberField
+              label="Длина юбки"
+              value={lengthCm}
+              onChange={setLengthCm}
+              suffix="см"
+              step={1}
+              hint="От талии до низа, по фигуре"
+            />
+          )}
+          {!DRAWERS.has(garment) && (
+            <SelectField
+              label="Пояс"
+              value={waistFinish}
+              onChange={(value) => setWaistFinish(value as DesignSpec["waistFinish"])}
+              options={[
+                { value: "band", label: "С поясом" },
+                { value: "elastic", label: "На резинке" },
+                { value: "none", label: "Без пояса" },
+              ]}
+            />
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

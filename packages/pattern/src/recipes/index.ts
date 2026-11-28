@@ -1,5 +1,6 @@
 import type { GarmentId, Recipe } from "@shveyka/core/pattern/contracts";
 import { circleSkirtRecipe } from "./circle-skirt";
+import { adultDrawersRecipe, childDrawersRecipe } from "./drawers-blair";
 
 /**
  * Каталог рецептов.
@@ -11,12 +12,21 @@ import { circleSkirtRecipe } from "./circle-skirt";
 
 export { circleSkirtRecipe, buildCircleSkirt } from "./circle-skirt";
 export type { CircleSkirtKind } from "./circle-skirt";
+export {
+  adultDrawersRecipe,
+  childDrawersRecipe,
+  buildAdultDrawers,
+  buildChildDrawers,
+} from "./drawers-blair";
+export { DRAWERS_ALLOWANCE } from "./drawers-blair";
 
 /** Все рецепты по ключу изделия. */
 export const RECIPES: Record<string, Recipe> = {
   "circle-skirt": circleSkirtRecipe("circle", "circle-skirt"),
   "half-circle-skirt": circleSkirtRecipe("half-circle", "half-circle-skirt"),
   "quarter-circle-skirt": circleSkirtRecipe("quarter-circle", "quarter-circle-skirt"),
+  "drawers-child": childDrawersRecipe(),
+  "drawers-adult": adultDrawersRecipe(),
 };
 
 /**
