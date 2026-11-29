@@ -64,6 +64,17 @@ jobs:
 
           # Код сервера должен совпадать с main. Расхождение — ошибка,
           # а не повод затирать правки на сервере.
+          #
+          # Проверяем правки заранее: если pull упадёт, git напишет про
+          # «local changes» без указания файла, и причина будет неясна.
+          if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
+            echo "На сервере есть незакоммиченные правки отслеживаемых файлов:"
+            git status --porcelain --untracked-files=no
+            echo "Деплой остановлен: сервер должен совпадать с main."
+            echo "Если это Caddyfile — вернуть его: git checkout -- Caddyfile"
+            exit 1
+          fi
+
           git fetch origin main
           git checkout main
           git pull --ff-only origin main

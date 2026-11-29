@@ -263,6 +263,10 @@ git pull --ff-only origin main
 docker compose restart caddy
 ```
 
+`git update-index --skip-worktree Caddyfile` **не помогает**: `git pull` всё
+равно видит локальные изменения и отказывается сливать. Деплой теперь
+проверяет правки заранее и печатает, какой файл мешает.
+
 ### Порты
 
 В правилах VPC Network для подсети сервера нужны `tcp:443` и `tcp:80`
