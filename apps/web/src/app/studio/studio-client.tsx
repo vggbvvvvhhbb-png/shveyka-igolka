@@ -66,10 +66,10 @@ export function StudioClient() {
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
-  // Показывать размерные подписи: длины, ширины, радиусы дуг.
+  // Показывать размерные подписи: длины, ширины, радиусы дуг, углы.
   const [showDimensions, setShowDimensions] = useState(true);
-  // Режим показа: детали по отдельности или собранный из листов пазл.
-  const [canvasMode, setCanvasMode] = useState<CanvasMode>("puzzle");
+  // Режим показа: детали по отдельности или собранное из листов полотно.
+  const [canvasMode, setCanvasMode] = useState<CanvasMode>("sheets");
   // Проектор переворачивает изображение: без отражения деталь пришлось бы
   // вырезать зеркально.
   const [mirror, setMirror] = useState(false);
@@ -147,7 +147,7 @@ export function StudioClient() {
       const response = await fetch("/api/studio/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, measurements, format: "a4-puzzle", mirror }),
+        body: JSON.stringify({ spec, measurements, format: "a4-butt", mirror }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -379,10 +379,10 @@ export function StudioClient() {
               />
               <div className="flex flex-wrap gap-2">
                 <button
-                  className={canvasMode === "puzzle" ? btnCls : btnGhostCls}
-                  onClick={() => setCanvasMode("puzzle")}
+                  className={canvasMode === "sheets" ? btnCls : btnGhostCls}
+                  onClick={() => setCanvasMode("sheets")}
                 >
-                  Пазл: собрано из листов
+                  Листы: встык, без наложений
                 </button>
                 <button
                   className={canvasMode === "pieces" ? btnCls : btnGhostCls}
@@ -393,7 +393,7 @@ export function StudioClient() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button className={btnCls} disabled={busy} onClick={() => download("a4-puzzle")}>
+              <button className={btnCls} disabled={busy} onClick={() => download("a4-butt")}>
                 Скачать PDF (A4, листы встык)
               </button>
               <button className={btnGhostCls} disabled={busy} onClick={() => download("a4-tiles")}>
@@ -411,9 +411,10 @@ export function StudioClient() {
               калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.
             </p>
             <p className="text-xs text-ink-3">
-              Листы встык: режьте по сплошной рамке листа и соединяйте их волнистым швом друг с
-              другом — наложения нет. На листах с чертежом есть миллиметровка 5 мм, а в углу каждого
-              листа — трёхзначный код, чтобы не перепутать листы в стопке.
+              Листы встык: лист ровный, наложений нет. Обрежьте листы по пунктирной линии среза —
+              белое поле уйдёт, и чертёж упрется в край бумаги; соедините листы краями, и линия
+              детали через стык будет сплошной. На листах с чертежом есть миллиметровка 5 мм, в углу
+              каждого листа — трёхзначный код, чтобы не перепутать листы в стопке.
             </p>
             <p className="text-xs text-ink-3">
               Режим проектора: тёмный фон, светлые толстые линии, без припусков. Масштаб проектора

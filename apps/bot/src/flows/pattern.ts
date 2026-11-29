@@ -157,8 +157,8 @@ export const patternWizard: Wizard = {
     const spec = patternSpec(garment, lengthMm);
     const user = ctx.from ? { id: ctx.from.id, name: ctx.from.first_name } : null;
     const job = await createPrintJob(
-      // Пазловые листы: стыкуются впритык, без нахлёста и без крестиков.
-      { spec, measurements, format: "a4-puzzle", title: "Выкройка" },
+      // Листы встык: ровные, стыкуются вплотную, без нахлёста и без щели.
+      { spec, measurements, format: "a4-butt", title: "Выкройка" },
       user
     );
     if (!job.ok) {

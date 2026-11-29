@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import { layoutPieces, pieceSvgPaths, pathBBox } from "@shveyka/pattern";
 import { btnGhostCls } from "@/components/ui";
-import { PuzzleCanvas } from "./PuzzleCanvas";
+import { SheetCanvas } from "./SheetCanvas";
 import { useZoomPan } from "./useZoomPan";
 
 /**
@@ -17,8 +17,8 @@ import { useZoomPan } from "./useZoomPan";
  * Два режима показа:
  *
  * - «детали» — привычный чертёж: детали на полотне, сетка, линейки;
- * - «пазл» — та же выкройка, собранная из листов A4 впритык: видно швы
- *   листов, миллиметровку и коды листов.
+ * - «листы» — та же выкройка, собранная из листов A4 впритык: видно ровные
+ *   границы листов, миллиметровку и коды листов.
  *
  * Оба режима управляются мышью: колесо — масштаб, тянутая кнопка — сдвиг.
  * Кнопка «показать целиком» возвращает всю картину в экран.
@@ -40,7 +40,7 @@ const RULER_MM = 10;
 const GRID_STEP_MM = 10;
 
 /** Режим показа чертежа. */
-export type CanvasMode = "pieces" | "puzzle";
+export type CanvasMode = "pieces" | "sheets";
 
 export type PatternCanvasProps = {
   pieces: PatternPiece[];
@@ -53,7 +53,7 @@ export type PatternCanvasProps = {
    * видит, о какой детали оно говорит.
    */
   highlightPieces?: string[];
-  /** Режим показа: детали по отдельности или собранный пазл. */
+  /** Режим показа: детали по отдельности или собранные из листов. */
   mode?: CanvasMode;
   /** Показывать размерные подписи: длины, ширины, радиусы дуг. */
   showDimensions?: boolean;
@@ -112,16 +112,16 @@ export function PatternCanvas({
     return { items, width, height };
   }, [pieces]);
 
-  // Размер собранного пазла приходит от самого холста: он считает сетку листов.
-  const [puzzleSize, setPuzzleSize] = useState<{ width: number; height: number } | null>(null);
-  const handlePuzzleSize = useCallback((size: { width: number; height: number }) => {
-    setPuzzleSize((current) =>
+  // Размер собранного полотна приходит от самого холста: он считает сетку листов.
+  const [sheetSize, setSheetSize] = useState<{ width: number; height: number } | null>(null);
+  const handleSheetSize = useCallback((size: { width: number; height: number }) => {
+    setSheetSize((current) =>
       current && current.width === size.width && current.height === size.height ? current : size
     );
   }, []);
 
-  const contentWidth = mode === "puzzle" ? (puzzleSize?.width ?? view.width) : view.width;
-  const contentHeight = mode === "puzzle" ? (puzzleSize?.height ?? view.height) : view.height;
+  const contentWidth = mode === "sheets" ? (sheetSize?.width ?? view.width) : view.width;
+  const contentHeight = mode === "sheets" ? (sheetSize?.height ?? view.height) : view.height;
 
   const {
     containerRef,
@@ -211,12 +211,12 @@ export function PatternCanvas({
             transformOrigin: "0 0",
           }}
         >
-          {mode === "puzzle" ? (
-            <PuzzleCanvas
+          {mode === "sheets" ? (
+            <SheetCanvas
               pieces={pieces}
               showDimensions={showDimensions}
               highlightPieces={highlightPieces}
-              onSize={handlePuzzleSize}
+              onSize={handleSheetSize}
             />
           ) : (
             <svg

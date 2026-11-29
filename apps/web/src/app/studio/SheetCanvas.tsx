@@ -3,27 +3,28 @@
 import { useEffect, useMemo } from "react";
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import {
-  PUZZLE_GRID_STEP_MM,
+  TILE_GRID_STEP_MM,
+  dimensionArcsPath,
   dimensionLabelTransform,
   dimensionLinesPath,
   layoutPieces,
   pieceDimensions,
   pieceSvgPaths,
-  puzzleGrid,
   tileFrames,
+  tileGrid,
   type Dimension,
 } from "@shveyka/pattern";
 
 /**
- * Собранный пазл: выкройка, разложенная по листам A4 впритык.
+ * Полотно, собранное из листов A4 впритык.
  *
  * Это тот же чертёж, что печатается на листах, — только собранный целиком.
- * Видно, что листы стыкуются без наложений, что шов идёт волной и что
- * линия детали через шов не рвётся. Мышь: колесо — масштаб, тянутая кнопка —
- * сдвиг.
+ * Видно, что листы стыкуются без наложений и без щели, что край листа ровный
+ * и что линия детали через стык не рвётся. Мышь: колесо — масштаб, тянутая
+ * кнопка — сдвиг.
  *
- * Слои: миллиметровка, детали, размерные подписи, швы листов и коды листов.
- * Коды нарисованы поверх и не переворачиваются вместе со слоем.
+ * Слои: миллиметровка, детали, размерные подписи с углами, границы листов и
+ * коды листов. Коды нарисованы поверх и не переворачиваются вместе со слоем.
  */
 
 /** Поле вокруг собранного полотна, миллиметры. */
@@ -32,9 +33,9 @@ const PADDING_MM = 20;
 /** Ширина полотна для раскладки на канвасе, миллиметры. */
 const FABRIC_WIDTH_MM = 1400;
 
-export type PuzzleCanvasProps = {
+export type SheetCanvasProps = {
   pieces: PatternPiece[];
-  /** Показывать размерные подписи: длины, ширины, радиусы дуг. */
+  /** Показывать размерные подписи: длины, ширины, радиусы дуг, углы. */
   showDimensions?: boolean;
   /** Детали, которые нужно подсветить. */
   highlightPieces?: string[];
@@ -47,12 +48,12 @@ export type PuzzleCanvasProps = {
   onSize?: (size: { width: number; height: number }) => void;
 };
 
-export function PuzzleCanvas({
+export function SheetCanvas({
   pieces,
   showDimensions = true,
   highlightPieces = [],
   onSize,
-}: PuzzleCanvasProps) {
+}: SheetCanvasProps) {
   const view = useMemo(() => {
     const { placed } = layoutPieces(pieces, { fabricWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
 
@@ -73,7 +74,7 @@ export function PuzzleCanvas({
       maxY = 100;
     }
 
-    const grid = puzzleGrid(maxX - minX, maxY - minY);
+    const grid = tileGrid(maxX - minX, maxY - minY);
     const frames = tileFrames(grid);
 
     const items = placed.map((item) => ({
@@ -85,17 +86,17 @@ export function PuzzleCanvas({
     // Миллиметровка: по всей плоскости выкройки, а не по листу — на стыке
     // линий не сбиваются.
     const gridLines: string[] = [];
-    for (let x = 0; x <= grid.width; x += PUZZLE_GRID_STEP_MM) {
+    for (let x = 0; x <= grid.width; x += TILE_GRID_STEP_MM) {
       gridLines.push(`M ${x} 0 L ${x} ${grid.height}`);
     }
-    for (let y = 0; y <= grid.height; y += PUZZLE_GRID_STEP_MM) {
+    for (let y = 0; y <= grid.height; y += TILE_GRID_STEP_MM) {
       gridLines.push(`M 0 ${y} L ${grid.width} ${y}`);
     }
 
-    // Швы листов: рамка реза каждого листа.
+    // Границы листов: ровные прямоугольники, без волны и зазубрин.
     const seams = frames
       .map((frame) => {
-        const points = frame.points
+        const points = frame.corners
           .map((point) => `${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
           .join(" L ");
         return `M ${points} Z`;
@@ -146,12 +147,13 @@ export function PuzzleCanvas({
       codes,
       dimensions,
       dimensionPath: dimensionLinesPath(dimensions),
+      dimensionArcs: dimensionArcsPath(dimensions),
       width: grid.width + PADDING_MM * 2,
       height: grid.height + PADDING_MM * 2,
     };
   }, [pieces, showDimensions]);
 
-  // Родитель узнаёт размер полотна, чтобы показать пазл целиком.
+  // Родитель узнаёт размер полотна, чтобы показать листы целиком.
   useEffect(() => {
     onSize?.({ width: view.width, height: view.height });
   }, [onSize, view.width, view.height]);
@@ -167,7 +169,7 @@ export function PuzzleCanvas({
       <rect x="0" y="0" width={view.width} height={view.height} fill="var(--paper)" />
 
       <g
-        id="puzzle-content"
+        id="sheet-content"
         transform={`translate(${PADDING_MM} ${(PADDING_MM + view.grid.height).toFixed(1)}) scale(1 -1)`}
       >
         <g id="millimeter-grid" stroke="var(--hair-2)" strokeWidth={0.15} fill="none">
@@ -206,6 +208,9 @@ export function PuzzleCanvas({
         {view.dimensions.length > 0 && (
           <g id="dimensions" color="var(--ink-2)">
             <path d={view.dimensionPath} fill="none" stroke="currentColor" strokeWidth={0.2} />
+            {view.dimensionArcs && (
+              <path d={view.dimensionArcs} fill="none" stroke="currentColor" strokeWidth={0.2} />
+            )}
             {view.dimensions.map((dimension, index) => (
               <g key={`dim-${index}`} transform={dimensionLabelTransform(dimension)}>
                 <text
@@ -221,7 +226,7 @@ export function PuzzleCanvas({
           </g>
         )}
 
-        <g id="tile-seams" stroke="var(--thread)" strokeWidth={0.5} fill="none">
+        <g id="tile-borders" stroke="var(--thread)" strokeWidth={0.3} fill="none">
           <path d={view.seams} />
         </g>
       </g>
