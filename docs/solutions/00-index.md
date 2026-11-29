@@ -2,32 +2,33 @@
 
 Одно решение — один файл, один коммит. Порядок применения совпадает с нумерацией.
 
-| №   | Решение                                                                                  | Закрывает   | Ядро (`packages/core`)                                          |
-| --- | ---------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------- |
-| 01  | [seed:fresh](01-seed-fresh.md)                                                           | D1, D8      | `catalog/syncPlan`                                              |
-| 02  | [Связи каталога](02-catalog-links.md)                                                    | B1, D6a     | `catalog/links`                                                 |
-| 03  | [SEO](03-seo.md)                                                                         | B10         | `seo/*`                                                         |
-| 04  | [AI: контекст, режимы, отказ, токены](04-ai-context.md)                                  | B2 B3 B4 D3 | `ai/pageContext humanize modes fallback truncation prepareChat` |
-| 05  | [Кэш ответов и общий rate limit](05-cache-ratelimit.md)                                  | B11 D4      | `ai/answerCache rateLimitStore`                                 |
-| 06  | [Схемы швов](06-seam-diagrams.md)                                                        | B8          | `diagrams/seamSvg`                                              |
-| 07  | [Стартовый экран](07-onboarding.md)                                                      | B6          | `onboarding/recommend`                                          |
-| 08  | [Замок владельца](08-owner-lock.md)                                                      | D2          | `auth/ownerKey`                                                 |
-| 09  | [PWA и офлайн-каталог](09-pwa-offline.md)                                                | B13         | —                                                               |
-| 10  | [Бот, форма обращений, правила](10-bot-parity-contacts-rules.md)                         | —           | `ai/limits`                                                     |
-| 11  | [Учёт токенов и админ-бот](11-token-usage-admin-bot.md)                                  | —           | `ai/usage`                                                      |
-| 12  | [Пост в канал с кнопками и канал на сайте](12-channel-post-and-site-channel.md)          | —           | —                                                               |
-| 13  | [Студия выкроек: геометрическое ядро и печать 1:1](13-pattern-studio-core.md)            | —           | `pattern/*` + `packages/pattern`                                |
-| 14  | [Профиль мерок, Контролёр и чат студии с трассой](14-stage3-profile-controller-trace.md) | —           | `pattern/profile` + `agents/controller` + `packages/agents`     |
-| 15  | [Панталоны Blair: книжный крой по рисункам](15-drawers-blair.md)                         | —           | `pattern/contracts` + `packages/pattern`                        |
-| 16  | [Relay вместо APInex: провайдер и ролевые ключи](16-relay-keys.md)                       | —           | `ai/llm ai/webConfig ai/exa`                                    |
-| 17  | [Перевод вытачки и круговой клёш](17-rotate-dart-and-flare.md)                           | —           | `pattern/contracts` + `packages/pattern`                        |
-| 18  | [Карта маршрутов: один адрес — одно место](18-routes-map.md)                             | —           | `routes`                                                        |
-| 19  | [Раскладка деталей на полотне](19-nesting-layout.md)                                     | —           | `packages/pattern/layout` + `calculator/cutting`                |
-| 20  | [Книжные рецепты этапа 4: что заблокировано](20-book-recipes-blockers.md)                | —           | `pattern/contracts`                                             |
-| 21  | [Доставка PDF выкройки в Telegram-бота](21-print-job-pdf-to-bot.md)                      | —           | `packages/db/queries/printJobs` + `apps/bot/flows/pattern`      |
-| 22  | [Агент «Дизайнер»: подбор изделия по желанию](22-brainstorm-designer.md)                 | —           | `pattern/brainstorm`                                            |
-| 23  | [Деплой: не хватало манифеста пакета](23-deploy-missing-package-manifest.md)             | —           | —                                                               |
-| 24  | [Проекторный режим печати и отражение деталей](24-projector-and-mirror.md)               | —           | `pattern/format` + `pattern/geometry/mirror`                    |
+| №   | Решение                                                                                   | Закрывает   | Ядро (`packages/core`)                                          |
+| --- | ----------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------- |
+| 01  | [seed:fresh](01-seed-fresh.md)                                                            | D1, D8      | `catalog/syncPlan`                                              |
+| 02  | [Связи каталога](02-catalog-links.md)                                                     | B1, D6a     | `catalog/links`                                                 |
+| 03  | [SEO](03-seo.md)                                                                          | B10         | `seo/*`                                                         |
+| 04  | [AI: контекст, режимы, отказ, токены](04-ai-context.md)                                   | B2 B3 B4 D3 | `ai/pageContext humanize modes fallback truncation prepareChat` |
+| 05  | [Кэш ответов и общий rate limit](05-cache-ratelimit.md)                                   | B11 D4      | `ai/answerCache rateLimitStore`                                 |
+| 06  | [Схемы швов](06-seam-diagrams.md)                                                         | B8          | `diagrams/seamSvg`                                              |
+| 07  | [Стартовый экран](07-onboarding.md)                                                       | B6          | `onboarding/recommend`                                          |
+| 08  | [Замок владельца](08-owner-lock.md)                                                       | D2          | `auth/ownerKey`                                                 |
+| 09  | [PWA и офлайн-каталог](09-pwa-offline.md)                                                 | B13         | —                                                               |
+| 10  | [Бот, форма обращений, правила](10-bot-parity-contacts-rules.md)                          | —           | `ai/limits`                                                     |
+| 11  | [Учёт токенов и админ-бот](11-token-usage-admin-bot.md)                                   | —           | `ai/usage`                                                      |
+| 12  | [Пост в канал с кнопками и канал на сайте](12-channel-post-and-site-channel.md)           | —           | —                                                               |
+| 13  | [Студия выкроек: геометрическое ядро и печать 1:1](13-pattern-studio-core.md)             | —           | `pattern/*` + `packages/pattern`                                |
+| 14  | [Профиль мерок, Контролёр и чат студии с трассой](14-stage3-profile-controller-trace.md)  | —           | `pattern/profile` + `agents/controller` + `packages/agents`     |
+| 15  | [Панталоны Blair: книжный крой по рисункам](15-drawers-blair.md)                          | —           | `pattern/contracts` + `packages/pattern`                        |
+| 16  | [Relay вместо APInex: провайдер и ролевые ключи](16-relay-keys.md)                        | —           | `ai/llm ai/webConfig ai/exa`                                    |
+| 17  | [Перевод вытачки и круговой клёш](17-rotate-dart-and-flare.md)                            | —           | `pattern/contracts` + `packages/pattern`                        |
+| 18  | [Карта маршрутов: один адрес — одно место](18-routes-map.md)                              | —           | `routes`                                                        |
+| 19  | [Раскладка деталей на полотне](19-nesting-layout.md)                                      | —           | `packages/pattern/layout` + `calculator/cutting`                |
+| 20  | [Книжные рецепты этапа 4: что заблокировано](20-book-recipes-blockers.md)                 | —           | `pattern/contracts`                                             |
+| 21  | [Доставка PDF выкройки в Telegram-бота](21-print-job-pdf-to-bot.md)                       | —           | `packages/db/queries/printJobs` + `apps/bot/flows/pattern`      |
+| 22  | [Агент «Дизайнер»: подбор изделия по желанию](22-brainstorm-designer.md)                  | —           | `pattern/brainstorm`                                            |
+| 23  | [Деплой: не хватало манифеста пакета](23-deploy-missing-package-manifest.md)              | —           | —                                                               |
+| 24  | [Проекторный режим печати и отражение деталей](24-projector-and-mirror.md)                | —           | `pattern/format` + `pattern/geometry/mirror`                    |
+| 25  | [Пазловые листы A4: стык без наложений, миллиметровка и коды листов](25-puzzle-tiling.md) | —           | `pattern/format` + `pattern/figure` + `packages/pattern/print`  |
 
 ## Состояние
 
