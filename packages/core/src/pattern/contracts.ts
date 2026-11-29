@@ -143,6 +143,30 @@ export const GARMENT_CATALOG = [
     difficulty: "сложное",
     source: { book: "Pivnick 1949", chapter: "II–III", page: 15 },
   },
+  {
+    id: "waist",
+    label: "Лиф (корсетка)",
+    stage: 4,
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Blair 1897", chapter: "Plain Waist", page: 57 },
+  },
+  {
+    id: "jacket",
+    label: "Жакет",
+    stage: 4,
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Blair 1897", chapter: "Jacket", page: 78 },
+  },
+  {
+    id: "nightgown",
+    label: "Ночная рубашка",
+    stage: 4,
+    status: "ready",
+    difficulty: "простое",
+    source: { book: "Blair 1897", chapter: "Night Gown", page: 37 },
+  },
 ] as const;
 
 export type GarmentId = (typeof GARMENT_CATALOG)[number]["id"];
@@ -163,6 +187,9 @@ export const GARMENT_CUTTING_TYPE: Record<GarmentId, GarmentType> = {
   "drawers-adult": "pants",
   slip: "dress",
   "bodice-sloper": "dress",
+  waist: "shirt",
+  jacket: "jacket",
+  nightgown: "dress",
 };
 
 /** Изделия, для которых в ядре есть построение. */

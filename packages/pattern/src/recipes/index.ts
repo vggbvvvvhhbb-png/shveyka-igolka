@@ -1,6 +1,9 @@
 import type { GarmentId, Recipe } from "@shveyka/core/pattern/contracts";
 import { circleSkirtRecipe } from "./circle-skirt";
 import { adultDrawersRecipe, childDrawersRecipe } from "./drawers-blair";
+import { blairJacketRecipe } from "./blair-jacket";
+import { blairNightgownRecipe } from "./blair-nightgown";
+import { blairWaistRecipe } from "./blair-waist";
 
 /**
  * Каталог рецептов.
@@ -19,6 +22,20 @@ export {
   buildChildDrawers,
 } from "./drawers-blair";
 export { DRAWERS_ALLOWANCE } from "./drawers-blair";
+export {
+  blairWaistRecipe,
+  buildTorsoPieces,
+  splitWaist,
+  torsoMeasuresFrom,
+  BLAIR_WAIST_ALLOWANCE,
+} from "./blair-waist";
+export type { TorsoMeasures, TorsoDraftOptions } from "./blair-waist";
+export { blairJacketRecipe, buildBlairJacket } from "./blair-jacket";
+export {
+  blairNightgownRecipe,
+  buildBlairNightgown,
+  BLAIR_NIGHTGOWN_ALLOWANCE,
+} from "./blair-nightgown";
 
 /** Все рецепты по ключу изделия. */
 export const RECIPES: Record<string, Recipe> = {
@@ -27,6 +44,9 @@ export const RECIPES: Record<string, Recipe> = {
   "quarter-circle-skirt": circleSkirtRecipe("quarter-circle", "quarter-circle-skirt"),
   "drawers-child": childDrawersRecipe(),
   "drawers-adult": adultDrawersRecipe(),
+  waist: blairWaistRecipe,
+  jacket: blairJacketRecipe,
+  nightgown: blairNightgownRecipe,
 };
 
 /**

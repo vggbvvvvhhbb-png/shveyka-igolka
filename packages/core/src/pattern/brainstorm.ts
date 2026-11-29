@@ -60,6 +60,9 @@ const SPECIFIC: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
       /взросл\w*\s*(?:и\s*)?(?:панталон|штаны|брюк)|(?:панталон|штаны|брюк)\w*\s*(?:для\s*)?взросл/i,
     garments: ["drawers-adult"],
   },
+  { pattern: /ночн\w*\s*(?:рубашк|сорочк)|сорочк\w*\s*для\s*ноч/i, garments: ["nightgown"] },
+  { pattern: /жакет|пиджак/i, garments: ["jacket"] },
+  { pattern: /лиф|корсет/i, garments: ["waist"] },
 ];
 
 /** Общие слова: называют вид изделия. */
@@ -69,6 +72,9 @@ const GENERAL: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
     garments: ["circle-skirt", "half-circle-skirt", "quarter-circle-skirt"],
   },
   { pattern: /панталон|штаны|брюк|трус/i, garments: ["drawers-adult", "drawers-child"] },
+  { pattern: /ночн\w*\s*(?:рубашк|сорочк)|сорочк/i, garments: ["nightgown"] },
+  { pattern: /жакет|пиджак/i, garments: ["jacket"] },
+  { pattern: /лиф|корсет/i, garments: ["waist"] },
 ];
 
 /** Подпись изделия. */
@@ -83,6 +89,9 @@ const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
   "quarter-circle-skirt": "quarter-circle",
   "drawers-child": "straight",
   "drawers-adult": "straight",
+  waist: "straight",
+  jacket: "straight",
+  nightgown: "aline",
 };
 
 /**
@@ -107,7 +116,9 @@ function garmentsFor(wish: string): GarmentId[] {
 
 /** Сколько сантиметров будет длина изделия по умолчанию. */
 function defaultLengthMm(garment: GarmentId): number {
-  return garment.startsWith("drawers") ? 500 : 600;
+  if (garment.startsWith("drawers")) return 500;
+  if (garment === "nightgown") return 1100;
+  return 600;
 }
 
 /** Короткое число: без дробной части. */
@@ -181,6 +192,50 @@ function variantsFor(garment: GarmentId): Array<{
   patch: Partial<DesignSpec>;
 }> {
   const label = LABELS[garment] ?? garment;
+  if (garment === "nightgown") {
+    return [
+      {
+        title: `${label}: до колена`,
+        summary: "Ночная рубашка по колено, юбка собрана по груди.",
+        reasons: [
+          "Крой Blair 1897: корпус по книжному чертежу, юбка собирается по линии груди.",
+          "Длина считается от основания шеи до низа.",
+        ],
+        patch: { lengthMm: 1050, waistFinish: "none", easeProfile: "classic" },
+      },
+      {
+        title: `${label}: в пол`,
+        summary: "Длинная ночная рубашка с запасом на подгибку.",
+        reasons: [
+          "Длинный корпус: боковые линии идут от груди наклонно до низа.",
+          "Юбка в пол: ткань идёт свободно, низ подгибается.",
+        ],
+        patch: { lengthMm: 1350, waistFinish: "none", easeProfile: "classic" },
+      },
+    ];
+  }
+  if (garment === "waist" || garment === "jacket") {
+    return [
+      {
+        title: `${label}: по фигуре`,
+        summary: "Плотно по фигуре, вытачки полочки по книжному чертежу.",
+        reasons: [
+          "Крой Blair 1897: чертёж лифа и жакета с вытачками 1½″ и 2″.",
+          "Приталенная посадка: свободы минимум.",
+        ],
+        patch: { easeProfile: "fitted", waistFinish: "none" },
+      },
+      {
+        title: `${label}: свободный`,
+        summary: "Свободнее по груди и талии.",
+        reasons: [
+          "Свободная посадка добавляет несколько сантиметров в талию.",
+          "Подходит, если мерки сняты поверх домашней одежды.",
+        ],
+        patch: { easeProfile: "loose", waistFinish: "none" },
+      },
+    ];
+  }
   if (garment.startsWith("drawers")) {
     return [
       {
