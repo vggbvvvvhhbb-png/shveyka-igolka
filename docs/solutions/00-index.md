@@ -30,10 +30,16 @@
 | 24  | [Проекторный режим печати и отражение деталей](24-projector-and-mirror.md)                                 | —           | `pattern/format` + `pattern/geometry/mirror`                    |
 | 25  | [Пазловые листы A4: стык без наложений, миллиметровка и коды листов](25-puzzle-tiling.md)                  | —           | `pattern/format` + `pattern/figure` + `packages/pattern/print`  |
 | 26  | [Листы встык вместо пазла: ровный лист, стык без наложений, углы в градусах](26-butt-sheets-and-angles.md) | —           | `pattern/format` + `packages/pattern/print` + `pattern/export`  |
+| 27  | [Бесшовный перенос на листы A4: без нахлёста и без крестиков](27-seamless-a4-and-sheet-scheme.md)          | —           | `pattern/format` + `packages/pattern/print` + `pattern/export`  |
+| 28  | [Каталог выкроек по книге Blair и эскизы картинкой](28-blair-catalog-and-image-sketch.md)                  | —           | `pattern/contracts` + `pattern/brainstorm` + `ai/images`        |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
 истории — из него взяты миллиметровка, коды листов и размерные подписи.
+
+Решение 27 убрало следом и режим `a4-tiles` с нахлёстом 10 мм и крестиками
+совмещения: в проекте остался один формат A4 — листы встык, к которым
+добавлена отдельная страница «Схема листов».
 
 ## Состояние
 
