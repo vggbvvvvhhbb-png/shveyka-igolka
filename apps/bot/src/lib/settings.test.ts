@@ -12,10 +12,12 @@ import {
 describe("адрес сайта", () => {
   it("без переменной берётся боевой домен", () => {
     expect(resolveSiteUrl(undefined)).toBe(DEFAULT_SITE_URL);
+    expect(resolveSiteUrl(undefined)).toBe("https://shveyka.34.88.114.146.sslip.io");
   });
 
   it("localhost заменяется боевым доменом", () => {
     expect(resolveSiteUrl("http://localhost:3000")).toBe(DEFAULT_SITE_URL);
+    expect(resolveSiteUrl("http://localhost:3000")).toBe("https://shveyka.34.88.114.146.sslip.io");
     expect(resolveSiteUrl("http://127.0.0.1:3000")).toBe(DEFAULT_SITE_URL);
   });
 
@@ -24,7 +26,9 @@ describe("адрес сайта", () => {
   });
 
   it("заданный адрес сохраняется, без слеша в конце", () => {
-    expect(resolveSiteUrl("https://shveyka-igolka.ru/")).toBe("https://shveyka-igolka.ru");
+    expect(resolveSiteUrl("https://shveyka.34.88.114.146.sslip.io/")).toBe(
+      "https://shveyka.34.88.114.146.sslip.io"
+    );
   });
 });
 
@@ -63,6 +67,6 @@ describe("локальный адрес", () => {
   });
 
   it("боевой домен локальным не считается", () => {
-    expect(isLocalAddress("https://shveyka-igolka.ru")).toBe(false);
+    expect(isLocalAddress("https://shveyka.34.88.114.146.sslip.io")).toBe(false);
   });
 });

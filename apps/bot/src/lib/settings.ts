@@ -11,8 +11,12 @@
  *
  * Ссылки из постов в канале и из сообщений бота читают другие люди, поэтому
  * по умолчанию бот ведёт на боевой домен, а не на машину, где он запущен.
+ *
+ * Адрес бесплатный: sslip.io отдаёт DNS-имя по IP — без регистрации и без
+ * аккаунта. Прежний домен shveyka-igolka.ru заблокирован (DNS его не
+ * резолвится), поэтому он больше не используется.
  */
-export const DEFAULT_SITE_URL = "https://shveyka-igolka.ru";
+export const DEFAULT_SITE_URL = "https://shveyka.34.88.114.146.sslip.io";
 
 /** Чат канала мастерской (@shveyka_igolka). */
 export const DEFAULT_CHANNEL_ID = "-1003839377564";

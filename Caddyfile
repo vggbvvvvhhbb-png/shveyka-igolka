@@ -1,10 +1,14 @@
-# Обратный прокси для shveyka-igolka.ru.
+# Обратный прокси для боевого адреса мастерской.
 #
-# Caddy сам берёт сертификат Let's Encrypt и перевыпускает его.
-# Пока домен не указывает на сервер, сертификат не получится —
+# Боевой адрес — https://shveyka.34.88.114.146.sslip.io.
+# Это бесплатный адрес от sslip.io: сервис отдаёт DNS-имя по самому IP,
+# без регистрации и без аккаунта.
+#
+# Caddy сам берёт сертификат Let's Encrypt на это имя и перевыпускает его.
+# Пока адрес не резолвится в этот сервер, сертификат не получится —
 # Caddy будет повторять попытки автоматически.
 
-shveyka-igolka.ru {
+shveyka.34.88.114.146.sslip.io {
 	encode zstd gzip
 	reverse_proxy web:3000
 	header {
@@ -13,20 +17,23 @@ shveyka-igolka.ru {
 	}
 }
 
-www.shveyka-igolka.ru {
-	redir https://shveyka-igolka.ru{uri}
-}
-
-# Рабочий HTTPS на время, пока основной домен не переключён на этот сервер:
-# sslip.io отдаёт адрес любого IP, поэтому сертификат выдаётся сразу.
-34.88.114.146.sslip.io {
-	encode zstd gzip
-	reverse_proxy web:3000
-	header {
-		X-Content-Type-Options nosniff
-		Referrer-Policy strict-origin-when-cross-origin
-	}
-}
+# Прежний домен shveyka-igolka.ru заблокирован: DNS его не резолвится,
+# и сайт по нему недоступен. Поэтому блоки оставлены отключёнными.
+# Если владелец разблокирует домен, их можно вернуть: убрать символы
+# комментария и направить A-записи на 34.88.114.146.
+#
+# shveyka-igolka.ru {
+# 	encode zstd gzip
+# 	reverse_proxy web:3000
+# 	header {
+# 		X-Content-Type-Options nosniff
+# 		Referrer-Policy strict-origin-when-cross-origin
+# 	}
+# }
+#
+# www.shveyka-igolka.ru {
+# 	redir https://shveyka-igolka.ru{uri}
+# }
 
 # Доступ по IP, пока домен не настроен: сайт открывается без сертификата.
 :80 {

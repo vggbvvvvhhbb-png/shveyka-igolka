@@ -32,9 +32,11 @@ describe("перевод ответа помощника в разметку т�
   it("внутреннюю ссылку каталога делает полным адресом сайта", () => {
     const html = markdownToTelegramHtml(
       "[Лён](/fabrics/linen-natural)",
-      "https://shveyka-igolka.ru"
+      "https://shveyka.34.88.114.146.sslip.io"
     );
-    expect(html).toBe('<a href="https://shveyka-igolka.ru/fabrics/linen-natural">Лён</a>');
+    expect(html).toBe(
+      '<a href="https://shveyka.34.88.114.146.sslip.io/fabrics/linen-natural">Лён</a>'
+    );
   });
 
   it("внутреннюю ссылку без адреса сайта оставляет текстом", () => {

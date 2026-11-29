@@ -49,17 +49,17 @@ describe("пост в канал", () => {
 
   it("кнопки идут по две в ряд, внизу одна широкая на сайт", () => {
     const kb = channelKeyboard({
-      siteUrl: "https://shveyka-igolka.ru/",
+      siteUrl: "https://shveyka.34.88.114.146.sslip.io/",
       botUsername: "shveyka_igolka_bot",
     });
     const grid = rows(kb);
     expect(grid.map((row) => row.length)).toEqual([2, 2, 2, 1]);
     expect(grid[0][0].text).toBe("🧵 Раскрой ткани");
-    expect(grid[0][0].url).toBe("https://shveyka-igolka.ru/calculator");
+    expect(grid[0][0].url).toBe("https://shveyka.34.88.114.146.sslip.io/calculator");
     expect(grid[2][1].text).toBe("🤖 Спросить бота");
     expect(grid[2][1].url).toBe("https://t.me/shveyka_igolka_bot?start=ask");
     expect(grid[3][0].text).toBe("🌐 Открыть сайт");
-    expect(grid[3][0].url).toBe("https://shveyka-igolka.ru");
+    expect(grid[3][0].url).toBe("https://shveyka.34.88.114.146.sslip.io");
   });
 
   it("без сайта остаётся только кнопка бота", () => {
@@ -73,7 +73,7 @@ describe("пост в канал", () => {
     const { bot, calls } = captureBot();
     const post = await publishChannelPost(bot, {
       chatId: "@shveyka_igolka",
-      siteUrl: "https://shveyka-igolka.ru",
+      siteUrl: "https://shveyka.34.88.114.146.sslip.io",
     });
 
     expect(post.messageId).toBe(42);
@@ -87,7 +87,7 @@ describe("пост в канал", () => {
     const { bot, calls } = captureBot();
     await publishChannelPost(bot, {
       chatId: "@shveyka_igolka",
-      siteUrl: "https://shveyka-igolka.ru",
+      siteUrl: "https://shveyka.34.88.114.146.sslip.io",
       text: "<b>жирно</b> & весело",
     });
 

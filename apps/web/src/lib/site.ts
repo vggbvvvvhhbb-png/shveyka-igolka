@@ -5,6 +5,11 @@ import { normalizeBaseUrl } from "@shveyka/core";
  *
  * Задаётся `NEXT_PUBLIC_SITE_URL`; без него — localhost для разработки.
  * Адрес нужен для sitemap, robots.txt и абсолютных ссылок в разметке.
+ *
+ * Боевой адрес сейчас бесплатный: `https://shveyka.34.88.114.146.sslip.io`
+ * (sslip.io отдаёт DNS-имя по IP, без регистрации и без аккаунта).
+ * Прежний домен shveyka-igolka.ru заблокирован — DNS его не резолвится,
+ * поэтому в окружении нужно указывать sslip.io-адрес.
  */
 export const SITE_URL = normalizeBaseUrl(process.env.NEXT_PUBLIC_SITE_URL);
 
