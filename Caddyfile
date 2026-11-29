@@ -1,13 +1,17 @@
 # Обратный прокси для боевого адреса мастерской.
 #
-# Боевой адрес — https://shveyka.34.88.114.146.sslip.io.
+# Главный адрес — https://shveyka.34.88.114.146.sslip.io.
 # Это бесплатный адрес от sslip.io: сервис отдаёт DNS-имя по самому IP,
-# без регистрации и без аккаунта.
+# без регистрации и без аккаунта. Имя с префиксом «shveyka.» резолвится
+# так же, как и без него, — сертификат Let's Encrypt на оба выпускается
+# одинаково.
 #
-# Caddy сам берёт сертификат Let's Encrypt на это имя и перевыпускает его.
-# Пока адрес не резолвится в этот сервер, сертификат не получится —
-# Caddy будет повторять попытки автоматически.
+# Caddy сам берёт сертификат Let's Encrypt на эти имена и перевыпускает его.
+# Файл — единственный источник правды: сервер поднимает контейнер caddy
+# ровно с этим файлом, поэтому правила домена не должны разъезжаться между
+# репозиторием и машиной.
 
+# Главный адрес мастерской.
 shveyka.34.88.114.146.sslip.io {
 	encode zstd gzip
 	reverse_proxy web:3000
@@ -17,25 +21,56 @@ shveyka.34.88.114.146.sslip.io {
 	}
 }
 
-# Прежний домен shveyka-igolka.ru заблокирован: DNS его не резолвится,
-# и сайт по нему недоступен. Поэтому блоки оставлены отключёнными.
-# Если владелец разблокирует домен, их можно вернуть: убрать символы
-# комментария и направить A-записи на 34.88.114.146.
-#
-# shveyka-igolka.ru {
-# 	encode zstd gzip
-# 	reverse_proxy web:3000
-# 	header {
-# 		X-Content-Type-Options nosniff
-# 		Referrer-Policy strict-origin-when-cross-origin
-# 	}
-# }
-#
-# www.shveyka-igolka.ru {
-# 	redir https://shveyka-igolka.ru{uri}
-# }
+# Тот же сервер без префикса: работал первым, пока не появился адрес выше.
+# Оставлен, чтобы старые ссылки и закладки продолжали открываться.
+34.88.114.146.sslip.io {
+	encode zstd gzip
+	reverse_proxy web:3000
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}
+
+# Основной домен shveyka-igolka.ru: DNS у него сейчас не отвечает,
+# поэтому сайт по нему не открывается. Блок оставлен включённым:
+# сертификат Let's Encrypt на оба имени уже выпущен и лежит в томе caddy,
+# и как только владелец вернёт A-записи на 34.88.114.146, сайт и HTTPS
+# заработают сразу — ничего на сервере менять не придётся.
+shveyka-igolka.ru {
+	encode zstd gzip
+	reverse_proxy web:3000
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
+}
+
+www.shveyka-igolka.ru {
+	redir https://shveyka-igolka.ru{uri}
+}
 
 # Доступ по IP, пока домен не настроен: сайт открывается без сертификата.
 :80 {
 	reverse_proxy web:3000
+}
+
+# Strudel живёт на этой же машине: композитор и разбор «Разбор».
+music.34.88.114.146.sslip.io {
+	# SSE-поток режима «Разбор»: без буферизации и без сжатия.
+	@deepdive path /api/deepdive/*
+	handle @deepdive {
+		reverse_proxy strudel:3001 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy strudel:3001
+	}
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+	}
 }
