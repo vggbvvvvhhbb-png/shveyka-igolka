@@ -1,0 +1,271 @@
+"use client";
+
+import { useEffect, useMemo } from "react";
+import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import {
+  PUZZLE_GRID_STEP_MM,
+  dimensionLabelTransform,
+  dimensionLinesPath,
+  layoutPieces,
+  pieceDimensions,
+  pieceSvgPaths,
+  puzzleGrid,
+  tileFrames,
+  type Dimension,
+} from "@shveyka/pattern";
+
+/**
+ * Собранный пазл: выкройка, разложенная по листам A4 впритык.
+ *
+ * Это тот же чертёж, что печатается на листах, — только собранный целиком.
+ * Видно, что листы стыкуются без наложений, что шов идёт волной и что
+ * линия детали через шов не рвётся. Мышь: колесо — масштаб, тянутая кнопка —
+ * сдвиг.
+ *
+ * Слои: миллиметровка, детали, размерные подписи, швы листов и коды листов.
+ * Коды нарисованы поверх и не переворачиваются вместе со слоем.
+ */
+
+/** Поле вокруг собранного полотна, миллиметры. */
+const PADDING_MM = 20;
+
+/** Ширина полотна для раскладки на канвасе, миллиметры. */
+const FABRIC_WIDTH_MM = 1400;
+
+export type PuzzleCanvasProps = {
+  pieces: PatternPiece[];
+  /** Показывать размерные подписи: длины, ширины, радиусы дуг. */
+  showDimensions?: boolean;
+  /** Детали, которые нужно подсветить. */
+  highlightPieces?: string[];
+  /**
+   * Сообщает размер собранного полотна.
+   *
+   * Родитель по нему считает масштаб «показать целиком»: пока размер не
+   * известен, вид не центрируется.
+   */
+  onSize?: (size: { width: number; height: number }) => void;
+};
+
+export function PuzzleCanvas({
+  pieces,
+  showDimensions = true,
+  highlightPieces = [],
+  onSize,
+}: PuzzleCanvasProps) {
+  const view = useMemo(() => {
+    const { placed } = layoutPieces(pieces, { fabricWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
+
+    let minX = Number.POSITIVE_INFINITY;
+    let minY = Number.POSITIVE_INFINITY;
+    let maxX = Number.NEGATIVE_INFINITY;
+    let maxY = Number.NEGATIVE_INFINITY;
+    for (const item of placed) {
+      minX = Math.min(minX, item.bbox.minX + item.offset.x);
+      minY = Math.min(minY, item.bbox.minY + item.offset.y);
+      maxX = Math.max(maxX, item.bbox.maxX + item.offset.x);
+      maxY = Math.max(maxY, item.bbox.maxY + item.offset.y);
+    }
+    if (!Number.isFinite(minX)) {
+      minX = 0;
+      minY = 0;
+      maxX = 100;
+      maxY = 100;
+    }
+
+    const grid = puzzleGrid(maxX - minX, maxY - minY);
+    const frames = tileFrames(grid);
+
+    const items = placed.map((item) => ({
+      piece: item.piece,
+      paths: pieceSvgPaths(item.piece),
+      transform: `translate(${(item.offset.x - minX).toFixed(2)} ${(item.offset.y - minY).toFixed(2)})`,
+    }));
+
+    // Миллиметровка: по всей плоскости выкройки, а не по листу — на стыке
+    // линий не сбиваются.
+    const gridLines: string[] = [];
+    for (let x = 0; x <= grid.width; x += PUZZLE_GRID_STEP_MM) {
+      gridLines.push(`M ${x} 0 L ${x} ${grid.height}`);
+    }
+    for (let y = 0; y <= grid.height; y += PUZZLE_GRID_STEP_MM) {
+      gridLines.push(`M 0 ${y} L ${grid.width} ${y}`);
+    }
+
+    // Швы листов: рамка реза каждого листа.
+    const seams = frames
+      .map((frame) => {
+        const points = frame.points
+          .map((point) => `${point.x.toFixed(2)} ${point.y.toFixed(2)}`)
+          .join(" L ");
+        return `M ${points} Z`;
+      })
+      .join(" ");
+
+    // Коды листов: в углах, где лист всегда целый.
+    const codes = frames.flatMap((frame) => {
+      const bottomLeft = {
+        x: frame.box.x0 + 8,
+        y: frame.box.y0 + 12,
+        text: frame.code,
+        size: 14,
+      };
+      const topRight = {
+        x: frame.box.x1 - 8,
+        y: frame.box.y1 - 10,
+        text: frame.code,
+        size: 9,
+      };
+      return [bottomLeft, topRight];
+    });
+
+    const dimensions: Dimension[] = showDimensions
+      ? placed.flatMap((item) =>
+          pieceDimensions({
+            ...item.piece,
+            outline: item.piece.outline.map((segment) => shiftSegment(segment, item.offset)),
+            grain: {
+              from: {
+                x: item.piece.grain.from.x + item.offset.x,
+                y: item.piece.grain.from.y + item.offset.y,
+              },
+              to: {
+                x: item.piece.grain.to.x + item.offset.x,
+                y: item.piece.grain.to.y + item.offset.y,
+              },
+            },
+          })
+        )
+      : [];
+
+    return {
+      items,
+      grid,
+      gridLines: gridLines.join(" "),
+      seams,
+      codes,
+      dimensions,
+      dimensionPath: dimensionLinesPath(dimensions),
+      width: grid.width + PADDING_MM * 2,
+      height: grid.height + PADDING_MM * 2,
+    };
+  }, [pieces, showDimensions]);
+
+  // Родитель узнаёт размер полотна, чтобы показать пазл целиком.
+  useEffect(() => {
+    onSize?.({ width: view.width, height: view.height });
+  }, [onSize, view.width, view.height]);
+
+  return (
+    <svg
+      width={view.width}
+      height={view.height}
+      viewBox={`0 0 ${view.width.toFixed(1)} ${view.height.toFixed(1)}`}
+      role="img"
+      aria-label="Выкройка, собранная из листов A4"
+    >
+      <rect x="0" y="0" width={view.width} height={view.height} fill="var(--paper)" />
+
+      <g
+        id="puzzle-content"
+        transform={`translate(${PADDING_MM} ${(PADDING_MM + view.grid.height).toFixed(1)}) scale(1 -1)`}
+      >
+        <g id="millimeter-grid" stroke="var(--hair-2)" strokeWidth={0.15} fill="none">
+          <path d={view.gridLines} />
+        </g>
+
+        {view.items.map((item) => {
+          const highlighted = highlightPieces.includes(item.piece.id);
+          return (
+            <g key={item.piece.id} transform={item.transform}>
+              {item.paths.allowance && (
+                <path
+                  d={item.paths.allowance}
+                  fill="none"
+                  stroke="var(--ink-3)"
+                  strokeWidth={0.25}
+                  strokeDasharray="4 3"
+                />
+              )}
+              {highlighted && (
+                <path
+                  d={item.paths.outline}
+                  fill="none"
+                  stroke="var(--thread)"
+                  strokeWidth={1.2}
+                  strokeLinejoin="round"
+                />
+              )}
+              <path d={item.paths.outline} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
+              <path d={item.paths.notches} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
+              <path d={item.paths.grain} fill="none" stroke="var(--thread)" strokeWidth={0.4} />
+            </g>
+          );
+        })}
+
+        {view.dimensions.length > 0 && (
+          <g id="dimensions" color="var(--ink-2)">
+            <path d={view.dimensionPath} fill="none" stroke="currentColor" strokeWidth={0.2} />
+            {view.dimensions.map((dimension, index) => (
+              <g key={`dim-${index}`} transform={dimensionLabelTransform(dimension)}>
+                <text
+                  textAnchor="middle"
+                  dominantBaseline="middle"
+                  fill="currentColor"
+                  fontSize={3.5}
+                >
+                  {dimension.text}
+                </text>
+              </g>
+            ))}
+          </g>
+        )}
+
+        <g id="tile-seams" stroke="var(--thread)" strokeWidth={0.5} fill="none">
+          <path d={view.seams} />
+        </g>
+      </g>
+
+      <g id="tile-codes" fill="var(--ink-2)" fontFamily="var(--font-golos), sans-serif">
+        {view.codes.map((code, index) => (
+          <text
+            key={`${code.text}-${index}`}
+            x={PADDING_MM + code.x}
+            y={PADDING_MM + view.grid.height - code.y}
+            fontSize={code.size}
+            textAnchor={code.size > 10 ? "start" : "end"}
+          >
+            {code.text}
+          </text>
+        ))}
+      </g>
+    </svg>
+  );
+}
+
+/** Сдвиг сегмента на смещение детали. */
+function shiftSegment(
+  segment: PatternPiece["outline"][number],
+  offset: { x: number; y: number }
+): PatternPiece["outline"][number] {
+  if (segment.kind === "line") {
+    return {
+      ...segment,
+      a: { x: segment.a.x + offset.x, y: segment.a.y + offset.y },
+      b: { x: segment.b.x + offset.x, y: segment.b.y + offset.y },
+    };
+  }
+  if (segment.kind === "arc") {
+    return {
+      ...segment,
+      center: { x: segment.center.x + offset.x, y: segment.center.y + offset.y },
+    };
+  }
+  return {
+    ...segment,
+    a: { x: segment.a.x + offset.x, y: segment.a.y + offset.y },
+    c1: { x: segment.c1.x + offset.x, y: segment.c1.y + offset.y },
+    c2: { x: segment.c2.x + offset.x, y: segment.c2.y + offset.y },
+    b: { x: segment.b.x + offset.x, y: segment.b.y + offset.y },
+  };
+}

@@ -14,7 +14,7 @@ import {
 import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
-import { PatternCanvas } from "./PatternCanvas";
+import { PatternCanvas, type CanvasMode } from "./PatternCanvas";
 import { studioMeasurements, studioSpec } from "./studio-spec";
 import { TraceChat } from "./TraceChat";
 
@@ -66,6 +66,10 @@ export function StudioClient() {
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
+  // Показывать размерные подписи: длины, ширины, радиусы дуг.
+  const [showDimensions, setShowDimensions] = useState(true);
+  // Режим показа: детали по отдельности или собранный из листов пазл.
+  const [canvasMode, setCanvasMode] = useState<CanvasMode>("puzzle");
   // Проектор переворачивает изображение: без отражения деталь пришлось бы
   // вырезать зеркально.
   const [mirror, setMirror] = useState(false);
@@ -143,7 +147,7 @@ export function StudioClient() {
       const response = await fetch("/api/studio/run", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, measurements, format: "a4-tiles", mirror }),
+        body: JSON.stringify({ spec, measurements, format: "a4-puzzle", mirror }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
@@ -354,6 +358,8 @@ export function StudioClient() {
               pieces={pieces}
               showAllowance={showAllowance}
               highlightPieces={highlight}
+              mode={canvasMode}
+              showDimensions={showDimensions}
             />
             <div className="flex flex-wrap items-center gap-4">
               <Check
@@ -362,29 +368,52 @@ export function StudioClient() {
                 onChange={setShowAllowance}
               />
               <Check
+                label="Показывать размеры"
+                checked={showDimensions}
+                onChange={setShowDimensions}
+              />
+              <Check
                 label="Отразить детали (для проектора)"
                 checked={mirror}
                 onChange={setMirror}
               />
               <div className="flex flex-wrap gap-2">
-                <button className={btnCls} disabled={busy} onClick={() => download("a4-tiles")}>
-                  Скачать PDF (A4, 1:1)
-                </button>
-                <button className={btnGhostCls} disabled={busy} onClick={() => download("a0")}>
-                  Скачать PDF (A0)
+                <button
+                  className={canvasMode === "puzzle" ? btnCls : btnGhostCls}
+                  onClick={() => setCanvasMode("puzzle")}
+                >
+                  Пазл: собрано из листов
                 </button>
                 <button
-                  className={btnGhostCls}
-                  disabled={busy}
-                  onClick={() => download("projector")}
+                  className={canvasMode === "pieces" ? btnCls : btnGhostCls}
+                  onClick={() => setCanvasMode("pieces")}
                 >
-                  Скачать PDF (проектор)
+                  Детали отдельно
                 </button>
               </div>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <button className={btnCls} disabled={busy} onClick={() => download("a4-puzzle")}>
+                Скачать PDF (A4, листы встык)
+              </button>
+              <button className={btnGhostCls} disabled={busy} onClick={() => download("a4-tiles")}>
+                Скачать PDF (A4, с нахлёстом)
+              </button>
+              <button className={btnGhostCls} disabled={busy} onClick={() => download("a0")}>
+                Скачать PDF (A0)
+              </button>
+              <button className={btnGhostCls} disabled={busy} onClick={() => download("projector")}>
+                Скачать PDF (проектор)
+              </button>
             </div>
             <p className="text-xs text-ink-3">
               Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть
               калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.
+            </p>
+            <p className="text-xs text-ink-3">
+              Листы встык: режьте по сплошной рамке листа и соединяйте их волнистым швом друг с
+              другом — наложения нет. На листах с чертежом есть миллиметровка 5 мм, а в углу каждого
+              листа — трёхзначный код, чтобы не перепутать листы в стопке.
             </p>
             <p className="text-xs text-ink-3">
               Режим проектора: тёмный фон, светлые толстые линии, без припусков. Масштаб проектора

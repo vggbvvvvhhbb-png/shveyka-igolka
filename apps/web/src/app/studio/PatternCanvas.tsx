@@ -1,8 +1,11 @@
 "use client";
 
-import { useMemo } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import { layoutPieces, pieceSvgPaths, pathBBox } from "@shveyka/pattern";
+import { btnGhostCls } from "@/components/ui";
+import { PuzzleCanvas } from "./PuzzleCanvas";
+import { useZoomPan } from "./useZoomPan";
 
 /**
  * Канвас выкройки: свой SVG-слой, без сторонних канвасов.
@@ -10,6 +13,15 @@ import { layoutPieces, pieceSvgPaths, pathBBox } from "@shveyka/pattern";
  * Внутри координаты ядра — миллиметры, ось Y вверх. Экран переворачивает
  * слой целиком, а подписи и линейки рисуются отдельными группами, чтобы цифры
  * не оказались зеркальными.
+ *
+ * Два режима показа:
+ *
+ * - «детали» — привычный чертёж: детали на полотне, сетка, линейки;
+ * - «пазл» — та же выкройка, собранная из листов A4 впритык: видно швы
+ *   листов, миллиметровку и коды листов.
+ *
+ * Оба режима управляются мышью: колесо — масштаб, тянутая кнопка — сдвиг.
+ * Кнопка «показать целиком» возвращает всю картину в экран.
  *
  * Слои: сетка, линейки, припуски (выключаются), линия сшивания, надсечки,
  * долевая, линия сгиба, подписи деталей.
@@ -27,6 +39,9 @@ const RULER_MM = 10;
 /** Шаг сетки, миллиметры. */
 const GRID_STEP_MM = 10;
 
+/** Режим показа чертежа. */
+export type CanvasMode = "pieces" | "puzzle";
+
 export type PatternCanvasProps = {
   pieces: PatternPiece[];
   /** Показывать припуски на швы. */
@@ -38,12 +53,18 @@ export type PatternCanvasProps = {
    * видит, о какой детали оно говорит.
    */
   highlightPieces?: string[];
+  /** Режим показа: детали по отдельности или собранный пазл. */
+  mode?: CanvasMode;
+  /** Показывать размерные подписи: длины, ширины, радиусы дуг. */
+  showDimensions?: boolean;
 };
 
 export function PatternCanvas({
   pieces,
   showAllowance = true,
   highlightPieces = [],
+  mode = "pieces",
+  showDimensions = true,
 }: PatternCanvasProps) {
   const view = useMemo(() => {
     const { placed } = layoutPieces(pieces, { fabricWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
@@ -91,6 +112,33 @@ export function PatternCanvas({
     return { items, width, height };
   }, [pieces]);
 
+  // Размер собранного пазла приходит от самого холста: он считает сетку листов.
+  const [puzzleSize, setPuzzleSize] = useState<{ width: number; height: number } | null>(null);
+  const handlePuzzleSize = useCallback((size: { width: number; height: number }) => {
+    setPuzzleSize((current) =>
+      current && current.width === size.width && current.height === size.height ? current : size
+    );
+  }, []);
+
+  const contentWidth = mode === "puzzle" ? (puzzleSize?.width ?? view.width) : view.width;
+  const contentHeight = mode === "puzzle" ? (puzzleSize?.height ?? view.height) : view.height;
+
+  const {
+    containerRef,
+    transform,
+    zoomIn,
+    zoomOut,
+    fit,
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+  } = useZoomPan(contentWidth, contentHeight);
+
+  // Смена режима или размера — снова показываем чертёж целиком.
+  useEffect(() => {
+    fit();
+  }, [fit, mode]);
+
   // Сетка: линии через весь холст с шагом 10 мм.
   const gridLines = useMemo(() => {
     const lines: string[] = [];
@@ -131,111 +179,184 @@ export function PatternCanvas({
   const viewHeight = view.height + RULER_MM;
 
   return (
-    <div className="overflow-auto rounded-plate border border-hair bg-paper-hi">
-      <svg
-        viewBox={`0 0 ${viewWidth.toFixed(1)} ${viewHeight.toFixed(1)}`}
-        role="img"
-        aria-label="Чертёж выкройки"
-        style={{ width: "100%", height: "auto" }}
+    <div>
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <button className={btnGhostCls} onClick={zoomOut} aria-label="Отдалить">
+          −
+        </button>
+        <button className={btnGhostCls} onClick={zoomIn} aria-label="Приблизить">
+          +
+        </button>
+        <button className={btnGhostCls} onClick={fit}>
+          Показать целиком
+        </button>
+        <span className="text-xs text-ink-3">Колесо мыши — масштаб, тянутая кнопка — сдвиг</span>
+      </div>
+
+      <div
+        ref={containerRef}
+        className="relative h-[70vh] overflow-hidden rounded-plate border border-hair bg-paper-hi"
+        style={{ cursor: "grab", touchAction: "none" }}
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
       >
-        <rect x="0" y="0" width={viewWidth} height={viewHeight} fill="var(--paper)" />
-
-        <g id="grid" stroke="var(--hair-2)" strokeWidth={0.15} fill="none">
-          <path d={gridLines} />
-        </g>
-
-        <g
-          id="content"
-          transform={`translate(${RULER_MM} ${(RULER_MM + view.height).toFixed(1)}) scale(1 -1)`}
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            top: 0,
+            transform,
+            transformOrigin: "0 0",
+          }}
         >
-          {view.items.map((item) => {
-            const highlighted = highlightPieces.includes(item.piece.id);
-            return (
-              <g key={item.piece.id} transform={item.transform}>
-                {showAllowance && item.paths.allowance && (
-                  <path
-                    d={item.paths.allowance}
-                    fill="none"
-                    stroke="var(--ink-3)"
-                    strokeWidth={0.25}
-                    strokeDasharray="4 3"
-                  />
-                )}
-                {highlighted && (
-                  <path
-                    d={item.paths.outline}
-                    fill="none"
-                    stroke="var(--thread)"
-                    strokeWidth={1.2}
-                    strokeLinejoin="round"
-                  />
-                )}
-                <path d={item.paths.outline} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
-                <path d={item.paths.notches} fill="none" stroke="var(--ink)" strokeWidth={0.4} />
-                {item.paths.fold && (
-                  <path
-                    d={item.paths.fold}
-                    fill="none"
-                    stroke="var(--ink-2)"
-                    strokeWidth={0.3}
-                    strokeDasharray="6 2 2 2"
-                  />
-                )}
-                <path d={item.paths.grain} fill="none" stroke="var(--thread)" strokeWidth={0.4} />
-              </g>
-            );
-          })}
-        </g>
-
-        <g id="labels" fill="var(--ink-2)" fontSize={4} fontFamily="var(--font-golos), sans-serif">
-          {view.items.map((item) => (
-            <text
-              key={`${item.piece.id}-label`}
-              x={item.label.x + RULER_MM}
-              y={viewHeight - item.label.y}
+          {mode === "puzzle" ? (
+            <PuzzleCanvas
+              pieces={pieces}
+              showDimensions={showDimensions}
+              highlightPieces={highlightPieces}
+              onSize={handlePuzzleSize}
+            />
+          ) : (
+            <svg
+              width={viewWidth}
+              height={viewHeight}
+              viewBox={`0 0 ${viewWidth.toFixed(1)} ${viewHeight.toFixed(1)}`}
+              role="img"
+              aria-label="Чертёж выкройки"
             >
-              {`Деталь ${item.piece.pieceNumber} — ${item.piece.name}`}
-            </text>
-          ))}
-        </g>
+              <rect x="0" y="0" width={viewWidth} height={viewHeight} fill="var(--paper)" />
 
-        <g id="rulers" stroke="var(--ink-3)" strokeWidth={0.2} fill="var(--ink-3)">
-          {rulerTicks.map((tick, index) =>
-            tick.vertical ? (
-              <g key={`v-${index}`}>
-                <line x1={tick.x} y1={tick.y} x2={tick.x + (tick.label ? 4 : 2)} y2={tick.y} />
-                {tick.label && (
+              <g id="grid" stroke="var(--hair-2)" strokeWidth={0.15} fill="none">
+                <path d={gridLines} />
+              </g>
+
+              <g
+                id="content"
+                transform={`translate(${RULER_MM} ${(RULER_MM + view.height).toFixed(1)}) scale(1 -1)`}
+              >
+                {view.items.map((item) => {
+                  const highlighted = highlightPieces.includes(item.piece.id);
+                  return (
+                    <g key={item.piece.id} transform={item.transform}>
+                      {showAllowance && item.paths.allowance && (
+                        <path
+                          d={item.paths.allowance}
+                          fill="none"
+                          stroke="var(--ink-3)"
+                          strokeWidth={0.25}
+                          strokeDasharray="4 3"
+                        />
+                      )}
+                      {highlighted && (
+                        <path
+                          d={item.paths.outline}
+                          fill="none"
+                          stroke="var(--thread)"
+                          strokeWidth={1.2}
+                          strokeLinejoin="round"
+                        />
+                      )}
+                      <path
+                        d={item.paths.outline}
+                        fill="none"
+                        stroke="var(--ink)"
+                        strokeWidth={0.4}
+                      />
+                      <path
+                        d={item.paths.notches}
+                        fill="none"
+                        stroke="var(--ink)"
+                        strokeWidth={0.4}
+                      />
+                      {item.paths.fold && (
+                        <path
+                          d={item.paths.fold}
+                          fill="none"
+                          stroke="var(--ink-2)"
+                          strokeWidth={0.3}
+                          strokeDasharray="6 2 2 2"
+                        />
+                      )}
+                      <path
+                        d={item.paths.grain}
+                        fill="none"
+                        stroke="var(--thread)"
+                        strokeWidth={0.4}
+                      />
+                    </g>
+                  );
+                })}
+              </g>
+
+              <g
+                id="labels"
+                fill="var(--ink-2)"
+                fontSize={4}
+                fontFamily="var(--font-golos), sans-serif"
+              >
+                {view.items.map((item) => (
                   <text
-                    x={tick.x + 5}
-                    y={tick.y + 1.5}
-                    fontSize={3}
-                    stroke="none"
-                    fill="var(--ink-3)"
+                    key={`${item.piece.id}-label`}
+                    x={item.label.x + RULER_MM}
+                    y={viewHeight - item.label.y}
                   >
-                    {tick.label}
+                    {`Деталь ${item.piece.pieceNumber} — ${item.piece.name}`}
                   </text>
+                ))}
+              </g>
+
+              <g id="rulers" stroke="var(--ink-3)" strokeWidth={0.2} fill="var(--ink-3)">
+                {rulerTicks.map((tick, index) =>
+                  tick.vertical ? (
+                    <g key={`v-${index}`}>
+                      <line
+                        x1={tick.x}
+                        y1={tick.y}
+                        x2={tick.x + (tick.label ? 4 : 2)}
+                        y2={tick.y}
+                      />
+                      {tick.label && (
+                        <text
+                          x={tick.x + 5}
+                          y={tick.y + 1.5}
+                          fontSize={3}
+                          stroke="none"
+                          fill="var(--ink-3)"
+                        >
+                          {tick.label}
+                        </text>
+                      )}
+                    </g>
+                  ) : (
+                    <g key={`h-${index}`}>
+                      <line
+                        x1={tick.x}
+                        y1={tick.y}
+                        x2={tick.x}
+                        y2={tick.y + (tick.label ? 4 : 2)}
+                      />
+                      {tick.label && (
+                        <text
+                          x={tick.x}
+                          y={tick.y + 7.5}
+                          fontSize={3}
+                          stroke="none"
+                          fill="var(--ink-3)"
+                          textAnchor="middle"
+                        >
+                          {tick.label}
+                        </text>
+                      )}
+                    </g>
+                  )
                 )}
               </g>
-            ) : (
-              <g key={`h-${index}`}>
-                <line x1={tick.x} y1={tick.y} x2={tick.x} y2={tick.y + (tick.label ? 4 : 2)} />
-                {tick.label && (
-                  <text
-                    x={tick.x}
-                    y={tick.y + 7.5}
-                    fontSize={3}
-                    stroke="none"
-                    fill="var(--ink-3)"
-                    textAnchor="middle"
-                  >
-                    {tick.label}
-                  </text>
-                )}
-              </g>
-            )
+            </svg>
           )}
-        </g>
-      </svg>
+        </div>
+      </div>
     </div>
   );
 }
