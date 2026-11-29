@@ -19,6 +19,7 @@ export * from "./ai/limits";
 export * from "./ai/usage";
 export * from "./ai/parseLinks";
 export * from "./ai/providers";
+export * from "./ai/images";
 export * from "./ai/routeLogic";
 export * from "./ai/workModes";
 export * from "./ai/source";

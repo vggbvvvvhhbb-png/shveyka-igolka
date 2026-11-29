@@ -31,6 +31,42 @@ export function IdeasClient() {
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Картинки эскизов по идее: рисует сервер, ключ в браузере не появляется.
+  const [images, setImages] = useState<Record<string, string>>({});
+  const [drawing, setDrawing] = useState<string | null>(null);
+  const [imageError, setImageError] = useState<string | null>(null);
+
+  /**
+   * Просит сервер нарисовать идею.
+   *
+   * Картинка — украшение: схема силуэта, нарисованная кодом, остаётся
+   * основной, потому что она честная и не зависит от генератора.
+   */
+  async function drawSketch(idea: Idea) {
+    setDrawing(idea.id);
+    setImageError(null);
+    try {
+      const response = await fetch("/api/studio/sketch", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: idea.title,
+          summary: idea.summary,
+          silhouette: idea.spec.silhouette,
+        }),
+      });
+      const data = (await response.json()) as { image?: string; error?: string };
+      if (!response.ok || !data.image) {
+        setImageError(data.error ?? "Не удалось нарисовать эскиз.");
+        return;
+      }
+      setImages((current) => ({ ...current, [idea.id]: data.image as string }));
+    } catch {
+      setImageError("Сервер недоступен. Проверьте соединение.");
+    } finally {
+      setDrawing(null);
+    }
+  }
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -90,11 +126,47 @@ export function IdeasClient() {
         <div className="grid gap-4 sm:grid-cols-2">
           {ideas.map((idea) => (
             <Card key={idea.id} title={idea.title}>
-              <div
-                className="mx-auto w-40"
-                // Эскиз рисует ядро: строка SVG собрана там, не приходит из сети.
-                dangerouslySetInnerHTML={{ __html: idea.sketch }}
-              />
+              <div className="mx-auto w-40">
+                {images[idea.id] ? (
+                  // Картинка от сервера: это иллюстрация, а не чертёж.
+                  <img
+                    src={images[idea.id]}
+                    alt={`Эскиз: ${idea.title}`}
+                    className="w-full rounded border border-hair bg-white"
+                  />
+                ) : (
+                  <div
+                    // Эскиз рисует ядро: строка SVG собрана там, не приходит из сети.
+                    dangerouslySetInnerHTML={{ __html: idea.sketch }}
+                  />
+                )}
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  className="text-sm underline"
+                  disabled={drawing === idea.id}
+                  onClick={() => drawSketch(idea)}
+                >
+                  {drawing === idea.id ? "Рисую…" : "Нарисовать картинкой"}
+                </button>
+                {images[idea.id] && (
+                  <button
+                    type="button"
+                    className="text-sm underline text-ink-3"
+                    onClick={() =>
+                      setImages((current) => {
+                        const next = { ...current };
+                        delete next[idea.id];
+                        return next;
+                      })
+                    }
+                  >
+                    Вернуть схему
+                  </button>
+                )}
+              </div>
+              {imageError && <p className="mt-2 text-xs text-thread">{imageError}</p>}
               <p className="mt-3 text-sm text-ink-2">{idea.summary}</p>
               <dl className="mt-3 space-y-1 text-xs text-ink-3">
                 <div className="flex justify-between gap-3">
