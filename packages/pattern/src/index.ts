@@ -17,4 +17,6 @@ export * from "./qc";
 export * from "./build";
 export * from "./export/layout";
 export * from "./export/svg";
+export * from "./export/dimensions";
 export * from "./layout/nesting";
+export * from "./print/tiles";

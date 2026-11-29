@@ -8,8 +8,8 @@ import {
 } from "./format";
 
 describe("формат печати", () => {
-  it("знает все три формата", () => {
-    expect(PATTERN_FORMATS).toEqual(["a4-tiles", "a0", "projector"]);
+  it("знает все четыре формата", () => {
+    expect(PATTERN_FORMATS).toEqual(["a4-puzzle", "a4-tiles", "a0", "projector"]);
   });
 
   it("у каждого формата есть подпись для интерфейса", () => {
@@ -22,6 +22,12 @@ describe("формат печати", () => {
     expect(parsePatternFormat("a0")).toBe("a0");
     expect(parsePatternFormat("projector")).toBe("projector");
     expect(parsePatternFormat("a4-tiles")).toBe("a4-tiles");
+    expect(parsePatternFormat("a4-puzzle")).toBe("a4-puzzle");
+  });
+
+  it("по умолчанию печатает пазловыми листами", () => {
+    // Листы встык — основной путь: нахлёста нет, шов понятнее крестиков.
+    expect(DEFAULT_PATTERN_FORMAT).toBe("a4-puzzle");
   });
 
   it("неизвестное значение даёт формат по умолчанию", () => {

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../build";
-import { buildPatternPdf, TILE_STEP_MM } from "./pdf";
+import { puzzleGrid, PUZZLE_TILE_MM } from "../print/tiles";
+import { buildPatternPdf, OVERLAP_MM, TILE_STEP_MM } from "./pdf";
 
 const spec: DesignSpec = {
   garment: "circle-skirt",
@@ -19,7 +20,11 @@ const spec: DesignSpec = {
 describe("PDF выкройки", () => {
   it("собирает файл и считает страницы по сетке", async () => {
     const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
-    const pdf = await buildPatternPdf({ pieces: pattern.pieces, fabricWidthMm: 1400 });
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      fabricWidthMm: 1400,
+      format: "a4-tiles",
+    });
 
     const expectedCols = Math.max(1, Math.ceil(pdf.sheet.width / TILE_STEP_MM.x));
     const expectedRows = Math.max(1, Math.ceil(pdf.sheet.height / TILE_STEP_MM.y));
@@ -33,6 +38,31 @@ describe("PDF выкройки", () => {
     const pdf = await buildPatternPdf({ pieces: pattern.pieces });
     const header = new TextDecoder().decode(pdf.bytes.slice(0, 5));
     expect(header).toBe("%PDF-");
+  });
+
+  it("пазловый режим: листы стыкуются впритык, без наложений", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      fabricWidthMm: 1400,
+      format: "a4-puzzle",
+    });
+
+    const grid = puzzleGrid(pdf.sheet.width, pdf.sheet.height);
+    expect(pdf.tilePages).toBe(grid.cols * grid.rows);
+    expect(pdf.pages).toBe(pdf.tilePages + 2);
+    // Листы стыкуются впритык: шаг пазла ровно на величину снятого нахлёста
+    // больше, чем шаг листов с наложением.
+    expect(PUZZLE_TILE_MM.w - TILE_STEP_MM.x).toBeCloseTo(OVERLAP_MM, 6);
+  });
+
+  it("пазловый режим: файл начинается с сигнатуры PDF", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      format: "a4-puzzle",
+    });
+    expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe("%PDF-");
   });
 
   it("лист A0 собирается в один файл", async () => {

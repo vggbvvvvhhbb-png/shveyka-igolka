@@ -1,8 +1,31 @@
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import type { PatternFormat } from "@shveyka/core/pattern/format";
-import { PDFDocument, rgb, type PDFPage } from "pdf-lib";
+import { DEFAULT_PATTERN_FORMAT } from "@shveyka/core/pattern/format";
+import {
+  PDFDocument,
+  clip,
+  closePath,
+  degrees,
+  endPath,
+  lineTo,
+  moveTo,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  type PDFPage,
+} from "pdf-lib";
 import { arcSweep, type BBox, type Point, type Segment } from "../geometry/path";
 import { mirrorPiece } from "../geometry/mirror";
+import {
+  PUZZLE_GRID_STEP_MM,
+  PUZZLE_MARGIN_MM,
+  PUZZLE_SEAM_AMPLITUDE_MM,
+  puzzleGrid,
+  tileFrames,
+  tileHasContent,
+  type TileFrame,
+} from "../print/tiles";
+import { pieceDimensions, type Dimension } from "./dimensions";
 import { registerPdfFonts, type PdfFonts } from "./font";
 import { layoutPieces, type PlacedPiece } from "./layout";
 import { pieceAllowance } from "./svg";
@@ -52,6 +75,13 @@ const COLOR_CUT = rgb(0.05, 0.05, 0.05);
 const COLOR_ALLOWANCE = rgb(0.45, 0.45, 0.45);
 const COLOR_MARK = rgb(0.05, 0.05, 0.05);
 const COLOR_TEXT = rgb(0.1, 0.1, 0.1);
+/** Рамка реза листа: заметнее линии сшивания, но всё же чёрная. */
+const COLOR_FRAME = rgb(0.02, 0.02, 0.02);
+/** Миллиметровка: светлая, чтобы не спорить с чертежом. */
+const COLOR_GRID_FINE = rgb(0.82, 0.82, 0.8);
+const COLOR_GRID_BOLD = rgb(0.68, 0.68, 0.66);
+/** Размерные подписи. */
+const COLOR_DIMENSION = rgb(0.3, 0.3, 0.32);
 
 /** Толщины линий, миллиметры. */
 const THICKNESS = {
@@ -59,6 +89,13 @@ const THICKNESS = {
   allowance: 0.2,
   mark: 0.3,
   grid: 0.15,
+  /** Рамка реза листа. */
+  frame: 0.5,
+  /** Миллиметровка: тонкая и чуть толще на круглых десятках. */
+  gridFine: 0.1,
+  gridBold: 0.18,
+  /** Размерные подписи. */
+  dimension: 0.15,
 };
 
 /** Формат печати. Словарь общий с ядром — его читают и веб, и бот. */
@@ -99,7 +136,7 @@ export type PatternPdf = {
  * последний не случайно: его проверяют первым, перед раскроем ткани.
  */
 export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf> {
-  const format = input.format ?? "a4-tiles";
+  const format = input.format ?? DEFAULT_PATTERN_FORMAT;
   const pdf = await PDFDocument.create();
   const fonts = await registerPdfFonts(pdf);
   pdf.setTitle(input.title ?? "Выкройка");
@@ -117,10 +154,12 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   const sheet = normalizeSheet(placed, bbox);
 
   // Схема сборки: как детали лежат на полотне.
-  drawMapPage(pdf, fonts, placed, sheet, input.title);
+  drawMapPage(pdf, fonts, placed, sheet, input.title, format);
 
   let tilePages = 0;
-  if (format === "a4-tiles") {
+  if (format === "a4-puzzle") {
+    tilePages = drawPuzzleTiles(pdf, fonts, placed, sheet);
+  } else if (format === "a4-tiles") {
     tilePages = drawTiles(pdf, fonts, placed, sheet);
   } else if (format === "a0") {
     tilePages = drawA0(pdf, fonts, placed, sheet);
@@ -389,7 +428,8 @@ function drawMapPage(
   fonts: PdfFonts,
   placed: PlacedPiece[],
   sheet: Sheet,
-  title?: string
+  title?: string,
+  format?: PatternFormat
 ): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
   const scale = Math.min(
@@ -449,7 +489,23 @@ function drawMapPage(
       color: COLOR_TEXT,
     }
   );
+  page.drawText(MODE_NOTES[format ?? "a4-puzzle"], {
+    x: PAGE_MARGIN_MM * PT_PER_MM,
+    y: (A4.h - PAGE_MARGIN_MM - 28) * PT_PER_MM,
+    size: 9,
+    font: fonts.regular,
+    color: COLOR_TEXT,
+  });
 }
+
+/** Что печатать дальше — короткое пояснение под схемой раскроя. */
+const MODE_NOTES: Record<PatternFormat, string> = {
+  "a4-puzzle":
+    "Листы A4 стыкуются впритык по пазловому шву: наложения нет, лишний шов крестиками не нужен. Режьте по сплошной рамке листа.",
+  "a4-tiles": "Листы A4 с нахлёстом 10 мм: совмещайте страницы по крестикам в углах.",
+  a0: "Вся выкройка на одном листе A0, масштаб 1:1.",
+  projector: "Режим проектора: тёмный фон, светлые линии, без припусков.",
+};
 
 /** Сдвиг сегмента. */
 function shiftSegment(segment: Segment, offset: Point): Segment {
@@ -548,6 +604,285 @@ function drawTiles(pdf: PDFDocument, fonts: PdfFonts, placed: PlacedPiece[], she
   }
 
   return pageIndex;
+}
+
+/**
+ * Пазловая раскладка по листам A4: листы стыкуются впритык.
+ *
+ * Отличие от режима с нахлёстом — не в разнице, а в способе стыковки. Лист
+ * печатает не прямоугольник, а кусок пазла: его границы — волнистые швы, и
+ * чертёж детали обрезается ровно по этим швам. Соседний лист несёт
+ * complementary-часть того же шва, поэтому после стыковки линия детали
+ * продолжается без разрыва, а лишнего слоя бумаги поверх лишнего слоя бумаги
+ * не появляется.
+ *
+ * На листе с чертежом печатается миллиметровка: сетка 5 мм по всей плоскости
+ * выкройки, а не по листу, поэтому на стыке линий не сбивается. По углам
+ * листа печатается трёхзначный код — по нему листы разбираются в стопке.
+ */
+function drawPuzzleTiles(
+  pdf: PDFDocument,
+  fonts: PdfFonts,
+  placed: PlacedPiece[],
+  sheet: Sheet
+): number {
+  const grid = puzzleGrid(sheet.width, sheet.height);
+  const frames = tileFrames(grid);
+  const rects = placed.map((item) => ({
+    x0: item.bbox.minX + item.offset.x,
+    y0: item.bbox.minY + item.offset.y,
+    x1: item.bbox.maxX + item.offset.x,
+    y1: item.bbox.maxY + item.offset.y,
+  }));
+
+  let pageIndex = 0;
+  for (const frame of frames) {
+    const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
+    const map: Mapper = (point) => ({
+      x: (PUZZLE_MARGIN_MM.x + (point.x - frame.box.x0)) * PT_PER_MM,
+      y: (PUZZLE_MARGIN_MM.y + (point.y - frame.box.y0)) * PT_PER_MM,
+    });
+
+    // Клиппинг по рамке листа: чертёж обрезается по пазловому шву, а не по
+    // прямому углу страницы. Поэтому линия детали на стыке продолжается.
+    page.pushOperators(pushGraphicsState());
+    const first = map(frame.points[0]);
+    page.pushOperators(moveTo(first.x, first.y));
+    for (const point of frame.points.slice(1)) {
+      const mapped = map(point);
+      page.pushOperators(lineTo(mapped.x, mapped.y));
+    }
+    page.pushOperators(closePath(), clip(), endPath());
+
+    if (tileHasContent(frame, rects)) {
+      drawMillimeterGrid(page, map, frame);
+      for (const item of placed) {
+        drawPiece(page, shiftPiece(item), map);
+      }
+      drawDimensionAnnotations(page, fonts, placed, map);
+    }
+
+    page.pushOperators(popGraphicsState());
+
+    // Рамка реза рисуется поверх: иначе клиппинг срезал бы половину линии.
+    drawTileFrame(page, map, frame);
+    drawSheetCode(page, fonts, map, frame, pageIndex + 1, frames.length);
+
+    pageIndex += 1;
+  }
+
+  return pageIndex;
+}
+
+/**
+ * Миллиметровка на листе с чертежом.
+ *
+ * Сетка считается по координатам полотна, а не листа: на стыке линий
+ * совпадают, и по миллиметровой сетке видно, где деталь уехала.
+ */
+function drawMillimeterGrid(page: PDFPage, map: Mapper, frame: TileFrame): void {
+  const pad = PUZZLE_SEAM_AMPLITUDE_MM;
+  const x0 = frame.box.x0 - pad;
+  const x1 = frame.box.x1 + pad;
+  const y0 = frame.box.y0 - pad;
+  const y1 = frame.box.y1 + pad;
+
+  const bold = PUZZLE_GRID_STEP_MM * 2;
+  let x = Math.ceil(x0 / PUZZLE_GRID_STEP_MM) * PUZZLE_GRID_STEP_MM;
+  for (; x <= x1; x += PUZZLE_GRID_STEP_MM) {
+    const heavy = Math.abs(x % bold) < 1e-9;
+    page.drawLine({
+      start: map({ x, y: y0 }),
+      end: map({ x, y: y1 }),
+      thickness: (heavy ? THICKNESS.gridBold : THICKNESS.gridFine) * PT_PER_MM,
+      color: heavy ? COLOR_GRID_BOLD : COLOR_GRID_FINE,
+    });
+  }
+
+  let y = Math.ceil(y0 / PUZZLE_GRID_STEP_MM) * PUZZLE_GRID_STEP_MM;
+  for (; y <= y1; y += PUZZLE_GRID_STEP_MM) {
+    const heavy = Math.abs(y % bold) < 1e-9;
+    page.drawLine({
+      start: map({ x: x0, y }),
+      end: map({ x: x1, y }),
+      thickness: (heavy ? THICKNESS.gridBold : THICKNESS.gridFine) * PT_PER_MM,
+      color: heavy ? COLOR_GRID_BOLD : COLOR_GRID_FINE,
+    });
+  }
+}
+
+/** Рамка реза листа: замкнутый контур пазловой рамки. */
+function drawTileFrame(page: PDFPage, map: Mapper, frame: TileFrame): void {
+  const points = frame.points;
+  for (let i = 0; i < points.length; i += 1) {
+    page.drawLine({
+      start: map(points[i]),
+      end: map(points[(i + 1) % points.length]),
+      thickness: THICKNESS.frame * PT_PER_MM,
+      color: COLOR_FRAME,
+    });
+  }
+}
+
+/**
+ * Код листа на двух углах.
+ *
+ * Две копии — не перестраховка, а способ разобраться в стопке: уложенные
+ * листы видно только по верхнему, и нижний левый угол у верхнего листа
+ * закрыт, а правый верхний — нет. Углы листа всегда целые: шов отходит от
+ * них только в середине границы.
+ */
+function drawSheetCode(
+  page: PDFPage,
+  fonts: PdfFonts,
+  map: Mapper,
+  frame: TileFrame,
+  index: number,
+  total: number
+): void {
+  const size = 16;
+  const width = fonts.bold.widthOfTextAtSize(frame.code, size);
+
+  const bottomLeft = map({ x: frame.box.x0 + 8, y: frame.box.y0 + 12 });
+  page.drawRectangle({
+    x: bottomLeft.x - 2 * PT_PER_MM,
+    y: bottomLeft.y - 2 * PT_PER_MM,
+    width: (width + 4) * PT_PER_MM,
+    height: (size + 4) * PT_PER_MM,
+    color: rgb(1, 1, 1),
+  });
+  page.drawText(frame.code, {
+    x: bottomLeft.x,
+    y: bottomLeft.y,
+    size,
+    font: fonts.bold,
+    color: COLOR_FRAME,
+  });
+
+  const smallSize = 11;
+  const smallWidth = fonts.bold.widthOfTextAtSize(frame.code, smallSize);
+  const topRight = map({ x: frame.box.x1 - 8, y: frame.box.y1 - 10 });
+  page.drawRectangle({
+    x: topRight.x - smallWidth - 2 * PT_PER_MM,
+    y: topRight.y - 2 * PT_PER_MM,
+    width: (smallWidth + 4) * PT_PER_MM,
+    height: (smallSize + 4) * PT_PER_MM,
+    color: rgb(1, 1, 1),
+  });
+  page.drawText(frame.code, {
+    x: topRight.x - smallWidth,
+    y: topRight.y,
+    size: smallSize,
+    font: fonts.bold,
+    color: COLOR_FRAME,
+  });
+
+  page.drawText(
+    `Лист ${frame.code} из ${total} · печать 1:1 · листы стыкуются впритык, без наложений`,
+    {
+      x: PUZZLE_MARGIN_MM.x * PT_PER_MM,
+      y: 4 * PT_PER_MM,
+      size: 9,
+      font: fonts.regular,
+      color: COLOR_TEXT,
+    }
+  );
+  void index;
+}
+
+/** Размерные подписи на листе: длины рёбер, ширины и радиусы дуг. */
+function drawDimensionAnnotations(
+  page: PDFPage,
+  fonts: PdfFonts,
+  placed: PlacedPiece[],
+  map: Mapper
+): void {
+  for (const item of placed) {
+    for (const dimension of pieceDimensions(shiftPiece(item))) {
+      if (dimension.line) {
+        drawSegment(
+          page,
+          { kind: "line", a: dimension.line.from, b: dimension.line.to },
+          map,
+          THICKNESS.dimension,
+          COLOR_DIMENSION
+        );
+      }
+      for (const extension of dimension.extensions ?? []) {
+        drawSegment(
+          page,
+          { kind: "line", a: extension.from, b: extension.to },
+          map,
+          THICKNESS.dimension,
+          COLOR_DIMENSION
+        );
+      }
+      drawDimensionText(page, fonts, dimension, map);
+    }
+  }
+}
+
+/**
+ * Текст размерной подписи.
+ *
+ * Подпись ставится по центру на своё место: сдвиг считается вдоль базовой
+ * линии текста и перпендикулярно ей, поэтому подпись стоит ровно там, где
+ * указано, — и в горизонтальном, и в вертикальном виде.
+ */
+function drawDimensionText(
+  page: PDFPage,
+  fonts: PdfFonts,
+  dimension: Dimension,
+  map: Mapper
+): void {
+  const size = 8;
+  const width = fonts.regular.widthOfTextAtSize(dimension.text, size);
+  const radians = (dimension.rotate * Math.PI) / 180;
+  const dirX = Math.cos(radians);
+  const dirY = Math.sin(radians);
+  const perpX = -Math.sin(radians);
+  const perpY = Math.cos(radians);
+  const at = map(dimension.at);
+
+  page.drawText(dimension.text, {
+    x: at.x - ((dirX * width) / 2) * PT_PER_MM - perpX * size * 0.35 * PT_PER_MM,
+    y: at.y - ((dirY * width) / 2) * PT_PER_MM - perpY * size * 0.35 * PT_PER_MM,
+    size,
+    font: fonts.regular,
+    color: COLOR_DIMENSION,
+    rotate: degrees(dimension.rotate),
+  });
+}
+
+/** Деталь, сдвинутая на своё место на полотне. */
+function shiftPiece(item: PlacedPiece): PatternPiece {
+  const offset = item.offset;
+  return {
+    ...item.piece,
+    outline: item.piece.outline.map((segment) => shiftSegment(segment, offset)),
+    grain: {
+      from: {
+        x: item.piece.grain.from.x + offset.x,
+        y: item.piece.grain.from.y + offset.y,
+      },
+      to: {
+        x: item.piece.grain.to.x + offset.x,
+        y: item.piece.grain.to.y + offset.y,
+      },
+    },
+    foldLine: item.piece.foldLine
+      ? {
+          from: {
+            x: item.piece.foldLine.from.x + offset.x,
+            y: item.piece.foldLine.from.y + offset.y,
+          },
+          to: {
+            x: item.piece.foldLine.to.x + offset.x,
+            y: item.piece.foldLine.to.y + offset.y,
+          },
+        }
+      : undefined,
+  };
 }
 
 /**
