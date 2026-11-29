@@ -133,13 +133,14 @@ export function useZoomPan(contentWidth: number, contentHeight: number): ZoomPan
   const onPointerMove = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
     const start = drag.current;
     if (!start) return;
-    setTransform((current) => ({
-      ...current,
-      x: current.x + (event.clientX - start.pointerX),
-      y: current.y + (event.clientY - start.pointerY),
-    }));
+    // Дельту считаем до обновления состояния: апдейтер React выполняется
+    // позже, и если читать ref прямо в нём, к моменту расчёта указатель
+    // уже сдвинулся — чертёж стоял бы на месте.
+    const dx = event.clientX - start.pointerX;
+    const dy = event.clientY - start.pointerY;
     start.pointerX = event.clientX;
     start.pointerY = event.clientY;
+    setTransform((current) => ({ ...current, x: current.x + dx, y: current.y + dy }));
   }, []);
 
   const onPointerUp = useCallback((event: ReactPointerEvent<HTMLDivElement>) => {
