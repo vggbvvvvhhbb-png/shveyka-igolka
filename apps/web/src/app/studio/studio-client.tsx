@@ -15,7 +15,7 @@ import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
 import { PatternCanvas, type CanvasMode } from "./PatternCanvas";
-import { studioMeasurements, studioSpec } from "./studio-spec";
+import { studioMeasurements, studioSpec, TORSO_GARMENTS } from "./studio-spec";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -34,10 +34,34 @@ import { TraceChat } from "./TraceChat";
 const READY = GARMENT_CATALOG.filter((item) => item.status === "ready");
 
 /**
+ * Изделия, у которых длину задают мерки, а не человек.
+ *
+ * У лифа и жакета длина корпуса считается из мерок спины, поэтому вопрос про
+ * длину в форме лишний.
+ */
+const LENGTH_FROM_MEASURES = new Set<string>(["waist", "jacket"]);
+
+/**
  * Панталоны: у них своя вторая мерка — от талии через бедро до колена, —
  * и своя обработка пояса. В форме это другие поля, поэтому список отдельный.
  */
 const DRAWERS = new Set<string>(["drawers-child", "drawers-adult"]);
+
+/**
+ * Мерки корпуса: лифу, жакету и ночной рубашке.
+ *
+ * Значения по умолчанию — книжная фигура Blair (горловина 12″, грудь 34″,
+ * спина 16″, ширина спины 11½″, плечо 5½″, пройма 8½″). Человек правит
+ * их под себя.
+ */
+const TORSO_DEFAULTS = {
+  neck: 36,
+  bust: 86,
+  backLength: 40,
+  backWidth: 29,
+  shoulder: 14,
+  armhole: 21,
+};
 
 /** Формат выгрузки. */
 type ExportFormat = PatternFormat;
@@ -63,6 +87,13 @@ export function StudioClient() {
   // Длина ноги от талии через бедро до колена — вторая мерка книжного кроя
   // панталон (Blair 1897, стр. 15 и 31).
   const [waistToKneeCm, setWaistToKneeCm] = useState(45);
+  // Мерки корпуса: нужны лифу, жакету и ночной рубашке (Blair 1897, стр. 57).
+  const [neckCm, setNeckCm] = useState(TORSO_DEFAULTS.neck);
+  const [bustCm, setBustCm] = useState(TORSO_DEFAULTS.bust);
+  const [backLengthCm, setBackLengthCm] = useState(TORSO_DEFAULTS.backLength);
+  const [backWidthCm, setBackWidthCm] = useState(TORSO_DEFAULTS.backWidth);
+  const [shoulderCm, setShoulderCm] = useState(TORSO_DEFAULTS.shoulder);
+  const [armholeCm, setArmholeCm] = useState(TORSO_DEFAULTS.armhole);
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
@@ -104,8 +135,24 @@ export function StudioClient() {
         waistMm: Math.round(waistCm * 10),
         hipMm: Math.round(hipCm * 10),
         waistToKneeMm: Math.round(waistToKneeCm * 10),
+        neckMm: Math.round(neckCm * 10),
+        bustMm: Math.round(bustCm * 10),
+        backLengthMm: Math.round(backLengthCm * 10),
+        backWidthMm: Math.round(backWidthCm * 10),
+        shoulderMm: Math.round(shoulderCm * 10),
+        armholeMm: Math.round(armholeCm * 10),
       }),
-    [waistCm, hipCm, waistToKneeCm]
+    [
+      waistCm,
+      hipCm,
+      waistToKneeCm,
+      neckCm,
+      bustCm,
+      backLengthCm,
+      backWidthCm,
+      shoulderCm,
+      armholeCm,
+    ]
   );
 
   const pattern = useMemo(() => {
@@ -121,6 +168,7 @@ export function StudioClient() {
 
   const issues = "qc" in pattern ? pattern.qc.issues : [];
   const pieces = "pieces" in pattern ? pattern.pieces : [];
+  const needsLength = !DRAWERS.has(garment) && !LENGTH_FROM_MEASURES.has(garment);
 
   /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
   const selectEvent = useCallback(
@@ -309,16 +357,18 @@ export function StudioClient() {
               step={1}
               hint="Через бедро, по боку"
             />
-          ) : (
+          ) : needsLength ? (
             <NumberField
-              label="Длина юбки"
+              label={garment === "nightgown" ? "Длина изделия (от шеи)" : "Длина юбки"}
               value={lengthCm}
               onChange={setLengthCm}
               suffix="см"
               step={1}
-              hint="От талии до низа, по фигуре"
+              hint={
+                garment === "nightgown" ? "От основания шеи до низа" : "От талии до низа, по фигуре"
+              }
             />
-          )}
+          ) : null}
           {!DRAWERS.has(garment) && (
             <SelectField
               label="Пояс"
@@ -330,6 +380,62 @@ export function StudioClient() {
                 { value: "none", label: "Без пояса" },
               ]}
             />
+          )}
+          {TORSO_GARMENTS.has(garment) && (
+            <>
+              <p className="text-xs text-ink-3 sm:col-span-2">
+                Лиф, жакет и ночная рубашка строятся по чертежу Blair (стр. 57, 78, 37): нужны мерки
+                корпуса. По умолчанию стоит книжная фигура — 12″ шея, 34″ грудь, 16″ спина, 11½″
+                ширина спины, 5½″ плечо, 8½″ пройма.
+              </p>
+              <NumberField
+                label="Обхват шеи"
+                value={neckCm}
+                onChange={setNeckCm}
+                suffix="см"
+                step={0.5}
+                hint="Вкруг основания шеи"
+              />
+              <NumberField
+                label="Обхват груди"
+                value={bustCm}
+                onChange={setBustCm}
+                suffix="см"
+                step={1}
+              />
+              <NumberField
+                label="Длина спины"
+                value={backLengthCm}
+                onChange={setBackLengthCm}
+                suffix="см"
+                step={0.5}
+                hint="От основания шеи до талии"
+              />
+              <NumberField
+                label="Ширина спины"
+                value={backWidthCm}
+                onChange={setBackWidthCm}
+                suffix="см"
+                step={0.5}
+                hint="Поперёк лопаток"
+              />
+              <NumberField
+                label="Длина плеча"
+                value={shoulderCm}
+                onChange={setShoulderCm}
+                suffix="см"
+                step={0.5}
+                hint="От шеи до плечевого шва"
+              />
+              <NumberField
+                label="Глубина проймы"
+                value={armholeCm}
+                onChange={setArmholeCm}
+                suffix="см"
+                step={0.5}
+                hint="От подмышки до талии"
+              />
+            </>
           )}
         </div>
 
@@ -396,9 +502,6 @@ export function StudioClient() {
               <button className={btnCls} disabled={busy} onClick={() => download("a4-butt")}>
                 Скачать PDF (A4, листы встык)
               </button>
-              <button className={btnGhostCls} disabled={busy} onClick={() => download("a4-tiles")}>
-                Скачать PDF (A4, с нахлёстом)
-              </button>
               <button className={btnGhostCls} disabled={busy} onClick={() => download("a0")}>
                 Скачать PDF (A0)
               </button>
@@ -411,10 +514,12 @@ export function StudioClient() {
               калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.
             </p>
             <p className="text-xs text-ink-3">
-              Листы встык: лист ровный, наложений нет. Обрежьте листы по пунктирной линии среза —
-              белое поле уйдёт, и чертёж упрется в край бумаги; соедините листы краями, и линия
-              детали через стык будет сплошной. На листах с чертежом есть миллиметровка 5 мм, в углу
-              каждого листа — трёхзначный код, чтобы не перепутать листы в стопке.
+              Листы встык: наложений нет, щели нет, чертёж через стык сплошной. Обрежьте листы по
+              пунктирной линии среза — белое поле уйдёт, и чертёж упрется в край бумаги; соедините
+              листы краями. На листах с чертежом есть миллиметровка 5 мм, в углу каждого листа —
+              трёхзначный код и подсказка, какой лист примыкает с какой стороны. Отдельная страница
+              «Схема листов» показывает всю стопку: как листы стоят рядом и где через стык проходит
+              контур детали.
             </p>
             <p className="text-xs text-ink-3">
               Режим проектора: тёмный фон, светлые толстые линии, без припусков. Масштаб проектора

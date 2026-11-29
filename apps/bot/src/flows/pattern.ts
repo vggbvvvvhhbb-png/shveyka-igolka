@@ -46,6 +46,28 @@ const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
 /** Панталоны: у них своя мерка — от талии через бедро до колена. */
 const DRAWERS = new Set<string>(["drawers-child", "drawers-adult"]);
 
+/**
+ * Изделия, которым нужны мерки корпуса.
+ *
+ * У лифа, жакета и ночной рубашки чертёж идёт от шести мерок (Blair 1897,
+ * стр. 57, 78, 37). В боте они берутся из профиля на сайте: если мерок нет,
+ * бот говорит об этом прямо и просит заполнить профиль.
+ */
+const TORSO_GARMENTS = new Set<string>(["waist", "jacket", "nightgown"]);
+
+/** Мерки корпуса, которые нужны рецепту. */
+const TORSO_MEASUREMENTS = [
+  "neckGirth",
+  "bust",
+  "backLength",
+  "backWidth",
+  "shoulderLength",
+  "armholeDepth",
+] as const;
+
+/** Изделия, у которых длину корпуса считают мерки спины. */
+const LENGTH_FROM_MEASURES = new Set<string>(["waist", "jacket"]);
+
 /** Длины юбки, которые чаще всего нужны, сантиметры. */
 const LENGTHS = [45, 60, 75];
 
@@ -119,7 +141,10 @@ export const patternWizard: Wizard = {
       max: 130,
       presets: LENGTHS,
       // У панталон длину задаёт мерка «от талии до колена», спрашивать нечего.
-      when: (d) => !DRAWERS.has(String(d.garment ?? "")),
+      // У лифа и жакета длину корпуса считают мерки спины — тоже нечего.
+      // У ночной рубашки длина, наоборот, своя: её спрашиваем.
+      when: (d) =>
+        !DRAWERS.has(String(d.garment ?? "")) && !LENGTH_FROM_MEASURES.has(String(d.garment ?? "")),
       text: "Длина изделия, см? Нажми кнопку или напиши число.",
     },
   ],
@@ -147,6 +172,19 @@ export const patternWizard: Wizard = {
           `Добавьте её на сайте: ${MEASUREMENTS_URL}`
       );
       return;
+    }
+
+    // Лифу, жакету и ночной рубашке нужны мерки корпуса: без них чертёж не
+    // построить, и молчаливая ошибка на сервере тут неуместна.
+    if (TORSO_GARMENTS.has(garment)) {
+      const missing = TORSO_MEASUREMENTS.filter((key) => typeof measurements[key] !== "number");
+      if (missing.length > 0) {
+        await ctx.reply(
+          "Для этого изделия нужны мерки корпуса — их нет в профиле.\n" +
+            `Добавьте их на сайте: ${MEASUREMENTS_URL}`
+        );
+        return;
+      }
     }
 
     // Длина панталон — это мерка «от талии до колена»: отдельного вопроса нет.
