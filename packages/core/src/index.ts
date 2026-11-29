@@ -42,6 +42,7 @@ export * from "./ui/scrollFade";
 export * from "./pattern/units";
 export * from "./pattern/measurements";
 export * from "./pattern/profile";
+export * from "./pattern/figure";
 export * from "./pattern/contracts";
 export * from "./pattern/format";
 export * from "./pattern/brainstorm";

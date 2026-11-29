@@ -6,6 +6,7 @@
     ".": "./src/index.ts",
     "./units": "./src/units.ts",
     "./geometry/*": "./src/geometry/*.ts",
+    "./print/*": "./src/print/*.ts",
     "./recipes/*": "./src/recipes/*.ts",
     "./qc/*": "./src/qc/*.ts",
     "./export/*": "./src/export/*.ts"
