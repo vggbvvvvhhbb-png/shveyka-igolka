@@ -1,9 +1,9 @@
 /**
  * Сборка образца PDF выкройки — для проверки печати и для просмотра.
  *
- * Скрипт кладёт рядом два файла: выкройку в режиме «листы встык» и такую же
- * в старом режиме с нахлёстом. Их кладут рядом и сравнивают: видно, чем
- * отличается стык без наложения от стыка с двойным слоем бумаги.
+ * Скрипт кладёт файл рядом: листы A4 встык, схема раскроя и схема листов
+ * внутри. По нему видно, что стык листов без наложения и без щели, а чертёж
+ * детали через стык продолжается.
  *
  * Запуск:
  *
@@ -57,7 +57,7 @@ async function main(): Promise<void> {
   const drawers = buildPatternSet({ spec: DRAWERS, measurements: MEASUREMENTS });
   const pieces = [...skirt.pieces, ...drawers.pieces];
 
-  for (const format of ["a4-butt", "a4-tiles"] as const) {
+  for (const format of ["a4-butt"] as const) {
     const pdf = await buildPatternPdf({
       pieces,
       fabricWidthMm: 1400,

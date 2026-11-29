@@ -1,5 +1,6 @@
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import { pathBBox, type BBox, type Point } from "../geometry/path";
+import { TILE_MM } from "../print/tiles";
 
 /**
  * Раскладка деталей на полотне.
@@ -92,4 +93,87 @@ export function placedBBox(placed: PlacedPiece[]): BBox {
     width: maxX - minX,
     height: maxY - minY,
   };
+}
+
+/** Настройки раскладки под печать. */
+export type PrintLayoutOptions = {
+  /** Ширина листа, миллиметры. Полотно подгоняется под целое число листов. */
+  tileWidthMm?: number;
+  /** Высота листа, миллиметры. */
+  tileHeightMm?: number;
+  /** Предельная ширина полотна: ширина рулона ткани. */
+  maxWidthMm?: number;
+  /** Зазор между деталями, миллиметры. */
+  gapMm?: number;
+};
+
+/** Результат раскладки под печать. */
+export type PrintLayout = {
+  placed: PlacedPiece[];
+  bbox: BBox;
+  /** Сколько листов по ширине заняла раскладка. */
+  columns: number;
+  /** Сколько листов по высоте заняла раскладка. */
+  rows: number;
+  /** Всего листов A4 уйдёт на печать. */
+  sheets: number;
+};
+
+/**
+ * Раскладка под печать на листах A4.
+ *
+ * Обычная раскладка думает о ткани: детали кладутся в ряд по ширине рулона,
+ * и полотно получается шириной 1400 мм, даже когда детали занимают 600. Для
+ * печати это плохо: лишние полки листов — это пустая бумага и лишнее время.
+ *
+ * Здесь полотно подгоняется под целое число листов: перебирается число
+ * столбцов, для каждого считается раскладка, и выбирается та, при которой
+ * листов выходит меньше всего. Ширина полотна при этом не превышает ширину
+ * рулона — ткань по-прежнему можно раскроить.
+ */
+export function layoutForPrint(
+  pieces: PatternPiece[],
+  options: PrintLayoutOptions = {}
+): PrintLayout {
+  const gap = options.gapMm ?? 20;
+  const tileW = Math.max(50, options.tileWidthMm ?? TILE_MM.w);
+  const tileH = Math.max(50, options.tileHeightMm ?? TILE_MM.h);
+  const maxWidth = Math.max(tileW, options.maxWidthMm ?? DEFAULT_FABRIC_WIDTH_MM);
+  const maxColumns = Math.max(1, Math.floor(maxWidth / tileW));
+
+  let best: PrintLayout | null = null;
+
+  for (let columns = 1; columns <= maxColumns; columns += 1) {
+    const { placed, bbox } = layoutPieces(pieces, {
+      fabricWidthMm: columns * tileW,
+      gapMm: gap,
+    });
+    const actualColumns = Math.max(1, Math.ceil(bbox.width / tileW));
+    const rows = Math.max(1, Math.ceil(bbox.height / tileH));
+    const sheets = actualColumns * rows;
+    const candidate: PrintLayout = { placed, bbox, columns: actualColumns, rows, sheets };
+    if (!best || isBetterPrintLayout(candidate, best)) best = candidate;
+  }
+
+  if (!best) {
+    const { placed, bbox } = layoutPieces(pieces, { fabricWidthMm: maxWidth, gapMm: gap });
+    return { placed, bbox, columns: 1, rows: 1, sheets: 1 };
+  }
+
+  return best;
+}
+
+/**
+ * Сравнение двух раскладок.
+ *
+ * Главный критерий — число листов: лишний лист бумаги дороже лишнего
+ * миллиметра. При равном числе листов выигрывает та раскладка, у которой
+ * полотно ниже: её легче разложить на столе.
+ */
+function isBetterPrintLayout(candidate: PrintLayout, current: PrintLayout): boolean {
+  if (candidate.sheets !== current.sheets) return candidate.sheets < current.sheets;
+  if (Math.abs(candidate.bbox.height - current.bbox.height) > 0.01) {
+    return candidate.bbox.height < current.bbox.height;
+  }
+  return candidate.bbox.width < current.bbox.width;
 }

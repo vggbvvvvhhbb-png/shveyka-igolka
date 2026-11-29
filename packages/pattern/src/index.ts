@@ -20,3 +20,4 @@ export * from "./export/svg";
 export * from "./export/dimensions";
 export * from "./layout/nesting";
 export * from "./print/tiles";
+export * from "./print/seamless";

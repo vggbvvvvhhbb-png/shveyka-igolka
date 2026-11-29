@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
-import { layoutPieces, pieceSvgPaths, pathBBox } from "@shveyka/pattern";
+import { layoutForPrint, pieceSvgPaths, pathBBox } from "@shveyka/pattern";
 import { btnGhostCls } from "@/components/ui";
 import { SheetCanvas } from "./SheetCanvas";
 import { useZoomPan } from "./useZoomPan";
@@ -67,7 +67,8 @@ export function PatternCanvas({
   showDimensions = true,
 }: PatternCanvasProps) {
   const view = useMemo(() => {
-    const { placed } = layoutPieces(pieces, { fabricWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
+    // Та же раскладка, что и в PDF: полотно подогнано под целое число листов.
+    const { placed } = layoutForPrint(pieces, { maxWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
 
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;

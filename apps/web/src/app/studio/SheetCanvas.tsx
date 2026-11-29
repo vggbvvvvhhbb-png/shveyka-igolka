@@ -7,7 +7,7 @@ import {
   dimensionArcsPath,
   dimensionLabelTransform,
   dimensionLinesPath,
-  layoutPieces,
+  layoutForPrint,
   pieceDimensions,
   pieceSvgPaths,
   tileFrames,
@@ -55,7 +55,9 @@ export function SheetCanvas({
   onSize,
 }: SheetCanvasProps) {
   const view = useMemo(() => {
-    const { placed } = layoutPieces(pieces, { fabricWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
+    // Раскладка та же, что в PDF: полотно подогнано под целое число листов
+    // A4, поэтому предпросмотр совпадает с напечатанным.
+    const { placed } = layoutForPrint(pieces, { maxWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
 
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;

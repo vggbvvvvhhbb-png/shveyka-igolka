@@ -23,11 +23,13 @@ import {
   tileFrames,
   tileGrid,
   tileHasContent,
+  type SheetRect,
   type TileFrame,
 } from "../print/tiles";
+import { findSeamCrossings, neighboursOf, type SheetNeighbours } from "../print/seamless";
 import { pieceDimensions, type Dimension } from "./dimensions";
 import { registerPdfFonts, type PdfFonts } from "./font";
-import { layoutPieces, type PlacedPiece } from "./layout";
+import { layoutForPrint, type PlacedPiece } from "./layout";
 import { pieceAllowance, pieceLabel } from "./svg";
 
 /**
@@ -35,14 +37,12 @@ import { pieceAllowance, pieceLabel } from "./svg";
  *
  * Ключевое: печатается не картинка, а вектор.
  *
- * Два режима раскладки по A4:
- *
- * - «встык» (`a4-butt`) — лист печатного поля 190×275 мм, шаг сетки равен
- *   размеру листа: листы примыкают друг к другу без нахлёста и без щели, а
- *   чертёж детали обрезается по прямому краю листа и на стыке продолжается
- *   без разрыва;
- * - «с нахлёстом» (`a4-tiles`) — старый режим: шаг 180×267 мм при печатном
- *   поле 190×277 мм, нахлёст 10 мм и крестики совмещения.
+ * Формат печати по A4 — один: **листы встык** (`a4-butt`). Лист печатного поля
+ * 190×275 мм, шаг сетки равен размеру листа: соседние листы примыкают друг к
+ * другу без нахлёста и без щели, а чертёж детали обрезается по прямому краю
+ * листа и на стыке продолжается без разрыва. Крестиков совмещения нет: вместо
+ * них у каждого листа есть код в углах и подсказка, какой лист примыкает с
+ * какой стороны.
  *
  * Печать всегда в миллиметрах: PDF считает в пунктах, `pt = mm × 72 / 25.4`.
  */
@@ -58,15 +58,6 @@ export const A0 = { w: 841, h: 1189 };
 
 /** Поля печатного поля, миллиметры. */
 export const PAGE_MARGIN_MM = 10;
-
-/** Нахлёст для склейки, миллиметры. */
-export const OVERLAP_MM = 10;
-
-/** Шаг сетки страниц: печатное поле минус нахлёст. */
-export const TILE_STEP_MM = {
-  x: A4.w - PAGE_MARGIN_MM * 2 - OVERLAP_MM,
-  y: A4.h - PAGE_MARGIN_MM * 2 - OVERLAP_MM,
-};
 
 /** Печатное поле страницы, миллиметры. */
 export const PRINTABLE_MM = {
@@ -91,6 +82,13 @@ const COLOR_GRID_FINE = rgb(0.82, 0.82, 0.8);
 const COLOR_GRID_BOLD = rgb(0.68, 0.68, 0.66);
 /** Размерные подписи. */
 const COLOR_DIMENSION = rgb(0.3, 0.3, 0.32);
+/**
+ * Стык, через который проходит контур детали.
+ *
+ * Красный — единственное цветное пятно в файле: он означает «здесь линия
+ * детали продолжается на соседнем листе, сведите их без зазора».
+ */
+const COLOR_SEAM = rgb(0.72, 0.16, 0.16);
 
 /** Толщины линий, миллиметры. */
 const THICKNESS = {
@@ -152,13 +150,13 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   pdf.setProducer("Швейка");
   pdf.setCreator("Швейка");
 
-  const { placed, bbox } = layoutPieces(
-    input.mirror ? input.pieces.map(mirrorPiece) : input.pieces,
-    {
-      fabricWidthMm: input.fabricWidthMm ?? 1400,
-      gapMm: 20,
-    }
-  );
+  const pieces = input.mirror ? input.pieces.map(mirrorPiece) : input.pieces;
+  // Раскладка под печать: полотно подгоняется под целое число листов A4,
+  // чтобы не печатать пустые листы.
+  const { placed, bbox } = layoutForPrint(pieces, {
+    maxWidthMm: input.fabricWidthMm ?? 1400,
+    gapMm: 20,
+  });
 
   const sheet = normalizeSheet(placed, bbox);
 
@@ -172,9 +170,10 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
 
   let tilePages = 0;
   if (format === "a4-butt") {
+    // Схема листов: человек печатает стопку и должен знать, какой лист к
+    // какому примыкает. Без неё стопку не собрать.
+    drawSheetSchemePage(pdf, fonts, sheetPieces, sheet, input.title);
     tilePages = drawButtTiles(pdf, fonts, sheetPieces, sheet);
-  } else if (format === "a4-tiles") {
-    tilePages = drawTiles(pdf, fonts, sheetPieces, sheet);
   } else if (format === "a0") {
     tilePages = drawA0(pdf, fonts, sheetPieces, sheet);
   } else {
@@ -532,11 +531,131 @@ function drawMapPage(
   });
 }
 
+/**
+ * Схема листов: как стыкуется выкройка.
+ *
+ * Страница отвечает на вопрос, на который не отвечает сам чертёж: какой лист
+ * к какому примыкает. На ней — сетка листов, код каждого листа, номера деталей,
+ * которые на нём лежат, и отметки на стыках, через которые проходит контур
+ * детали. Отметки — самое важное: именно на этих стыках не должно быть ни
+ * щели, ни нахлёста, иначе линия детали разорвётся.
+ */
+function drawSheetSchemePage(
+  pdf: PDFDocument,
+  fonts: PdfFonts,
+  placed: PlacedPiece[],
+  sheet: Sheet,
+  title?: string
+): void {
+  const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
+  const grid = tileGrid(sheet.width, sheet.height);
+  const frames = tileFrames(grid);
+  const crossings = findSeamCrossings(placed, grid);
+
+  // Сетка вписывается в страницу. Ряд A — внизу, как на полотне: так схема
+  // совпадает с собранной стопкой.
+  const bottom = PAGE_MARGIN_MM + 52;
+  const top = A4.h - PAGE_MARGIN_MM - 26;
+  const scale = Math.min(
+    PRINTABLE_MM.w / (grid.cols * grid.tileW),
+    (top - bottom) / (grid.rows * grid.tileH)
+  );
+  const originX = PAGE_MARGIN_MM + (PRINTABLE_MM.w - grid.cols * grid.tileW * scale) / 2;
+  const originY = bottom;
+
+  const map = (point: Point) => ({
+    x: (originX + point.x * scale) * PT_PER_MM,
+    y: (originY + point.y * scale) * PT_PER_MM,
+  });
+
+  for (const frame of frames) {
+    const a = map({ x: frame.box.x0, y: frame.box.y0 });
+    const b = map({ x: frame.box.x1, y: frame.box.y1 });
+    page.drawRectangle({
+      x: a.x,
+      y: a.y,
+      width: b.x - a.x,
+      height: b.y - a.y,
+      borderColor: COLOR_FRAME,
+      borderWidth: 0.2 * PT_PER_MM,
+    });
+  }
+
+  // Стыки, через которые проходит контур детали: их отмечаем отдельно.
+  const marked = new Set<string>();
+  for (const crossing of crossings) {
+    const key = `${crossing.seam.axis}:${crossing.seam.at}`;
+    if (marked.has(key)) continue;
+    marked.add(key);
+    const a = map(crossing.seam.from);
+    const b = map(crossing.seam.to);
+    page.drawLine({ start: a, end: b, thickness: 0.7 * PT_PER_MM, color: COLOR_SEAM });
+  }
+
+  for (const frame of frames) {
+    const code = map({ x: frame.box.x0 + 5, y: frame.box.y0 + 3 });
+    page.drawText(frame.code, {
+      x: code.x,
+      y: code.y,
+      size: 10,
+      font: fonts.bold,
+      color: COLOR_FRAME,
+    });
+
+    const numbers = placed
+      .filter((item) => rectsIntersect(frame.box, placedBox(item)))
+      .map((item) => String(item.piece.pieceNumber))
+      .filter((value, index, list) => list.indexOf(value) === index);
+    if (numbers.length === 0) continue;
+
+    const label = map({ x: frame.box.x0 + 5, y: frame.box.y1 - 5 });
+    page.drawText(`детали ${numbers.join(", ")}`, {
+      x: label.x,
+      y: label.y,
+      size: 7,
+      font: fonts.regular,
+      color: COLOR_DIMENSION,
+    });
+  }
+
+  page.drawText(title ? `${title}: листы A4` : "Листы A4: схема сборки", {
+    x: PAGE_MARGIN_MM * PT_PER_MM,
+    y: (A4.h - PAGE_MARGIN_MM - 8) * PT_PER_MM,
+    size: 14,
+    font: fonts.bold,
+    color: COLOR_TEXT,
+  });
+  page.drawText(
+    `Листов: ${frames.length}. Ряд A — низ полотна, ряд B — выше. Код листа есть в его углах.`,
+    {
+      x: PAGE_MARGIN_MM * PT_PER_MM,
+      y: (A4.h - PAGE_MARGIN_MM - 19) * PT_PER_MM,
+      size: 9,
+      font: fonts.regular,
+      color: COLOR_TEXT,
+    }
+  );
+
+  const notes = [
+    "Листы стыкуются впритык: наложения нет, щели нет. Обрежьте листы по пунктирной линии среза и соедините краями.",
+    "Красная отметка на стыке — через стык проходит контур детали: сведите листы так, чтобы линия совпала.",
+    "На листе с чертежом миллиметровка 5 мм: по ней видно, что листы сошлись.",
+  ];
+  notes.forEach((note, index) => {
+    page.drawText(note, {
+      x: PAGE_MARGIN_MM * PT_PER_MM,
+      y: (PAGE_MARGIN_MM + 38 - index * 11) * PT_PER_MM,
+      size: 9,
+      font: fonts.regular,
+      color: COLOR_TEXT,
+    });
+  });
+}
+
 /** Что печатать дальше — короткое пояснение под схемой раскроя. */
 const MODE_NOTES: Record<PatternFormat, string> = {
   "a4-butt":
     "Листы A4 встык: наложения нет, щели нет, чертёж на стыке сплошной. Обрежьте листы по пунктирной линии среза и соедините краями.",
-  "a4-tiles": "Листы A4 с нахлёстом 10 мм: совмещайте страницы по крестикам в углах.",
   a0: "Вся выкройка на одном листе A0, масштаб 1:1.",
   projector: "Режим проектора: тёмный фон, светлые линии, без припусков.",
 };
@@ -553,11 +672,6 @@ const ASSEMBLY_STEPS: Record<PatternFormat, string[]> = {
     "2. Обрежьте листы по пунктирной линии среза: белые поля уйдут, чертёж упрется в край бумаги.",
     "3. Сложите листы по трёхзначному коду в углах и соедините краями — наложения и щели не будет.",
     "4. Проверьте, что миллиметровка совпала на стыке, и режьте деталь по сплошному контуру.",
-  ],
-  "a4-tiles": [
-    "1. Печатайте в масштабе 1:1 («реальный размер», без подгонки под страницу).",
-    "2. Страницы печатаются с нахлёстом 10 мм — совмещайте их по крестикам в углах.",
-    "3. Лишний слой бумаги срежьте по линии сшивания, детали вырезайте по сплошному контуру.",
   ],
   a0: ["1. Печатайте в масштабе 1:1 на листе A0.", "2. Детали вырезайте по сплошному контуру."],
   projector: [
@@ -591,81 +705,6 @@ function shiftSegment(segment: Segment, offset: Point): Segment {
 }
 
 /**
- * Тайлинг по страницам A4.
- *
- * Страница показывает прямоугольник печатного поля (190×277 мм) со сдвигом
- * на шаг сетки (180×267 мм). Нахлёст 10 мм — это склейка.
- */
-function drawTiles(pdf: PDFDocument, fonts: PdfFonts, placed: PlacedPiece[], sheet: Sheet): number {
-  const cols = Math.max(1, Math.ceil(sheet.width / TILE_STEP_MM.x));
-  const rows = Math.max(1, Math.ceil(sheet.height / TILE_STEP_MM.y));
-  let pageIndex = 0;
-
-  for (let row = 0; row < rows; row += 1) {
-    for (let col = 0; col < cols; col += 1) {
-      const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
-      const x0 = col * TILE_STEP_MM.x;
-      const rowBottom = sheet.height - (row + 1) * TILE_STEP_MM.y;
-
-      const map: Mapper = (point) => ({
-        x: (PAGE_MARGIN_MM + (point.x - x0)) * PT_PER_MM,
-        y: (PAGE_MARGIN_MM + (point.y - rowBottom)) * PT_PER_MM,
-      });
-
-      for (const item of placed) {
-        const shifted: PatternPiece = {
-          ...item.piece,
-          outline: item.piece.outline.map((segment) => shiftSegment(segment, item.offset)),
-          grain: {
-            from: {
-              x: item.piece.grain.from.x + item.offset.x,
-              y: item.piece.grain.from.y + item.offset.y,
-            },
-            to: {
-              x: item.piece.grain.to.x + item.offset.x,
-              y: item.piece.grain.to.y + item.offset.y,
-            },
-          },
-          foldLine: item.piece.foldLine
-            ? {
-                from: {
-                  x: item.piece.foldLine.from.x + item.offset.x,
-                  y: item.piece.foldLine.from.y + item.offset.y,
-                },
-                to: {
-                  x: item.piece.foldLine.to.x + item.offset.x,
-                  y: item.piece.foldLine.to.y + item.offset.y,
-                },
-              }
-            : undefined,
-        };
-        drawPiece(page, shifted, map);
-      }
-
-      drawRegistrationCrosses(page);
-      const label = `${String.fromCharCode(65 + row)}${col + 1}`;
-      page.drawText(label, {
-        x: (A4.w - PAGE_MARGIN_MM - 18) * PT_PER_MM,
-        y: (A4.h - PAGE_MARGIN_MM - 6) * PT_PER_MM,
-        size: 12,
-        font: fonts.bold,
-        color: COLOR_TEXT,
-      });
-      page.drawText(`Лист ${label} из ${String.fromCharCode(65 + rows - 1)}${cols}`, {
-        x: PAGE_MARGIN_MM * PT_PER_MM,
-        y: (A4.h - PAGE_MARGIN_MM - 6) * PT_PER_MM,
-        size: 9,
-        font: fonts.regular,
-        color: COLOR_TEXT,
-      });
-      pageIndex += 1;
-    }
-  }
-
-  return pageIndex;
-}
-
-/**
  * Раскладка по листам A4, стыкуемым впритык.
  *
  * Лист — ровный прямоугольник. Чертёж детали обрезается по его прямому краю
@@ -689,12 +728,7 @@ function drawButtTiles(
 ): number {
   const grid = tileGrid(sheet.width, sheet.height);
   const frames = tileFrames(grid);
-  const rects = placed.map((item) => ({
-    x0: item.bbox.minX + item.offset.x,
-    y0: item.bbox.minY + item.offset.y,
-    x1: item.bbox.maxX + item.offset.x,
-    y1: item.bbox.maxY + item.offset.y,
-  }));
+  const rects = placed.map(placedBox);
 
   let pageIndex = 0;
   for (const frame of frames) {
@@ -728,12 +762,35 @@ function drawButtTiles(
 
     // Линия среза рисуется поверх: иначе клиппинг срезал бы половину линии.
     drawTrimLine(page, map, frame);
-    drawSheetCode(page, fonts, map, frame, pageIndex + 1, frames.length);
+    drawSheetCode(
+      page,
+      fonts,
+      map,
+      frame,
+      neighboursOf(grid, frame.row, frame.col),
+      frames.length,
+      rects
+    );
 
     pageIndex += 1;
   }
 
   return pageIndex;
+}
+
+/** Габариты детали на полотне. */
+function placedBox(item: PlacedPiece): SheetRect {
+  return {
+    x0: item.bbox.minX + item.offset.x,
+    y0: item.bbox.minY + item.offset.y,
+    x1: item.bbox.maxX + item.offset.x,
+    y1: item.bbox.maxY + item.offset.y,
+  };
+}
+
+/** Занята ли деталью прямоугольная область на полотне. */
+function cornerBusy(boxes: SheetRect[], rect: SheetRect): boolean {
+  return boxes.some((box) => rectsIntersect(rect, box));
 }
 
 /**
@@ -847,19 +904,24 @@ function drawPieceLabels(
 }
 
 /**
- * Код листа на двух углах.
+ * Код листа и подсказка о соседях.
  *
- * Две копии — не перестраховка, а способ разобраться в стопке: уложенные
- * листы видно только по верхнему, и нижний левый угол у верхнего листа
- * закрыт, а правый верхний — нет. Углы листа всегда целые: край листа ровный.
+ * Код стоит в двух углах: уложенные листы видно только по верхнему, а нижний
+ * левый угол у верхнего листа закрыт, а правый верхний — нет. Углы листа
+ * всегда целые: край листа ровный.
+ *
+ * Подсказка отвечает на вопрос «какой лист сюда примыкает». В верхнем левом
+ * углу — соседи сверху и слева, в нижнем правом — справа и снизу. Без неё
+ * стопку из десяти листов приходилось бы собирать перебором.
  */
 function drawSheetCode(
   page: PDFPage,
   fonts: PdfFonts,
   map: Mapper,
   frame: TileFrame,
-  index: number,
-  total: number
+  neighbours: SheetNeighbours,
+  total: number,
+  boxes: SheetRect[]
 ): void {
   const size = 16;
   const width = fonts.bold.widthOfTextAtSize(frame.code, size);
@@ -898,6 +960,18 @@ function drawSheetCode(
     color: COLOR_FRAME,
   });
 
+  // Подсказки о соседях: в верхнем левом углу — сверху и слева, в нижнем
+  // правом — справа и снизу.
+  const topLeft: string[] = [];
+  if (neighbours.top) topLeft.push(`сверху: ${neighbours.top}`);
+  if (neighbours.left) topLeft.push(`слева: ${neighbours.left}`);
+  drawNeighbourHint(page, fonts, map, frame, "top-left", topLeft, boxes);
+
+  const bottomRight: string[] = [];
+  if (neighbours.right) bottomRight.push(`справа: ${neighbours.right}`);
+  if (neighbours.bottom) bottomRight.push(`снизу: ${neighbours.bottom}`);
+  drawNeighbourHint(page, fonts, map, frame, "bottom-right", bottomRight, boxes);
+
   page.drawText(
     `Лист ${frame.code} из ${total} · печать 1:1 · пунктир — линия среза: обрежьте по ней и состыкуйте листы впритык`,
     {
@@ -909,7 +983,62 @@ function drawSheetCode(
       color: COLOR_TEXT,
     }
   );
-  void index;
+}
+
+/**
+ * Подсказка о соседе по стыку в углу листа.
+ *
+ * Подсказка нужна только в двух углах: верхнем левом и нижнем правом. Эти
+ * углы на листе всегда целые — край листа ровный, — поэтому она не залезает
+ * на чертёж детали.
+ */
+function drawNeighbourHint(
+  page: PDFPage,
+  fonts: PdfFonts,
+  map: Mapper,
+  frame: TileFrame,
+  corner: "top-left" | "bottom-right",
+  lines: string[],
+  boxes: SheetRect[]
+): void {
+  if (lines.length === 0) return;
+
+  const size = 7;
+  const lineHeight = 3;
+  const padding = 1.5;
+
+  const widths = lines.map((line) => fonts.regular.widthOfTextAtSize(line, size) / PT_PER_MM);
+  const boxWidth = Math.max(...widths) + padding * 2;
+  const boxHeight = lines.length * lineHeight + padding * 2;
+
+  const isTopLeft = corner === "top-left";
+  const x = isTopLeft ? frame.box.x0 + 3 : frame.box.x1 - 3 - boxWidth;
+  const y = isTopLeft ? frame.box.y1 - 3 - boxHeight : frame.box.y0 + 3;
+
+  // Угловая область должна быть свободна: подсказка не должна закрывать
+  // линию детали. Если деталь всё-таки попала в угол, подсказку пропускаем —
+  // код листа и схема листов остаются.
+  if (cornerBusy(boxes, { x0: x, y0: y, x1: x + boxWidth, y1: y + boxHeight })) return;
+
+  const origin = map({ x, y });
+  page.drawRectangle({
+    x: origin.x,
+    y: origin.y,
+    width: boxWidth * PT_PER_MM,
+    height: boxHeight * PT_PER_MM,
+    color: rgb(1, 1, 1),
+  });
+
+  lines.forEach((line, index) => {
+    const baseline = origin.y + (boxHeight - padding - (index + 1) * lineHeight) * PT_PER_MM;
+    page.drawText(line, {
+      x: origin.x + padding * PT_PER_MM,
+      y: baseline,
+      size,
+      font: fonts.regular,
+      color: COLOR_DIMENSION,
+    });
+  });
 }
 
 /** Размерные подписи на листе: длины рёбер, ширины, радиусы дуг и углы. */
@@ -1021,37 +1150,6 @@ function shiftPiece(item: PlacedPiece): PatternPiece {
         }
       : undefined,
   };
-}
-
-/**
- * Кресты совмещения.
- *
- * Их четыре — по углам печатного поля. Склеивают страницы по крестам, а не по
- * краю: бумага гуляет, кресты совпадают.
- */
-function drawRegistrationCrosses(page: PDFPage): void {
-  const arm = 5;
-  const thickness = THICKNESS.grid * PT_PER_MM;
-  const points: Point[] = [
-    { x: PAGE_MARGIN_MM, y: PAGE_MARGIN_MM },
-    { x: A4.w - PAGE_MARGIN_MM, y: PAGE_MARGIN_MM },
-    { x: PAGE_MARGIN_MM, y: A4.h - PAGE_MARGIN_MM },
-    { x: A4.w - PAGE_MARGIN_MM, y: A4.h - PAGE_MARGIN_MM },
-  ];
-  for (const point of points) {
-    page.drawLine({
-      start: { x: (point.x - arm) * PT_PER_MM, y: point.y * PT_PER_MM },
-      end: { x: (point.x + arm) * PT_PER_MM, y: point.y * PT_PER_MM },
-      thickness,
-      color: COLOR_MARK,
-    });
-    page.drawLine({
-      start: { x: point.x * PT_PER_MM, y: (point.y - arm) * PT_PER_MM },
-      end: { x: point.x * PT_PER_MM, y: (point.y + arm) * PT_PER_MM },
-      thickness,
-      color: COLOR_MARK,
-    });
-  }
 }
 
 /**

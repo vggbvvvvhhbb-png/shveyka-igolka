@@ -3,7 +3,7 @@ import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../build";
 import { tileGrid, TILE_MM } from "../print/tiles";
 import { layoutPieces } from "./layout";
-import { buildPatternPdf, normalizeSheet, OVERLAP_MM, TILE_STEP_MM } from "./pdf";
+import { buildPatternPdf, normalizeSheet } from "./pdf";
 
 const spec: DesignSpec = {
   garment: "circle-skirt",
@@ -24,14 +24,13 @@ describe("PDF выкройки", () => {
     const pdf = await buildPatternPdf({
       pieces: pattern.pieces,
       fabricWidthMm: 1400,
-      format: "a4-tiles",
+      format: "a4-butt",
     });
 
-    const expectedCols = Math.max(1, Math.ceil(pdf.sheet.width / TILE_STEP_MM.x));
-    const expectedRows = Math.max(1, Math.ceil(pdf.sheet.height / TILE_STEP_MM.y));
-    expect(pdf.tilePages).toBe(expectedCols * expectedRows);
-    // Плюс схема раскроя и калибровочный квадрат.
-    expect(pdf.pages).toBe(pdf.tilePages + 2);
+    const grid = tileGrid(pdf.sheet.width, pdf.sheet.height);
+    expect(pdf.tilePages).toBe(grid.cols * grid.rows);
+    // Плюс схема раскроя, схема листов и калибровочный квадрат.
+    expect(pdf.pages).toBe(pdf.tilePages + 3);
   });
 
   it("файл начинается с сигнатуры PDF", async () => {
@@ -41,7 +40,7 @@ describe("PDF выкройки", () => {
     expect(header).toBe("%PDF-");
   });
 
-  it("режим «встык»: листы стыкуются без наложений и без щели", async () => {
+  it("листы стыкуются без наложений и без щели", async () => {
     const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
     const pdf = await buildPatternPdf({
       pieces: pattern.pieces,
@@ -51,12 +50,11 @@ describe("PDF выкройки", () => {
 
     const grid = tileGrid(pdf.sheet.width, pdf.sheet.height);
     expect(pdf.tilePages).toBe(grid.cols * grid.rows);
-    expect(pdf.pages).toBe(pdf.tilePages + 2);
-    // Шаг листа в режиме «встык» равен размеру листа: нахлёста нет вовсе.
-    // В режиме с нахлёстом шаг на 10 мм меньше печатного поля.
-    expect(TILE_MM.w).toBeGreaterThan(TILE_STEP_MM.x);
-    expect(TILE_MM.h).toBeGreaterThan(TILE_STEP_MM.y);
-    expect(TILE_MM.w - TILE_STEP_MM.x).toBe(OVERLAP_MM);
+    expect(pdf.pages).toBe(pdf.tilePages + 3);
+    // Шаг сетки листов равен размеру листа: нахлёста нет вовсе, а значит нет
+    // и второго слоя бумаги на стыке.
+    expect(TILE_MM.w).toBe(190);
+    expect(TILE_MM.h).toBe(275);
   });
 
   it("режим «встык»: файл начинается с сигнатуры PDF", async () => {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet, MissingMeasurementsError } from "./build";
-import { TILE_STEP_MM } from "./export/pdf";
+import { TILE_MM, tileFrames, tileGrid } from "./print/tiles";
 
 const spec: DesignSpec = {
   garment: "circle-skirt",
@@ -53,8 +53,13 @@ describe("buildPatternSet", () => {
 });
 
 describe("шаг сетки печати", () => {
-  it("страница A4 с нахлёстом 10 мм даёт шаг 180×267 мм", () => {
-    expect(TILE_STEP_MM.x).toBe(180);
-    expect(TILE_STEP_MM.y).toBe(267);
+  it("шаг сетки равен размеру листа: нахлёста нет", () => {
+    const grid = tileGrid(500, 600);
+    const frames = tileFrames(grid);
+    // Соседние листы примыкают ровно: правый край одного — левый край
+    // следующего. Щели и второго слоя бумаги на стыке не бывает.
+    expect(frames[0].box.x1).toBe(frames[1].box.x0);
+    expect(TILE_MM.w).toBe(190);
+    expect(TILE_MM.h).toBe(275);
   });
 });
