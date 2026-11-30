@@ -32,6 +32,11 @@
 | 26  | [Листы встык вместо пазла: ровный лист, стык без наложений, углы в градусах](26-butt-sheets-and-angles.md) | —           | `pattern/format` + `packages/pattern/print` + `pattern/export`  |
 | 27  | [Бесшовный перенос на листы A4: без нахлёста и без крестиков](27-seamless-a4-and-sheet-scheme.md)          | —           | `pattern/format` + `packages/pattern/print` + `pattern/export`  |
 | 28  | [Каталог выкроек по книге Blair и эскизы картинкой](28-blair-catalog-and-image-sketch.md)                  | —           | `pattern/contracts` + `pattern/brainstorm` + `ai/images`        |
+| 30  | [Круглые юбки: припуски по рёбрам, сгиб и проверка припуска](30-circle-skirt-geometry.md)                  | —           | `packages/pattern` (рецепты, геометрия, контроль)               |
+| 31  | [Градация выкроек: шкалы размеров и пересборка](31-grading.md)                                             | —           | `pattern/grading` + `packages/pattern/grading`                  |
+| 32  | [Красная нить: замысел человека → своя выкройка](32-red-thread.md)                                         | —           | `pattern/program` + `pattern/archetypes` + `packages/agents`    |
+| 33  | [Программа построения: правила вместо миллиметров](33-program-and-archetypes.md)                           | —           | `pattern/program` + `pattern/archetypes`                        |
+| 34  | [Печать A4 в обрез: чертёж до края листа, лист не режем](34-a4-bleed.md)                                   | —           | `pattern/format` + `packages/pattern/print`                     |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
