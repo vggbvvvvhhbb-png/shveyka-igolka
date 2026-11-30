@@ -58,6 +58,41 @@ export function segmentsToPathD(segments: Segment[]): string {
   return parts.join(" ");
 }
 
+/**
+ * Один сегмент в виде строки `d` для SVG.
+ *
+ * В отличие от `segmentsToPathD` контур не замыкается: так можно нарисовать
+ * одно ребро отдельно — например, чтобы подсветить шов, который сшивается с
+ * другим швом другой детали.
+ */
+export function segmentToPathD(segment: Segment): string {
+  switch (segment.kind) {
+    case "line":
+      return `M ${fmt(segment.a.x)} ${fmt(segment.a.y)} L ${fmt(segment.b.x)} ${fmt(segment.b.y)}`;
+    case "bezier":
+      return (
+        `M ${fmt(segment.a.x)} ${fmt(segment.a.y)} ` +
+        `C ${fmt(segment.c1.x)} ${fmt(segment.c1.y)} ${fmt(segment.c2.x)} ${fmt(segment.c2.y)} ` +
+        `${fmt(segment.b.x)} ${fmt(segment.b.y)}`
+      );
+    case "arc": {
+      const sweep = arcSweep(segment);
+      const end = {
+        x: segment.center.x + segment.r * Math.cos(segment.from + sweep),
+        y: segment.center.y + segment.r * Math.sin(segment.from + sweep),
+      };
+      const largeArc = Math.abs(sweep) > Math.PI ? 1 : 0;
+      const sweepFlag = sweep >= 0 ? 1 : 0;
+      return (
+        `M ${fmt(segment.center.x + segment.r * Math.cos(segment.from))} ` +
+        `${fmt(segment.center.y + segment.r * Math.sin(segment.from))} ` +
+        `A ${fmt(segment.r)} ${fmt(segment.r)} 0 ${largeArc} ${sweepFlag} ` +
+        `${fmt(end.x)} ${fmt(end.y)}`
+      );
+    }
+  }
+}
+
 /** Пути одной детали: контур, припуск, надсечки, долевая, сгиб. */
 export type PieceSvgPaths = {
   /** Линия сшивания. */

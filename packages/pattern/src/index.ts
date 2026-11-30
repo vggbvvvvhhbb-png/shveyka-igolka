@@ -12,6 +12,7 @@ export * from "./geometry/offset";
 export * from "./geometry/split";
 export * from "./geometry/dart";
 export * from "./geometry/transform";
+export * from "./interaction/pick";
 export * from "./recipes";
 export * from "./archetypes";
 export * from "./grading/grading";

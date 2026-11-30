@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   GARMENT_CATALOG,
   checkProfile,
@@ -112,6 +112,8 @@ export function StudioClient() {
   const [showAllowance, setShowAllowance] = useState(true);
   // Показывать размерные подписи: длины, ширины, радиусы дуг, углы.
   const [showDimensions, setShowDimensions] = useState(true);
+  // Границы листов печати поверх чертежа: видно, где чертёж уйдёт на другой лист.
+  const [showTileOverlay, setShowTileOverlay] = useState(false);
   // Режим показа: детали по отдельности или собранное из листов полотно.
   const [canvasMode, setCanvasMode] = useState<CanvasMode>("sheets");
   // Проектор переворачивает изображение: без отражения деталь пришлось бы
@@ -141,6 +143,22 @@ export function StudioClient() {
       }),
     [garment, waistFinish, lengthCm, easeProfile]
   );
+
+  /**
+   * Спецификация после правки контролёра.
+   *
+   * Контролёр может поменять параметр (длину, посадку, припуск). Тогда PDF
+   * собирается по исправленной спецификации — и чертёж должен показывать то же
+   * самое, иначе картинка и файл разойдутся. Пустое значение означает: правок
+   * не было, чертёж строится по форме.
+   */
+  const [correctedSpec, setCorrectedSpec] = useState<DesignSpec | null>(null);
+
+  // Человек поменял изделие или параметры — прежняя правка контролёра
+  // больше не про это, чертёж снова строится по форме.
+  useEffect(() => {
+    setCorrectedSpec(null);
+  }, [garment, lengthCm, waistFinish, easeProfile]);
 
   const measurements = useMemo(
     () =>
@@ -172,14 +190,14 @@ export function StudioClient() {
 
   const pattern = useMemo(() => {
     try {
-      return buildPatternSet({ spec, measurements, id: "studio" });
+      return buildPatternSet({ spec: correctedSpec ?? spec, measurements, id: "studio" });
     } catch (cause) {
       if (cause instanceof MissingMeasurementsError) {
         return { error: cause.message } as const;
       }
       return { error: "Не удалось построить выкройку. Проверьте мерки." } as const;
     }
-  }, [spec, measurements]);
+  }, [correctedSpec, spec, measurements]);
 
   const issues = "qc" in pattern ? pattern.qc.issues : [];
   const pieces = "pieces" in pattern ? pattern.pieces : [];
@@ -221,7 +239,11 @@ export function StudioClient() {
       await readTraceStream(response, (event) => {
         collected.push(event);
         setEvents([...collected]);
-        if (event.t === "done") setPdfUrl(event.pdfUrl);
+        if (event.t === "done") {
+          setPdfUrl(event.pdfUrl);
+          // Контролёр мог поправить параметр: чертёж должен совпадать с PDF.
+          if (event.spec) setCorrectedSpec(event.spec);
+        }
       });
 
       const failure = collected.find((event) => event.t === "error");
@@ -299,29 +321,47 @@ export function StudioClient() {
   }
 
   async function download(format: ExportFormat) {
+    await downloadFile(format, "pdf");
+  }
+
+  /**
+   * Выгрузка вектора для плоттера и графического редактора.
+   *
+   * SVG и DXF собираются из тех же деталей, что и PDF: растр не выдаётся
+   * никогда, потому что выкройка — это данные.
+   */
+  async function downloadFile(format: ExportFormat, target: "pdf" | "svg" | "dxf") {
     setBusy(true);
     setError(null);
     try {
       const response = await fetch("/api/studio/export", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ spec, measurements, format, mirror }),
+        body: JSON.stringify({
+          // Спецификация после правки контролёра: файл должен совпадать с
+          // чертежом на экране.
+          spec: correctedSpec ?? spec,
+          measurements,
+          format,
+          mirror,
+          target,
+        }),
       });
       if (!response.ok) {
         const data = (await response.json().catch(() => null)) as { error?: string } | null;
-        throw new Error(data?.error ?? "Не удалось собрать PDF.");
+        throw new Error(data?.error ?? "Не удалось собрать выкройку.");
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
-      link.download = `vykroyka-${garment}.pdf`;
+      link.download = `vykroyka-${garment}.${target}`;
       document.body.appendChild(link);
       link.click();
       link.remove();
       URL.revokeObjectURL(url);
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Не удалось собрать PDF.");
+      setError(cause instanceof Error ? cause.message : "Не удалось собрать выкройку.");
     } finally {
       setBusy(false);
     }
@@ -523,7 +563,14 @@ export function StudioClient() {
               highlightPieces={highlight}
               mode={canvasMode}
               showDimensions={showDimensions}
+              showTileOverlay={showTileOverlay}
             />
+            {correctedSpec && (
+              <p className="mt-2 text-xs text-thread">
+                Контролёр поправил параметры изделия: чертёж на экране и PDF собраны по исправленной
+                спецификации. Измените параметры в форме, чтобы вернуться к своей версии.
+              </p>
+            )}
             <div className="flex flex-wrap items-center gap-4">
               <Check
                 label="Показывать припуски"
@@ -534,6 +581,11 @@ export function StudioClient() {
                 label="Показывать размеры"
                 checked={showDimensions}
                 onChange={setShowDimensions}
+              />
+              <Check
+                label="Границы листов печати"
+                checked={showTileOverlay}
+                onChange={setShowTileOverlay}
               />
               <Check
                 label="Отразить детали (для проектора)"
@@ -567,6 +619,20 @@ export function StudioClient() {
               </button>
               <button className={btnGhostCls} disabled={busy} onClick={() => download("projector")}>
                 Скачать PDF (проектор)
+              </button>
+              <button
+                className={btnGhostCls}
+                disabled={busy}
+                onClick={() => downloadFile("a4-butt", "svg")}
+              >
+                Скачать SVG (для плоттера и редактора)
+              </button>
+              <button
+                className={btnGhostCls}
+                disabled={busy}
+                onClick={() => downloadFile("a4-butt", "dxf")}
+              >
+                Скачать DXF (для режущего плоттера)
               </button>
             </div>
             <p className="text-xs text-ink-3">

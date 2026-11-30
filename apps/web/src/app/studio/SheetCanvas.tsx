@@ -9,6 +9,7 @@ import {
   dimensionLinesPath,
   layoutForPrint,
   pieceDimensions,
+  pieceLabel,
   pieceSvgPaths,
   tileFrames,
   tileGrid,
@@ -37,6 +38,8 @@ export type SheetCanvasProps = {
   pieces: PatternPiece[];
   /** Показывать размерные подписи: длины, ширины, радиусы дуг, углы. */
   showDimensions?: boolean;
+  /** Показывать припуски на швы. */
+  showAllowance?: boolean;
   /** Детали, которые нужно подсветить. */
   highlightPieces?: string[];
   /**
@@ -51,6 +54,7 @@ export type SheetCanvasProps = {
 export function SheetCanvas({
   pieces,
   showDimensions = true,
+  showAllowance = true,
   highlightPieces = [],
   onSize,
 }: SheetCanvasProps) {
@@ -83,6 +87,11 @@ export function SheetCanvas({
       piece: item.piece,
       paths: pieceSvgPaths(item.piece),
       transform: `translate(${(item.offset.x - minX).toFixed(2)} ${(item.offset.y - minY).toFixed(2)})`,
+      // Подпись детали — у левого нижнего угла, в координатах ядра.
+      label: {
+        x: item.offset.x - minX + item.bbox.minX + 8,
+        y: item.offset.y - minY + item.bbox.minY + 8,
+      },
     }));
 
     // Миллиметровка: по всей плоскости выкройки, а не по листу — на стыке
@@ -182,7 +191,7 @@ export function SheetCanvas({
           const highlighted = highlightPieces.includes(item.piece.id);
           return (
             <g key={item.piece.id} transform={item.transform}>
-              {item.paths.allowance && (
+              {showAllowance && item.paths.allowance && (
                 <path
                   d={item.paths.allowance}
                   fill="none"
@@ -231,6 +240,18 @@ export function SheetCanvas({
         <g id="tile-borders" stroke="var(--thread)" strokeWidth={0.3} fill="none">
           <path d={view.seams} />
         </g>
+      </g>
+
+      <g id="labels" fill="var(--ink-2)" fontSize={12} fontFamily="var(--font-golos), sans-serif">
+        {view.items.map((item) => (
+          <text
+            key={`${item.piece.id}-label`}
+            x={PADDING_MM + item.label.x}
+            y={PADDING_MM + view.grid.height - item.label.y}
+          >
+            {pieceLabel(item.piece)}
+          </text>
+        ))}
       </g>
 
       <g id="tile-codes" fill="var(--ink-2)" fontFamily="var(--font-golos), sans-serif">

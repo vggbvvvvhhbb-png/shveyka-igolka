@@ -1,8 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
-import { layoutForPrint, pieceSvgPaths, pathBBox } from "@shveyka/pattern";
+import {
+  dimensionArcsPath,
+  dimensionLabelTransform,
+  dimensionLinesPath,
+  findEdge,
+  layoutForPrint,
+  pieceDimensions,
+  pieceLabel,
+  pieceSvgPaths,
+  pathBBox,
+  pickPlacedEdge,
+  seamPartner,
+  segmentToPathD,
+  tileGrid,
+  translatePath,
+  type PlacedPick,
+} from "@shveyka/pattern";
 import { btnGhostCls } from "@/components/ui";
 import { SheetCanvas } from "./SheetCanvas";
 import { useZoomPan } from "./useZoomPan";
@@ -25,19 +48,36 @@ import { useZoomPan } from "./useZoomPan";
  *
  * Слои: сетка, линейки, припуски (выключаются), линия сшивания, надсечки,
  * долевая, линия сгиба, подписи деталей.
+ *
+ * ## Работа с ребром
+ *
+ * Курсор ловит ребро с допуском 5 экранных пикселей (допуск в миллиметрах
+ * пересчитывается на текущий масштаб, иначе на мелком масштабе ребро было бы
+ * не поймать, а на крупном — цеплялось бы всё подряд). Клик по ребру
+ * подсвечивает его и парный шов другой детали: так видно, что с чем
+ * сшивается. Наведение подсвечивает пару так же — парой бликают оба шва.
+ *
+ * «Рулетка» меряет расстояние между двумя точками: клик, клик — и длина
+ * появляется на чертеже.
  */
 
-/** Ширина полотна для раскладки на канвасе, миллиметры. */
 const FABRIC_WIDTH_MM = 1400;
 
-/** Поле вокруг выкройки, миллиметры. */
 const PADDING_MM = 20;
 
-/** Ширина линейки, миллиметры. */
 const RULER_MM = 10;
 
-/** Шаг сетки, миллиметры. */
 const GRID_STEP_MM = 10;
+
+/**
+ * Допуск захвата ребра курсором, экранные пиксели.
+ *
+ * Пять пикселей — как в промте: хватает, чтобы попасть в шов на глаз.
+ */
+const PICK_TOLERANCE_PX = 5;
+
+/** Режим работы с чертежом. */
+export type CanvasTool = "select" | "measure";
 
 /** Режим показа чертежа. */
 export type CanvasMode = "pieces" | "sheets";
@@ -57,6 +97,21 @@ export type PatternCanvasProps = {
   mode?: CanvasMode;
   /** Показывать размерные подписи: длины, ширины, радиусы дуг. */
   showDimensions?: boolean;
+  /**
+   * Показывать границы листов печати поверх чертежа.
+   *
+   * Это та же сетка A4, что и в PDF: человек видит, где чертёж уйдёт на
+   * другой лист, ещё до печати.
+   */
+  showTileOverlay?: boolean;
+  /** Ширина полотна ткани для раскладки, миллиметры. */
+  fabricWidthMm?: number;
+  /**
+   * Сообщает о выбранном ребре.
+   *
+   * Родитель может показать это в чате: какая деталь и какой шов выбраны.
+   */
+  onEdgeSelect?: (pick: PlacedPick | null) => void;
 };
 
 export function PatternCanvas({
@@ -65,10 +120,13 @@ export function PatternCanvas({
   highlightPieces = [],
   mode = "pieces",
   showDimensions = true,
+  showTileOverlay = false,
+  fabricWidthMm = FABRIC_WIDTH_MM,
+  onEdgeSelect,
 }: PatternCanvasProps) {
   const view = useMemo(() => {
     // Та же раскладка, что и в PDF: полотно подогнано под целое число листов.
-    const { placed } = layoutForPrint(pieces, { maxWidthMm: FABRIC_WIDTH_MM, gapMm: 20 });
+    const { placed } = layoutForPrint(pieces, { maxWidthMm: fabricWidthMm, gapMm: 20 });
 
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
@@ -93,6 +151,9 @@ export function PatternCanvas({
     const width = maxX - minX + PADDING_MM * 2;
     const height = maxY - minY + PADDING_MM * 2;
 
+    // Сетка листов печати: по ней и по краям листа виден чертёж.
+    const grid = tileGrid(maxX - minX, maxY - minY);
+
     const items = placed.map((item) => {
       const paths = pieceSvgPaths(item.piece);
       const box = pathBBox(item.piece.outline);
@@ -102,6 +163,8 @@ export function PatternCanvas({
         piece: item.piece,
         paths,
         transform: `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`,
+        // Смещение в координатах чертежа: по нему ищется ребро под курсором.
+        offset: { x: dx, y: dy },
         // Подпись ставим у левого нижнего угла детали — в координатах ядра.
         label: {
           x: dx + box.minX + 8,
@@ -110,8 +173,34 @@ export function PatternCanvas({
       };
     });
 
-    return { items, width, height };
-  }, [pieces]);
+    // Размерные подписи считаем по деталям, сдвинутым на своё место.
+    const dimensions = showDimensions
+      ? placed.flatMap((item) => {
+          const dx = item.offset.x + shiftX;
+          const dy = item.offset.y + shiftY;
+          return pieceDimensions({
+            ...item.piece,
+            outline: translatePath(item.piece.outline, dx, dy),
+            grain: {
+              from: { x: item.piece.grain.from.x + dx, y: item.piece.grain.from.y + dy },
+              to: { x: item.piece.grain.to.x + dx, y: item.piece.grain.to.y + dy },
+            },
+          });
+        })
+      : [];
+
+    return {
+      items,
+      width,
+      height,
+      grid,
+      shiftX,
+      shiftY,
+      dimensions,
+      dimensionPath: dimensionLinesPath(dimensions),
+      dimensionArcs: dimensionArcsPath(dimensions),
+    };
+  }, [pieces, showDimensions, fabricWidthMm]);
 
   // Размер собранного полотна приходит от самого холста: он считает сетку листов.
   const [sheetSize, setSheetSize] = useState<{ width: number; height: number } | null>(null);
@@ -127,6 +216,7 @@ export function PatternCanvas({
   const {
     containerRef,
     transform,
+    view: zoomView,
     zoomIn,
     zoomOut,
     fit,
@@ -139,6 +229,145 @@ export function PatternCanvas({
   useEffect(() => {
     fit();
   }, [fit, mode]);
+
+  // ======================================================================
+  // РАБОТА С РЕБРОМ И РУЛЕТКА
+  // ======================================================================
+
+  const [tool, setTool] = useState<CanvasTool>("select");
+  const [hover, setHover] = useState<PlacedPick | null>(null);
+  const [selected, setSelected] = useState<PlacedPick | null>(null);
+  const [measurePoints, setMeasurePoints] = useState<{ x: number; y: number }[]>([]);
+  // Точка, где указатель нажали: по ней отличаем клик от перетаскивания.
+  const pointerStart = useRef<{ x: number; y: number } | null>(null);
+
+  /**
+   * Координаты указателя в координатах слоя чертежа, миллиметры.
+   *
+   * Слой лежит под CSS-трансформом, поэтому экранные пиксели делятся на
+   * масштаб и вычитается сдвиг.
+   */
+  const layerPoint = useCallback(
+    (clientX: number, clientY: number): { x: number; y: number } | null => {
+      const element = containerRef.current;
+      if (!element) return null;
+      const rect = element.getBoundingClientRect();
+      return {
+        x: (clientX - rect.left - zoomView.x) / zoomView.scale,
+        y: (clientY - rect.top - zoomView.y) / zoomView.scale,
+      };
+    },
+    [containerRef, zoomView]
+  );
+
+  /**
+   * Точка указателя в координатах ядра (миллиметры, ось Y вверх).
+   *
+   * Слой с деталями перевёрнут, поэтому Y считается наоборот.
+   */
+  const corePoint = useCallback(
+    (clientX: number, clientY: number): { x: number; y: number } | null => {
+      const layer = layerPoint(clientX, clientY);
+      if (!layer) return null;
+      return {
+        x: layer.x - RULER_MM,
+        y: view.height + RULER_MM - layer.y,
+      };
+    },
+    [layerPoint, view.height]
+  );
+
+  /** Ребро под курсором: ищем с допуском в 5 экранных пикселей. */
+  const pickAt = useCallback(
+    (clientX: number, clientY: number): PlacedPick | null => {
+      const core = corePoint(clientX, clientY);
+      if (!core) return null;
+      const toleranceMm = PICK_TOLERANCE_PX / Math.max(zoomView.scale, 0.0001);
+      return pickPlacedEdge(
+        view.items.map((item) => ({ piece: item.piece, offset: item.offset })),
+        core,
+        toleranceMm
+      );
+    },
+    [corePoint, view.items, zoomView.scale]
+  );
+
+  // Парный шов: для наведённого и для выбранного ребра.
+  const hoverPartner = useMemo(
+    () =>
+      hover ? seamPartner(pieces, { pieceId: hover.pieceId, edgeName: hover.edgeName }) : null,
+    [hover, pieces]
+  );
+  const selectedPartner = useMemo(
+    () =>
+      selected
+        ? seamPartner(pieces, { pieceId: selected.pieceId, edgeName: selected.edgeName })
+        : null,
+    [selected, pieces]
+  );
+
+  /** Отклик родителю: какое ребро выбрано. */
+  useEffect(() => {
+    onEdgeSelect?.(selected);
+  }, [onEdgeSelect, selected]);
+
+  /** Движение указателя: подсветка ребра и пары. */
+  const handlePointerMove = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      onPointerMove(event);
+      const start = pointerStart.current;
+      if (start) {
+        // Идёт перетаскивание — чертёж едет, ребро ловить незачем.
+        const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+        if (moved > 3) {
+          setHover(null);
+          return;
+        }
+      }
+      if (tool === "measure") {
+        setHover(null);
+        return;
+      }
+      setHover(pickAt(event.clientX, event.clientY));
+    },
+    [onPointerMove, pickAt, tool]
+  );
+
+  /** Нажатие: запоминаем точку, чтобы отличить клик от перетаскивания. */
+  const handlePointerDown = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      pointerStart.current = { x: event.clientX, y: event.clientY };
+      onPointerDown(event);
+    },
+    [onPointerDown]
+  );
+
+  /** Отпускание: клик выбирает ребро или ставит точку рулетки. */
+  const handlePointerUp = useCallback(
+    (event: ReactPointerEvent<HTMLDivElement>) => {
+      onPointerUp(event);
+      const start = pointerStart.current;
+      pointerStart.current = null;
+      if (!start) return;
+      const moved = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+      if (moved > 3) return;
+
+      if (tool === "measure") {
+        const point = layerPoint(event.clientX, event.clientY);
+        if (!point) return;
+        setMeasurePoints((current) => (current.length >= 2 ? [point] : [...current, point]));
+        return;
+      }
+
+      const pick = pickAt(event.clientX, event.clientY);
+      setSelected(pick);
+    },
+    [layerPoint, onPointerUp, pickAt, tool]
+  );
+
+  // ======================================================================
+  // ОТРИСОВКА
+  // ======================================================================
 
   // Сетка: линии через весь холст с шагом 10 мм.
   const gridLines = useMemo(() => {
@@ -176,6 +405,54 @@ export function PatternCanvas({
     return ticks;
   }, [view.width, view.height]);
 
+  // Границы листов печати поверх чертежа.
+  const tileOverlay = useMemo(() => {
+    const lines: string[] = [];
+    for (let col = 0; col <= view.grid.cols; col += 1) {
+      const x = PADDING_MM + col * view.grid.tileW;
+      lines.push(
+        `M ${x.toFixed(1)} ${PADDING_MM} L ${x.toFixed(1)} ${(PADDING_MM + view.grid.height).toFixed(1)}`
+      );
+    }
+    for (let row = 0; row <= view.grid.rows; row += 1) {
+      const y = PADDING_MM + row * view.grid.tileH;
+      lines.push(
+        `M ${PADDING_MM} ${y.toFixed(1)} L ${(PADDING_MM + view.grid.width).toFixed(1)} ${y.toFixed(1)}`
+      );
+    }
+    return lines.join(" ");
+  }, [view.grid]);
+
+  /** Путь ребра для подсветки. */
+  const highlightPaths = useMemo(() => {
+    const result: { pieceId: string; d: string; kind: "hover" | "selected" | "partner" }[] = [];
+    const add = (pieceId: string, edgeName: string, kind: "hover" | "selected" | "partner") => {
+      const piece = pieces.find((item) => item.id === pieceId);
+      if (!piece) return;
+      const segment = findEdge(piece, edgeName);
+      if (!segment) return;
+      result.push({ pieceId, d: segmentToPathD(segment), kind });
+    };
+    if (hover) add(hover.pieceId, hover.edgeName, "hover");
+    if (hoverPartner) add(hoverPartner.pieceId, hoverPartner.edgeName, "partner");
+    if (selected) add(selected.pieceId, selected.edgeName, "selected");
+    if (selectedPartner) add(selectedPartner.pieceId, selectedPartner.edgeName, "partner");
+    return result;
+  }, [hover, hoverPartner, pieces, selected, selectedPartner]);
+
+  // Рулетка: две точки и расстояние между ними.
+  const measure = useMemo(() => {
+    if (measurePoints.length < 2) return null;
+    const [a, b] = measurePoints;
+    const distance = Math.hypot(b.x - a.x, b.y - a.y);
+    return {
+      a,
+      b,
+      distance,
+      mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 },
+    };
+  }, [measurePoints]);
+
   const viewWidth = view.width + RULER_MM;
   const viewHeight = view.height + RULER_MM;
 
@@ -191,17 +468,29 @@ export function PatternCanvas({
         <button className={btnGhostCls} onClick={fit}>
           Показать целиком
         </button>
-        <span className="text-xs text-ink-3">Колесо мыши — масштаб, тянутая кнопка — сдвиг</span>
+        <button
+          className={btnGhostCls}
+          onClick={() => setTool((current) => (current === "select" ? "measure" : "select"))}
+          aria-pressed={tool === "measure"}
+        >
+          {tool === "measure" ? "Рулетка: включена" : "Рулетка"}
+        </button>
+        <span className="text-xs text-ink-3">
+          {tool === "measure"
+            ? "Клик по двум точкам — расстояние между ними"
+            : "Колесо мыши — масштаб, тянутая кнопка — сдвиг, клик по шву — его пара"}
+        </span>
       </div>
 
       <div
         ref={containerRef}
         className="relative h-[70vh] overflow-hidden rounded-plate border border-hair bg-paper-hi"
-        style={{ cursor: "grab", touchAction: "none" }}
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
+        style={{ cursor: tool === "measure" ? "crosshair" : "grab", touchAction: "none" }}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerUp}
+        onPointerLeave={() => setHover(null)}
       >
         <div
           style={{
@@ -215,6 +504,7 @@ export function PatternCanvas({
           {mode === "sheets" ? (
             <SheetCanvas
               pieces={pieces}
+              showAllowance={showAllowance}
               showDimensions={showDimensions}
               highlightPieces={highlightPieces}
               onSize={handleSheetSize}
@@ -289,6 +579,58 @@ export function PatternCanvas({
                     </g>
                   );
                 })}
+
+                {view.dimensions.length > 0 && (
+                  <g id="dimensions" color="var(--ink-2)">
+                    <path
+                      d={view.dimensionPath}
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth={0.2}
+                    />
+                    {view.dimensionArcs && (
+                      <path
+                        d={view.dimensionArcs}
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth={0.2}
+                      />
+                    )}
+                    {view.dimensions.map((dimension, index) => (
+                      <g key={`dim-${index}`} transform={dimensionLabelTransform(dimension)}>
+                        <text
+                          textAnchor="middle"
+                          dominantBaseline="middle"
+                          fill="currentColor"
+                          fontSize={3.5}
+                        >
+                          {dimension.text}
+                        </text>
+                      </g>
+                    ))}
+                  </g>
+                )}
+
+                {showTileOverlay && (
+                  <g id="tile-overlay" stroke="var(--thread)" strokeWidth={0.3} fill="none">
+                    <path d={tileOverlay} />
+                  </g>
+                )}
+
+                {highlightPaths.length > 0 && (
+                  <g id="edge-highlight" fill="none" strokeLinecap="round">
+                    {highlightPaths.map((path, index) => (
+                      <path
+                        key={`${path.pieceId}-${path.kind}-${index}`}
+                        d={path.d}
+                        stroke={path.kind === "partner" ? "var(--thread)" : "var(--ink)"}
+                        strokeWidth={path.kind === "selected" ? 1.4 : 1}
+                        strokeDasharray={path.kind === "partner" ? "6 2" : undefined}
+                        opacity={path.kind === "hover" ? 0.6 : 1}
+                      />
+                    ))}
+                  </g>
+                )}
               </g>
 
               <g
@@ -303,10 +645,34 @@ export function PatternCanvas({
                     x={item.label.x + RULER_MM}
                     y={viewHeight - item.label.y}
                   >
-                    {`Деталь ${item.piece.pieceNumber} — ${item.piece.name}`}
+                    {pieceLabel(item.piece)}
                   </text>
                 ))}
               </g>
+
+              {measure && (
+                <g id="measure" fill="var(--ink)" stroke="var(--thread)" fontSize={4}>
+                  <line
+                    x1={measure.a.x}
+                    y1={measure.a.y}
+                    x2={measure.b.x}
+                    y2={measure.b.y}
+                    strokeWidth={0.4}
+                    strokeDasharray="4 2"
+                  />
+                  <circle cx={measure.a.x} cy={measure.a.y} r={1.6} stroke="none" />
+                  <circle cx={measure.b.x} cy={measure.b.y} r={1.6} stroke="none" />
+                  <text
+                    x={measure.mid.x}
+                    y={measure.mid.y - 3}
+                    textAnchor="middle"
+                    stroke="none"
+                    fill="var(--ink)"
+                  >
+                    {`${measure.distance.toFixed(1)} мм`}
+                  </text>
+                </g>
+              )}
 
               <g id="rulers" stroke="var(--ink-3)" strokeWidth={0.2} fill="var(--ink-3)">
                 {rulerTicks.map((tick, index) =>
@@ -358,6 +724,15 @@ export function PatternCanvas({
           )}
         </div>
       </div>
+
+      {selected && (
+        <p className="mt-2 text-xs text-ink-3">
+          {`Выбран шов «${selected.edgeName || "без имени"}» — ${selected.lengthMm.toFixed(0)} мм.`}
+          {selectedPartner
+            ? ` Парный шов: деталь «${pieces.find((item) => item.id === selectedPartner.pieceId)?.name ?? ""}», ребро «${selectedPartner.edgeName}».`
+            : " Парного шва в комплекте нет."}
+        </p>
+      )}
     </div>
   );
 }

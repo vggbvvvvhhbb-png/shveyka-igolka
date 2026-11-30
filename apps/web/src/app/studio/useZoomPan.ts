@@ -51,6 +51,13 @@ export type ZoomPan = {
   containerRef: RefObject<HTMLDivElement | null>;
   /** Готовый CSS-трансформ для слоя с чертежом. */
   transform: string;
+  /**
+   * Текущее положение вида: масштаб и смещение.
+   *
+   * Нужно канвасу, чтобы перевести координаты указателя в миллиметры чертежа:
+   * экранные пиксели делятся на масштаб.
+   */
+  view: ViewTransform;
   /** Приблизить. */
   zoomIn: () => void;
   /** Отдалить. */
@@ -170,6 +177,7 @@ export function useZoomPan(contentWidth: number, contentHeight: number): ZoomPan
   return {
     containerRef,
     transform: `translate(${transform.x.toFixed(2)}px, ${transform.y.toFixed(2)}px) scale(${transform.scale})`,
+    view: transform,
     zoomIn: useCallback(() => zoomBy(ZOOM_STEP), [zoomBy]),
     zoomOut: useCallback(() => zoomBy(1 / ZOOM_STEP), [zoomBy]),
     fit,
