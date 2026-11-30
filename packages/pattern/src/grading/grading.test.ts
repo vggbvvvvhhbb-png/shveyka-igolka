@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
-import { gradeScaleById } from "@shveyka/core/pattern/grading";
+import { applyScaleToMeasurements, gradeScaleById } from "@shveyka/core/pattern/grading";
 import { buildPatternSet } from "../build";
 import { gradePattern, sizesByMeasurement } from "./grading";
 
@@ -73,5 +73,23 @@ describe("градация выкройки", () => {
     const sizes = sizesByMeasurement(scale, { waist: 800, hip: 960 });
     expect(sizes.waist).toBe(46);
     expect(sizes.hip).toBe(44);
+  });
+
+  it("книжная шкала Pivnick градует грудь на два дюйма, а талию не трогает", () => {
+    const scale = gradeScaleById("pivnick-1949-ladies");
+    if (!scale) throw new Error("Книжная шкала Pivnick не загрузилась");
+
+    const graded = applyScaleToMeasurements(scale, scale.baseSize, scale.baseSize + 2, {
+      bust: 1016,
+      waist: 760,
+      hip: 960,
+    });
+
+    // Шаг по груди — два дюйма на размер (Pivnick 1949, приложение, стр. 304).
+    expect(graded.bust).toBeCloseTo(1016 + 2 * 50.8, 6);
+    // Шаг по бёдрам — 1¾ дюйма на размер.
+    expect(graded.hip).toBeCloseTo(960 + 2 * 44.45, 6);
+    // Талия: столбцы таблицы расходятся, поэтому шкала её не меняет.
+    expect(graded.waist).toBe(760);
   });
 });

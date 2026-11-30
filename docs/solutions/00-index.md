@@ -43,6 +43,9 @@
 | 38  | [Юбка клиньевая: 4, 6 или 12 клиньев по Pivnick](38-gored-skirt.md)                                        | §8.2 п.2    | `packages/pattern/recipes/gored-skirt` + `pattern/contracts`    |
 | 39  | [Комбинация (слип) по ICS 1926: крой без лекал](39-slip-ics.md)                                            | §8.2 п.6    | `packages/pattern/recipes/slip-ics` + `pattern/contracts`       |
 | 40  | [Инструкция по пошиву: шаги рецепта в PDF с выкройкой](40-sewing-instruction.md)                           | §12.2       | `packages/pattern/export/instruction` + `pattern/contracts`     |
+| 41  | [Шкала градации Pivnick: сверка со сканом и отказ от неподтверждённых шагов](41-pivnick-grade-scale.md)    | §14.4 п.1   | `pattern/grading` + `pattern/data/grade-scales`                 |
+| 42  | [Канвас студии: захват ребра, рулетка и подсветка пары швов](42-canvas-picking-and-measure.md)             | §11         | `packages/pattern/interaction` + `apps/web/studio`              |
+| 43  | [Студия: хранение выкроек, правка параметров и выгрузка вектора](43-studio-persistence-and-export.md)      | §13         | `packages/db/queries/patterns` + `apps/web/api/studio`          |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
