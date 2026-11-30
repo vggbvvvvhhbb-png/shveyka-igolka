@@ -332,6 +332,11 @@ export function checkNotches(pieces: PatternPiece[]): QcIssue[] {
  * По Pivnick (гл. IV): «Usually the minimum sweep for comfort is the width of
  * the hip plus 6 inches». Проверка касается прямых юбок; у круглых размах
  * заведомо больше, поэтому правило для них не применяется.
+ *
+ * Размах считается по **всему изделию**, а не по одной детали: низ
+ * клиньевой юбки собран из N клиньев, и проверка каждого по отдельности
+ * давала бы ложное предупреждение («низ клинья 199 мм, а нужно 1132 мм»),
+ * хотя по изделию в сумме размах нужный.
  */
 export function checkHemMin(
   pieces: PatternPiece[],
@@ -344,24 +349,34 @@ export function checkHemMin(
   }
   const issues: QcIssue[] = [];
   const required = hipMm + HEM_MIN_EXTRA_MM;
-  for (const piece of pieces) {
-    // Низ может состоять из нескольких кусков (после клёша) — считаем их все.
-    const sweep = piece.outline
-      .filter((segment) => segment.name && baseEdgeName(segment.name) === "hem")
-      .reduce((sum, segment) => sum + segmentLength(segment), 0);
-    if (sweep === 0) continue;
-    if (sweep < required) {
-      issues.push({
-        level: "warn",
-        code: "HEM_MIN",
-        human:
-          `Размах низа детали «${piece.name}» — ${sweep.toFixed(0)} мм, ` +
-          `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + 152 мм). ` +
-          `Без шлицы такая юбка будет задирать.`,
-        pieces: [piece.id],
-        source: { book: "Pivnick 1949", page: 32 },
-      });
-    }
+
+  // Детали, у которых есть низ: их низы и образуют размах изделия.
+  const hemPieces = pieces.filter((piece) =>
+    piece.outline.some((segment) => segment.name && baseEdgeName(segment.name) === "hem")
+  );
+  if (hemPieces.length === 0) return [];
+
+  // Низ может состоять из нескольких кусков (после клёша) — считаем их все.
+  const sweep = hemPieces.reduce(
+    (sum, piece) =>
+      sum +
+      piece.outline
+        .filter((segment) => segment.name && baseEdgeName(segment.name) === "hem")
+        .reduce((inner, segment) => inner + segmentLength(segment), 0),
+    0
+  );
+  if (sweep === 0) return [];
+  if (sweep < required) {
+    issues.push({
+      level: "warn",
+      code: "HEM_MIN",
+      human:
+        `Размах низа изделия — ${sweep.toFixed(0)} мм, ` +
+        `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + 152 мм). ` +
+        `Без шлицы такая юбка будет задирать.`,
+      pieces: hemPieces.map((piece) => piece.id),
+      source: { book: "Pivnick 1949", page: 32 },
+    });
   }
   return issues;
 }

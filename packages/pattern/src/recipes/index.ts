@@ -4,6 +4,7 @@ import { adultDrawersRecipe, childDrawersRecipe } from "./drawers-blair";
 import { blairJacketRecipe } from "./blair-jacket";
 import { blairNightgownRecipe } from "./blair-nightgown";
 import { blairWaistRecipe } from "./blair-waist";
+import { goredSkirtRecipe } from "./gored-skirt";
 
 /**
  * Каталог рецептов.
@@ -36,12 +37,24 @@ export {
   buildBlairNightgown,
   BLAIR_NIGHTGOWN_ALLOWANCE,
 } from "./blair-nightgown";
+export {
+  goredSkirtRecipe,
+  buildGoredSkirt,
+  goredCircumferences,
+  goreCount,
+  GORED_SKIRT_ALLOWANCE,
+  GORED_SKIRT_EASE,
+  BOOK_HIP_DEPTH_MM,
+  MINIMUM_SWEEP_MM,
+} from "./gored-skirt";
+export type { GoredCircumferences, GoredSilhouette } from "./gored-skirt";
 
 /** Все рецепты по ключу изделия. */
 export const RECIPES: Record<string, Recipe> = {
   "circle-skirt": circleSkirtRecipe("circle", "circle-skirt"),
   "half-circle-skirt": circleSkirtRecipe("half-circle", "half-circle-skirt"),
   "quarter-circle-skirt": circleSkirtRecipe("quarter-circle", "quarter-circle-skirt"),
+  "gored-skirt": goredSkirtRecipe(),
   "drawers-child": childDrawersRecipe(),
   "drawers-adult": adultDrawersRecipe(),
   waist: blairWaistRecipe,

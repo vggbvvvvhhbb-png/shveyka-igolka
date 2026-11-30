@@ -51,6 +51,11 @@ const SPECIFIC: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
   { pattern: /полукруг|полусолнц/i, garments: ["half-circle-skirt"] },
   { pattern: /солнц/i, garments: ["circle-skirt"] },
   {
+    // Клиньевая юбка: крой задаётся числом клиньев (Pivnick 1949, стр. 88).
+    pattern: /клин/i,
+    garments: ["gored-skirt"],
+  },
+  {
     pattern:
       /детск\w*\s*(?:и\s*)?(?:панталон|штаны|брюк)|(?:панталон|штаны|брюк)\w*\s*(?:для\s*)?детск/i,
     garments: ["drawers-child"],
@@ -69,7 +74,7 @@ const SPECIFIC: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
 const GENERAL: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
   {
     pattern: /юбк|юбочк/i,
-    garments: ["circle-skirt", "half-circle-skirt", "quarter-circle-skirt"],
+    garments: ["circle-skirt", "half-circle-skirt", "quarter-circle-skirt", "gored-skirt"],
   },
   { pattern: /панталон|штаны|брюк|трус/i, garments: ["drawers-adult", "drawers-child"] },
   { pattern: /ночн\w*\s*(?:рубашк|сорочк)|сорочк/i, garments: ["nightgown"] },
@@ -87,6 +92,8 @@ const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
   "circle-skirt": "circle",
   "half-circle-skirt": "half-circle",
   "quarter-circle-skirt": "quarter-circle",
+  // Клиньевая юбка по умолчанию шестиклинная (Pivnick 1949, стр. 88–90).
+  "gored-skirt": "gored-6",
   "drawers-child": "straight",
   "drawers-adult": "straight",
   waist: "straight",

@@ -404,6 +404,16 @@ describe("контролёр: правила книг", () => {
     expect(checkHemMin([straightSkirt(1200)], 980, "straight")).toHaveLength(0);
   });
 
+  it("считает размах низа по всему изделию, а не по одной детали", () => {
+    // Клиньевая юбка: низ собран из шести клиньев по 200 мм. По каждому
+    // клинью отдельно правило ругалось бы, а по изделию размах достаточный.
+    const gores = Array.from({ length: 6 }, (_, index) => ({
+      ...straightSkirt(200),
+      id: `gore-${index + 1}`,
+    }));
+    expect(checkHemMin(gores, 980, "gored-6")).toHaveLength(0);
+  });
+
   it("круглую юбку по размаху низа не проверяет", () => {
     // У круглой юбки размах заведомо больше: правило для прямых фасонов.
     expect(checkHemMin([straightSkirt(600)], 980, "circle")).toHaveLength(0);
