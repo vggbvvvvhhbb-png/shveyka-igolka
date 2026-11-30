@@ -1,4 +1,4 @@
-import type { GarmentId, Recipe } from "@shveyka/core/pattern/contracts";
+import type { Recipe } from "@shveyka/core/pattern/contracts";
 import { circleSkirtRecipe } from "./circle-skirt";
 import { adultDrawersRecipe, childDrawersRecipe } from "./drawers-blair";
 import { blairJacketRecipe } from "./blair-jacket";
@@ -55,7 +55,7 @@ export const RECIPES: Record<string, Recipe> = {
  * Если рецепта нет — значит изделие ещё не доведено до качества. Это честный
  * отказ: лучше сказать «нет рецепта», чем построить кое-что.
  */
-export function recipeFor(garment: GarmentId): Recipe {
+export function recipeFor(garment: string): Recipe {
   const recipe = RECIPES[garment];
   if (!recipe) {
     throw new Error(`Для изделия «${garment}» в каталоге нет рецепта построения.`);
