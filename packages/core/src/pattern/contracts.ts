@@ -1,5 +1,12 @@
 import { z } from "zod";
 import type { GarmentType } from "../calculator/cutting";
+import type { ProjectStep } from "../schemas/knowledge";
+
+/**
+ * Шаг пошива переиспользуется из каталога проектов: формат один и тот же, чтобы
+ * шаги рецепта и шаги проекта читались одним кодом.
+ */
+export type { ProjectStep };
 
 /**
  * Контракты данных студии выкроек.
@@ -586,4 +593,12 @@ export interface Recipe {
   sizeLimits?: SizeLimits;
   /** Откуда взят алгоритм. */
   source?: { book: string; chapter: string; page: number };
+  /**
+   * Шаги пошива: порядок сборки и книжные приёмы.
+   *
+   * Формат — тот же `ProjectStep`, что и у проектов каталога, поэтому шаги
+   * рецепта и шаги проекта читаются одним кодом. Инструкция печатается
+   * отдельными страницами в PDF с выкройкой.
+   */
+  steps?: ProjectStep[];
 }

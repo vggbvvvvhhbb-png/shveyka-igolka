@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { DesignSpecSchema } from "@shveyka/core/pattern/contracts";
 import { parsePatternFormat } from "@shveyka/core/pattern/format";
 import { getDbSingleton, queries } from "@shveyka/db";
-import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import { buildPatternSet, MissingMeasurementsError, RECIPES } from "@shveyka/pattern";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
 import { savePrintJobPdf } from "@/lib/printJobs";
 
@@ -78,6 +78,8 @@ export async function POST(request: Request) {
       format,
       mirror,
       title: title ?? "Выкройка",
+      // Инструкция по пошиву едет вместе с выкройкой: в Telegram файл один.
+      steps: RECIPES[spec.data.garment]?.steps,
     });
 
     const db = getDbSingleton();

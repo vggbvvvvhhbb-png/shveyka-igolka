@@ -3,6 +3,7 @@ import { parsePatternFormat } from "@shveyka/core/pattern/format";
 import { runStudio } from "@shveyka/agents";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
+import { RECIPES } from "@shveyka/pattern";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { clientIp, limitRequest } from "@/lib/guard";
 import { studioPdfs } from "@/lib/studioCache";
@@ -134,6 +135,9 @@ export async function POST(request: Request): Promise<Response> {
           format,
           mirror,
           title: title ?? "Выкройка",
+          // Инструкция по пошиву печатается вместе с выкройкой: отдельный
+          // файл человек потеряет, а шаги нужны сразу после раскроя.
+          steps: RECIPES[spec.data.garment]?.steps,
         });
 
         const filename = `vykroyka-${spec.data.garment}.pdf`;

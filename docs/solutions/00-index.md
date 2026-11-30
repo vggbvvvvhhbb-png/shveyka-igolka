@@ -42,6 +42,7 @@
 | 37  | [Агент «Учитель»: поиск по книгам и честные цитаты](37-book-teacher-agent.md)                              | §10.1       | `pattern/bookSearch` + `packages/agents` + `packages/db`        |
 | 38  | [Юбка клиньевая: 4, 6 или 12 клиньев по Pivnick](38-gored-skirt.md)                                        | §8.2 п.2    | `packages/pattern/recipes/gored-skirt` + `pattern/contracts`    |
 | 39  | [Комбинация (слип) по ICS 1926: крой без лекал](39-slip-ics.md)                                            | §8.2 п.6    | `packages/pattern/recipes/slip-ics` + `pattern/contracts`       |
+| 40  | [Инструкция по пошиву: шаги рецепта в PDF с выкройкой](40-sewing-instruction.md)                           | §12.2       | `packages/pattern/export/instruction` + `pattern/contracts`     |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в

@@ -1,4 +1,4 @@
-import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import type { PatternPiece, ProjectStep } from "@shveyka/core/pattern/contracts";
 import type { PatternFormat } from "@shveyka/core/pattern/format";
 import { DEFAULT_PATTERN_FORMAT } from "@shveyka/core/pattern/format";
 import {
@@ -31,6 +31,7 @@ import {
 import { findSeamCrossings, neighboursOf, type SheetNeighbours } from "../print/seamless";
 import { pieceDimensions, type Dimension } from "./dimensions";
 import { registerPdfFonts, type PdfFonts } from "./font";
+import { drawInstructionPages } from "./instruction";
 import { layoutForPrint, type PlacedPiece } from "./layout";
 import { pieceAllowance, pieceLabel } from "./svg";
 
@@ -161,6 +162,14 @@ export type BuildPdfInput = {
    * только форма деталей.
    */
   mirror?: boolean;
+  /**
+   * Шаги пошиву: печатаются отдельными страницами перед калибровочным
+   * квадратом.
+   *
+   * Квадрат остаётся последней страницей: его проверяют первым, перед кроем
+   * ткани, а инструкцию читают уже потом.
+   */
+  steps?: ProjectStep[];
 };
 
 /** Что получилось напечатать. */
@@ -217,6 +226,16 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
     tilePages = drawA0(pdf, fonts, sheetPieces, sheet);
   } else {
     tilePages = drawProjector(pdf, fonts, sheetPieces, sheet);
+  }
+
+  // Инструкция по пошиву — перед калибровочным квадратом: квадрат остаётся
+  // последней страницей, его проверяют первым.
+  if (input.steps?.length) {
+    drawInstructionPages(pdf, fonts, input.steps, {
+      pageWidthPt: A4.w * PT_PER_MM,
+      pageHeightPt: A4.h * PT_PER_MM,
+      marginPt: PAGE_MARGIN_MM * PT_PER_MM,
+    });
   }
 
   drawCalibrationPage(pdf, fonts);
