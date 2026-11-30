@@ -1,0 +1,209 @@
+import { describe, expect, it, vi } from "vitest";
+import type { ChatTurn } from "@shveyka/core/ai/llm";
+import type { Source } from "@shveyka/core/ai/source";
+import { runRedThread, type RedThreadDeps, type RedThreadInput } from "./red-thread";
+
+/**
+ * Проверки «красной нити».
+ *
+ * Сети здесь нет: и поиск, и модель подставлены. Проверяется главное —
+ * миллиметры в программе появились из мерок человека, а не из ответа модели,
+ * и что неудача возвращается честно, без исключения наружу.
+ */
+
+/** Мерки человека для тестов, миллиметры. */
+const measurements: Record<string, number> = {
+  waist: 800,
+  hip: 980,
+  bust: 900,
+  waistToKnee: 1050,
+};
+
+/** Замысел человека. */
+const intent = "Хочу юбку чуть ниже колена, с расклешем";
+
+/** Корректный план: архетип и правила, ни одного миллиметра. */
+const VALID_PLAN = {
+  garmentLabel: "Юбка-миди с расклешем",
+  intent,
+  parts: [
+    {
+      id: "skirt",
+      role: "Юбка",
+      archetype: "flare-panel",
+      params: {
+        topWidthMm: {
+          kind: "measurement",
+          of: "waist",
+          plusProfile: { profile: "classic", slot: "waist" },
+        },
+        lengthMm: { kind: "measurement", of: "waistToKnee" },
+        flareMm: { kind: "ratio", of: "waist", value: 1.5 },
+      },
+      seamAllowanceMm: 10,
+      cutCount: 1,
+      onFold: true,
+    },
+  ],
+  notes: "Юбка по талии с расклешем.",
+};
+
+/** Ответ модели: JSON в блоке ``` — как отвечают живые модели. */
+function answerWithPlan(plan: unknown = VALID_PLAN): string {
+  return `Вот план:\n\`\`\`json\n${JSON.stringify(plan)}\n\`\`\``;
+}
+
+/** Источники из поиска. */
+const sources: Source[] = [
+  {
+    title: "Как построить юбку с расклешем",
+    url: "https://example.com/skirt",
+    snippet: "Ширина верха — половина талии плюс свобода, низ — в полтора раза шире.",
+  },
+  {
+    title: "Расклешение: правила и пропорции",
+    url: "https://example.org/flare",
+    snippet: "Расклешение считают от ширины верха, а не от обхвата.",
+  },
+];
+
+/** Запуск с подставными зависимостями. */
+function run(deps: RedThreadDeps, input: Partial<RedThreadInput> = {}) {
+  return runRedThread(
+    { intent, measurements, ...input },
+    {
+      search: async () => sources,
+      ...deps,
+    }
+  );
+}
+
+describe("красная нить: от замысла к выкройке", () => {
+  it("собирает выкройку и считает миллиметры из мерок", async () => {
+    const result = await run({ analyze: async () => answerWithPlan() });
+
+    expect(result.failure).toBeNull();
+    expect(result.pattern).not.toBeNull();
+    expect(result.pattern?.pieces.length).toBe(1);
+    expect(result.plan?.parts[0].archetype).toBe("flare-panel");
+
+    // Миллиметры в программе посчитаны кодом: талия 800 плюс классическая
+    // свобода 40, длина — мерка, расклешение — доля 1,5 от талии.
+    const part = result.program?.parts[0];
+    expect(part?.params.topWidthMm).toBe(840);
+    expect(part?.params.lengthMm).toBe(1050);
+    expect(part?.params.flareMm).toBe(1200);
+
+    // Правило осталось рядом с числом: человек может проверить.
+    expect(part?.bindings.topWidthMm).toEqual({
+      kind: "measurement",
+      of: "waist",
+      plusProfile: { profile: "classic", slot: "waist" },
+    });
+  });
+
+  it("показывает ход работы в трассе", async () => {
+    const events: string[] = [];
+    const result = await run({
+      analyze: async () => answerWithPlan(),
+      onEvent: (event) => events.push(event.t),
+    });
+
+    expect(result.trace.length).toBeGreaterThan(0);
+    expect(events).toContain("plan");
+    expect(events).toContain("tool");
+    expect(events).toContain("artifact");
+    expect(events).toContain("done");
+    // Агенты в трассе — те, кто ведёт работу.
+    const agents: string[] = [];
+    for (const event of result.trace) {
+      if (event.t === "plan" || event.t === "tool") agents.push(event.agent);
+    }
+    expect(agents).toContain("Исследователь");
+    expect(agents).toContain("Конструктор");
+  });
+
+  it("честно признаёт неудачу, когда модель ответила мусором", async () => {
+    const result = await run({ analyze: async () => "не знаю, как это сделать" });
+
+    expect(result.failure).not.toBeNull();
+    expect(result.pattern).toBeNull();
+    expect(result.program).toBeNull();
+    const errors = result.trace.filter((event) => event.t === "error");
+    expect(errors.length).toBe(1);
+  });
+
+  it("не пропускает долю вне диапазона и объясняет почему", async () => {
+    const badPlan = {
+      ...VALID_PLAN,
+      parts: [
+        {
+          ...VALID_PLAN.parts[0],
+          params: {
+            ...VALID_PLAN.parts[0].params,
+            flareMm: { kind: "ratio", of: "waist", value: 9 },
+          },
+        },
+      ],
+    };
+
+    const result = await run({ analyze: async () => answerWithPlan(badPlan) });
+
+    expect(result.failure).not.toBeNull();
+    expect(result.failure).toContain("вне диапазона");
+    expect(result.pattern).toBeNull();
+  });
+
+  it("кладёт найденные источники в программу", async () => {
+    const search = vi.fn(async () => sources);
+    const result = await run({ search, analyze: async () => answerWithPlan() });
+
+    expect(search).toHaveBeenCalledTimes(2);
+    expect(result.program?.provenance.sources.length).toBe(2);
+    expect(result.program?.provenance.sources[0].title).toBe(sources[0].title);
+  });
+
+  it("идёт дальше, когда поиск недоступен", async () => {
+    const search = vi.fn(async () => {
+      throw new Error("Ключ поиска не настроен");
+    });
+    const result = await run({ search, analyze: async () => answerWithPlan() });
+
+    expect(result.failure).toBeNull();
+    expect(result.pattern).not.toBeNull();
+    expect(result.program?.provenance.sources.length).toBe(0);
+    // Человек видит, что источников не было.
+    expect(result.trace.some((event) => event.t === "notice")).toBe(true);
+  });
+
+  it("повторяет запрос с подсказкой, когда первый ответ сломан", async () => {
+    const requests: ChatTurn[][] = [];
+    let call = 0;
+    const result = await run({
+      analyze: async (messages: ChatTurn[]) => {
+        requests.push(messages);
+        call += 1;
+        return call === 1 ? "простите, JSON забыл" : answerWithPlan();
+      },
+    });
+
+    expect(requests.length).toBe(2);
+    // Во втором запросе есть и прежний промпт, и объяснение, что не так.
+    expect(requests[1].length).toBeGreaterThan(requests[0].length);
+    const last = requests[1][requests[1].length - 1];
+    expect(last.role).toBe("user");
+    expect(last.content).toContain("не подошёл");
+    expect(result.failure).toBeNull();
+    expect(result.pattern).not.toBeNull();
+  });
+
+  it("пропускает ошибку провайдера наружу: маршрут вернёт 502", async () => {
+    await expect(
+      run({
+        analyze: async () => {
+          throw new Error("Ключ LLM-провайдера не настроен");
+        },
+      })
+    ).rejects.toThrow("Ключ LLM-провайдера не настроен");
+  });
+});

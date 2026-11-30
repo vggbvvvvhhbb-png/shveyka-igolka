@@ -14,6 +14,7 @@ import {
 import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
+import { IntentClient } from "./intent-client";
 import { PatternCanvas, type CanvasMode } from "./PatternCanvas";
 import { studioMeasurements, studioSpec, TORSO_GARMENTS } from "./studio-spec";
 import { TraceChat } from "./TraceChat";
@@ -314,6 +315,8 @@ export function StudioClient() {
 
   return (
     <div className="space-y-6">
+      <IntentClient />
+
       <Card title="Что шьём">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField

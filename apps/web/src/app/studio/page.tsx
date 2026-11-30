@@ -18,7 +18,7 @@ export default function StudioPage() {
   return (
     <PageShell
       title="Студия выкроек"
-      subtitle="Мерки → чертёж → PDF для печати в масштабе 1:1"
+      subtitle="Своими словами или по меркам → чертёж → PDF для печати в масштабе 1:1"
       latin="Officina · Patternum"
     >
       <StudioClient />

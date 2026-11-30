@@ -1,0 +1,453 @@
+import { z } from "zod";
+import { extractJson } from "@shveyka/core";
+import { chat, modelChain, type ChatTurn } from "@shveyka/core/ai/llm";
+import { dedupeSources, exaSearch } from "@shveyka/core/ai/exa";
+import type { Source } from "@shveyka/core/ai/source";
+import { FIT_PROFILES } from "@shveyka/core/pattern/archetypes";
+import {
+  DesignSpecSchema,
+  EaseProfileSchema,
+  type DesignSpec,
+  type PatternPiece,
+  type PatternSet,
+  type QcReport,
+  type Trace,
+} from "@shveyka/core/pattern/contracts";
+import {
+  compilePlan,
+  DraftingPlanSchema,
+  type CompileIssue,
+  type DraftingPlan,
+  type DraftingProgram,
+} from "@shveyka/core/pattern/program";
+import { runProgram } from "@shveyka/pattern";
+import { CONTROLLER_AGENT, CONSTRUCTOR_AGENT } from "./orchestrator";
+import { buildRedThreadMessages, buildRedThreadRepairMessages } from "./red-thread-prompt";
+
+/**
+ * «Красная нить»: путь от замысла человека к его собственной выкройке.
+ *
+ * Конвейер состоит из пяти шагов, и каждый из них виден человеку в трассе:
+ *
+ * 1. ИССЛЕДОВАНИЕ — два запроса в поиск по замыслу. Если поиск недоступен,
+ *    конвейер идёт дальше без источников: отсутствие интернета не должно
+ *    отменять выкройку.
+ * 2. АНАЛИЗ — модель получает замысел, мерки человека, каталог архетипов и
+ *    правила и отвечает планом построения.
+ * 3. РАЗБОР — ответ проверяется схемой `DraftingPlanSchema`. Один повтор с
+ *    текстом ошибок; если и он не подошёл — честная неудача.
+ * 4. КОМПИЛЯЦИЯ — код считает миллиметры из мерок, профилей свободы и
+ *    долей и проверяет всё. Один повтор модели с текстом замечаний.
+ * 5. ПОСТРОЕНИЕ — детали строятся по программе, затем их проверяет
+ *    контролёр.
+ *
+ * Главное свойство конвейера: миллиметры в чертёж попадают только из мерок
+ * конкретного человека. Модель выбирает архетип и правила, компилятор
+ * «обвязывает» её совет и отсекает то, что не сошлось.
+ */
+
+/** Имя агента-исследователя в трассе. */
+export const RESEARCHER_AGENT = "Исследователь";
+
+/** Сколько источников уходит в промпт и в программу. */
+export const MAX_SOURCES = 5;
+
+/** Сколько результатов берём из одного поискового запроса. */
+const RESULTS_PER_QUERY = 3;
+
+/** Профиль свободы: сколько ткани добавляем к меркам человека. */
+export type RedThreadEaseProfile = z.infer<typeof EaseProfileSchema>;
+
+/** Что человек рассказал о своём изделии. */
+export type RedThreadInput = {
+  /** Замысел своими словами: «хочу юбку в пол с оборками». */
+  intent: string;
+  /** Мерки человека, миллиметры. */
+  measurements: Record<string, number>;
+  /** Параметры изделия, если человек назвал их сам. */
+  spec?: Partial<DesignSpec>;
+  /** Профиль свободы: сколько ткани добавляем к меркам. */
+  easeProfile?: RedThreadEaseProfile;
+};
+
+/** Что можно подменить при запуске — для тестов без сети. */
+export type RedThreadDeps = {
+  /** Поиск в интернете: по умолчанию Exa. */
+  search?: (query: string, options?: { numResults?: number }) => Promise<Source[]>;
+  /** Модель: по умолчанию рассуждающая цепочка. */
+  analyze?: (messages: ChatTurn[]) => Promise<string>;
+  /**
+   * Публикация готового файла: адрес и число страниц для события «готово».
+   *
+   * Сам конвейер файл не собирает: PDF требует серверных шрифтов, и этим
+   * занимается веб. Без этой зависимости событие «готово» всё равно будет в
+   * трассе, но без адреса файла.
+   */
+  publish?: (
+    pieces: PatternPiece[],
+    context: { garmentLabel: string }
+  ) => Promise<{ pdfUrl: string; pages: number }>;
+  /** Куда отправлять события по мере появления. */
+  onEvent?: (event: Trace) => void;
+};
+
+/** Что получилось. */
+export type RedThreadResult = {
+  /** Готовая выкройка; `null`, если конвейер не дошёл до построения. */
+  pattern: PatternSet | null;
+  /** План: что придумала модель. */
+  plan: DraftingPlan | null;
+  /** Программа: план, пересчитанный в миллиметры. */
+  program: DraftingProgram | null;
+  /** События трассы. */
+  trace: Trace[];
+  /** Что не получилось, если не получилось. */
+  failure: string | null;
+};
+
+/** Запросы в поиск: по-английски и по-русски. */
+function searchQueries(intent: string): string[] {
+  return [`${intent} pattern drafting`, `${intent} как построить выкройку`];
+}
+
+/**
+ * Модель по умолчанию: рассуждающая цепочка.
+ *
+ * Ответ нужен строгий и структурный, поэтому берём назначение «reason».
+ */
+async function defaultAnalyze(messages: ChatTurn[]): Promise<string> {
+  const result = await chat({
+    messages,
+    models: modelChain("reason"),
+    modelKind: "reason",
+    temperature: 0.2,
+    maxTokens: 2000,
+    provider: "red-thread",
+  });
+  return result.text;
+}
+
+/**
+ * Описание ошибки схемы по-русски.
+ *
+ * Текст уходит обратно в модель, поэтому он должен быть понятен и ей: что
+ * не так и в каком поле.
+ */
+function issueText(issue: z.ZodIssue): string {
+  switch (issue.code) {
+    case "invalid_type":
+      return `ожидается ${issue.expected}, получено ${issue.received}`;
+    case "invalid_enum_value":
+      return `значение не из списка: ${issue.options.join(", ")}`;
+    case "too_small":
+      if (issue.type === "array") {
+        return `в списке меньше элементов, чем нужно (минимум ${issue.minimum})`;
+      }
+      if (issue.type === "string") {
+        return `строка короче, чем нужно (минимум ${issue.minimum} символов)`;
+      }
+      return `значение меньше минимума (${issue.minimum})`;
+    case "too_big":
+      if (issue.type === "array") {
+        return `в списке больше элементов, чем нужно (максимум ${issue.maximum})`;
+      }
+      if (issue.type === "string") {
+        return `строка длиннее, чем нужно (максимум ${issue.maximum} символов)`;
+      }
+      return `значение больше максимума (${issue.maximum})`;
+    case "unrecognized_keys":
+      return `лишние поля: ${issue.keys.join(", ")}`;
+    case "invalid_literal":
+      return `ожидается значение ${String(issue.expected)}`;
+    case "invalid_union":
+      return "значение не подходит ни одному из вариантов";
+    default:
+      return issue.message;
+  }
+}
+
+/** Разбор ответа модели: план и список претензий к нему. */
+function parsePlan(text: string): { plan: DraftingPlan | null; problems: string[] } {
+  const raw = extractJson(text);
+  if (raw === null) {
+    return { plan: null, problems: ["в ответе нет объекта JSON"] };
+  }
+  const parsed = DraftingPlanSchema.safeParse(raw);
+  if (parsed.success) {
+    return { plan: parsed.data, problems: [] };
+  }
+  const problems = parsed.error.issues.map((issue) => {
+    const path = issue.path.join(".");
+    return path ? `${path}: ${issueText(issue)}` : issueText(issue);
+  });
+  return { plan: null, problems };
+}
+
+/** Замечания компилятора — коротким списком для модели и для человека. */
+function issueList(issues: CompileIssue[]): string[] {
+  return issues.map((issue) => {
+    const where = issue.param ? `${issue.partId}.${issue.param}` : issue.partId;
+    return `${where}: ${issue.message}`;
+  });
+}
+
+/**
+ * Спецификация изделия для программы.
+ *
+ * Изделие всегда «по замыслу»: у него нет рецепта в каталоге, и строит его
+ * программа. Остальные поля — разумные значения по умолчанию; то, что человек
+ * назвал сам, накладывается поверх.
+ */
+export function buildRedThreadSpec(input: RedThreadInput, label: string): DesignSpec {
+  const base: DesignSpec = {
+    garment: "custom",
+    customLabel: label,
+    silhouette: "straight",
+    waistFinish: "none",
+    dartPlacement: "none",
+    sleeve: "none",
+    collar: "none",
+    closure: "none",
+    lengthMm: 600,
+    easeProfile: input.easeProfile ?? "classic",
+    seamAllowanceMm: 10,
+  };
+  const merged: DesignSpec = { ...base, ...(input.spec ?? {}) };
+  // Каталожные изделия здесь не участвуют: программа всегда строится по замыслу.
+  merged.garment = "custom";
+  merged.customLabel = input.spec?.customLabel ?? label;
+  return merged;
+}
+
+/**
+ * Прогоняет «красную нить»: замысел и мерки → своя выкройка.
+ *
+ * Конвейер не бросает исключений из-за ответа модели: неудача возвращается
+ * в `failure` и в трассу. Ошибки провайдера (нет ключа, сеть) наоборот
+ * проходят наружу — их разбирает вызывающий код.
+ */
+export async function runRedThread(
+  input: RedThreadInput,
+  deps: RedThreadDeps = {}
+): Promise<RedThreadResult> {
+  const trace: Trace[] = [];
+  const emit = (event: Trace) => {
+    trace.push(event);
+    deps.onEvent?.(event);
+  };
+
+  const search = deps.search ?? exaSearch;
+  const analyze = deps.analyze ?? defaultAnalyze;
+  const intent = input.intent.trim();
+  const measurements = input.measurements;
+
+  // ── Шаг 1: исследование ────────────────────────────────────────────────
+  const queries = searchQueries(intent);
+  emit({
+    t: "plan",
+    agent: RESEARCHER_AGENT,
+    steps: [`Ищу, как строят «${intent}»`, `Запросов: ${queries.length}`],
+  });
+
+  const found: Source[] = [];
+  let searchFailed = false;
+  for (const query of queries) {
+    emit({ t: "tool", agent: RESEARCHER_AGENT, name: "search/exa", args: { query } });
+    try {
+      const results = await search(query, { numResults: RESULTS_PER_QUERY });
+      found.push(...results);
+    } catch (err) {
+      searchFailed = true;
+      console.warn("[red-thread] поиск не ответил", {
+        name: err instanceof Error ? err.name : "unknown",
+      });
+    }
+  }
+  const sources = dedupeSources(found, MAX_SOURCES);
+  if (searchFailed && sources.length === 0) {
+    emit({
+      t: "notice",
+      agent: RESEARCHER_AGENT,
+      message: "Поиск в интернете недоступен — строю по каталогу архетипов и вашим меркам.",
+    });
+  }
+
+  // ── Шаг 2: анализ ───────────────────────────────────────────────────────
+  emit({
+    t: "plan",
+    agent: CONSTRUCTOR_AGENT,
+    steps: [
+      `Составляю план построения: ${Object.keys(measurements).length} мерок`,
+      "Выбираю архетипы и правила; миллиметры считает код",
+    ],
+  });
+  emit({
+    t: "tool",
+    agent: CONSTRUCTOR_AGENT,
+    name: "pattern/plan",
+    args: { intent, sources: sources.length },
+  });
+
+  const messages = buildRedThreadMessages({ intent, measurements, sources });
+
+  // ── Шаг 3: разбор ответа ────────────────────────────────────────────────
+  let lastAnswer = "";
+  let problems: string[] = [];
+  let plan: DraftingPlan | null = null;
+
+  for (let attempt = 0; attempt < 2 && !plan; attempt += 1) {
+    const request =
+      attempt === 0 ? messages : buildRedThreadRepairMessages(messages, problems, lastAnswer);
+    let answer: string;
+    try {
+      answer = await analyze(request);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "Модель не ответила.";
+      emit({ t: "error", message: `Модель не ответила: ${reason}` });
+      throw err;
+    }
+    lastAnswer = answer;
+    const parsed = parsePlan(answer);
+    plan = parsed.plan;
+    problems = parsed.problems;
+  }
+
+  if (!plan) {
+    const failure = `Не удалось получить план построения: ${problems.join("; ")}`;
+    emit({ t: "error", message: failure });
+    return { pattern: null, plan: null, program: null, trace, failure };
+  }
+
+  // ── Шаг 4: компиляция ───────────────────────────────────────────────────
+  emit({
+    t: "tool",
+    agent: CONSTRUCTOR_AGENT,
+    name: "pattern/compile",
+    args: { parts: plan.parts.length, profiles: Object.keys(FIT_PROFILES) },
+  });
+
+  const context = { measurements, profiles: FIT_PROFILES };
+  // Источники и заметка модели едут вместе с программой: по ним человек
+  // видит, на чём стоял чертёж.
+  const provenance = {
+    sources: sources.map((source) => ({
+      title: source.title,
+      url: source.url,
+      ...(source.snippet ? { snippet: source.snippet } : {}),
+    })),
+    ...(plan.notes ? { notes: plan.notes } : {}),
+  };
+  let program: DraftingProgram | null = null;
+  let compileIssues: CompileIssue[] = [];
+
+  const first = compilePlan(plan, context, provenance);
+  if (first.ok) {
+    program = first.program;
+  } else {
+    compileIssues = first.issues;
+    // Один повтор модели с замечаниями компилятора: чаще всего дело в одной
+    // доле или в имени мерки, и подсказка это исправляет.
+    const complaints = issueList(compileIssues);
+    const request = buildRedThreadRepairMessages(messages, complaints, lastAnswer);
+    let answer: string;
+    try {
+      answer = await analyze(request);
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : "Модель не ответила.";
+      emit({ t: "error", message: `Модель не ответила: ${reason}` });
+      throw err;
+    }
+    lastAnswer = answer;
+    const repaired = parsePlan(answer);
+    if (repaired.plan) {
+      const second = compilePlan(repaired.plan, context, provenance);
+      if (second.ok) {
+        program = second.program;
+        plan = repaired.plan;
+      } else {
+        compileIssues = second.issues;
+      }
+    }
+  }
+
+  if (!program) {
+    const failure = `Не удалось посчитать выкройку: ${issueList(compileIssues).join("; ")}`;
+    emit({ t: "error", message: failure });
+    return { pattern: null, plan, program: null, trace, failure };
+  }
+
+  // ── Шаг 5: построение ───────────────────────────────────────────────────
+  let spec: DesignSpec;
+  try {
+    spec = DesignSpecSchema.parse(buildRedThreadSpec(input, plan.garmentLabel));
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Параметры изделия не проходят проверку.";
+    const failure = `Не удалось собрать спецификацию изделия: ${reason}`;
+    emit({ t: "error", message: failure });
+    return { pattern: null, plan, program, trace, failure };
+  }
+
+  let pieces: PatternPiece[];
+  let qc: QcReport;
+  try {
+    const built = runProgram(program, { spec, measurements });
+    pieces = built.pieces;
+    qc = built.qc;
+  } catch (err) {
+    const reason = err instanceof Error ? err.message : "Детали не собрались.";
+    const failure = `Не удалось построить детали: ${reason}`;
+    emit({ t: "error", message: failure });
+    return { pattern: null, plan, program, trace, failure };
+  }
+
+  const patternId = "red-thread";
+  const pattern: PatternSet = {
+    id: patternId,
+    spec,
+    measurementSetId: "measurements",
+    pieces,
+    version: 1,
+    qc,
+  };
+
+  emit({
+    t: "artifact",
+    patternId,
+    version: 1,
+    diff: {
+      fromVersion: 0,
+      toVersion: 1,
+      changedPieces: pieces.map((piece) => piece.id),
+      summary: `Собрана выкройка: ${pieces.length} деталей`,
+    },
+  });
+
+  emit({
+    t: "tool",
+    agent: CONTROLLER_AGENT,
+    name: "qc/check",
+    args: { pieces: pieces.length, issues: qc.issues.length },
+  });
+
+  for (const issue of qc.issues) {
+    emit({
+      t: "qc",
+      level: issue.level,
+      code: issue.code,
+      human: issue.human,
+      pieces: issue.pieces,
+    });
+  }
+
+  let pdfUrl = "";
+  let pages = 0;
+  if (deps.publish) {
+    const published = await deps.publish(pieces, { garmentLabel: plan.garmentLabel });
+    pdfUrl = published.pdfUrl;
+    pages = published.pages;
+  }
+
+  emit({ t: "done", pdfUrl, pages, spec });
+
+  return { pattern, plan, program, trace, failure: null };
+}
