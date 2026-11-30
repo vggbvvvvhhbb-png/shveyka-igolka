@@ -25,14 +25,20 @@ import { IN } from "@shveyka/core/pattern/units";
  * - Pivnick, стр. 89: вытачки обычной юбки в клиньях не выкраиваются; их
  *   припуск делится между швами клиньев, причём из передних панелей берут не
  *   больше ширины передней вытачки.
- * - Pivnick, стр. 88–90 (шесть клиньев): верхняя линия A—E и нижняя C—G
- *   делятся на равные части (L, M, N сверху; O, P, Q снизу), швы клиньев идут
- *   L—O, M—P, N—Q; глубина бедра — 7 дюймов («measure down 7 inches (the hip
- *   depth)»); точки талии с отложенными вытачками (R, S у L; U, V у N; X, Y у
- *   M) соединяются с точкой бедра отрезками.
- * - Pivnick, стр. 91–92 (двенадцать клиньев): верх и низ делятся на 6 равных
- *   частей, а сумму трёх вытачек (передняя L—M, боковая B—F, задняя K—I)
- *   делят на 6.
+ * - Pivnick, стр. 88–89 (шесть клиньев): верхняя линия A—E делится на шестые
+ *   доли — 1/6, 2/6, 2/6, 1/6 (шаги 2–5: «compute 1/6 of the length», «Line N-E
+ *   should now measure 1/6»), нижняя C—G делится так же («Divide the bottom
+ *   line, C-G, in the same way»), швы клиньев идут L—O, M—P, N—Q.
+ * - Pivnick, стр. 90: глубина бедра — 7 дюймов («From point L on the line L-O,
+ *   measure down 7 inches (the hip depth)»); точки талии с отложенными
+ *   вытачками (R, S у L; U, V у N; X, Y у M) соединяются с точкой бедра
+ *   отрезками («Draw lines from point R to point T, and from point S to point
+ *   T»).
+ * - Pivnick, стр. 91–92 (двенадцать клиньев): «Divide the top line, A-E, and the
+ *   bottom line, C-G, into six equal parts», а сумму трёх вытачек (передняя
+ *   L—M, боковая B—F, задняя K—I) складывают и делят на 6: «Add the front dart,
+ *   L-M, the side dart, B-F, and the back dart, K-I, together... Divide the total
+ *   amount of the darts into six equal parts».
  * - Pivnick, стр. 32: «the minimum sweep for comfort is the width of the hip
  *   plus 6 inches» — минимальный размах низа.
  * - Zeisler, стр. 56: та же мысль иначе — «This point is the hip line 7 inches
@@ -42,6 +48,9 @@ import { IN } from "@shveyka/core/pattern/units";
  *   ½ дюйма; «Adding the front and side waist line measurements we get 9
  *   inches. This plus the back gore gathered to four inches, gives 13 inches for
  *   half of the waist measurement» — арифметика книги: 9 + 4 = 13.
+ *
+ * Все цитаты выше сверены со сканами книг (Archive.org, печатные страницы
+ * 32, 88–92 у Pivnick и 56–58 у Zeisler), а не только с OCR-текстом.
  *
  * ## Как построен клин
  *
@@ -59,10 +68,12 @@ import { IN } from "@shveyka/core/pattern/units";
  *   по линии бедра и по талии. Делёж суммы вытачек между швами (Pivnick,
  *   стр. 89) в коде нет: без основы считать не от чего, а делить поровну и так
  *   выходит — все клинья одинаковые.
- * - **Клинья одинаковые.** Pivnick делит верх и низ на равные части
- *   (стр. 88–90), Zeisler — на неравные (передний клин на сгибе 4½″, боковой
- *   4½″, задний на сгибе 4″, стр. 56). Здесь принят крой Pivnick: N равных
- *   клиньев, каждый кроится отдельно и сшивается с соседями.
+ * - **Клинья одинаковые.** В книге деление своё у каждого варианта: у Pivnick
+ *   для шести клиньев верхняя линия делится на шестые доли 1/6, 2/6, 2/6, 1/6
+ *   (стр. 88–89), для двенадцати — на шесть равных частей (стр. 91); у Zeisler
+ *   клины неравные (передний клин на сгибе 4½″, боковой 4½″, задний на сгибе
+ *   4″, стр. 56). Здесь принят ровный крой: N равных клиньев, каждый кроится
+ *   отдельно и сшивается с соседями.
  * - **Современных прибавок в книге нет** — там фигура была в корсете, а ткань
  *   без эластана. Прибавки задаются профилем свободы, как и в круглой юбке.
  */
@@ -223,10 +234,14 @@ export function goredCircumferences(
   // hip plus 6 inches». Правило действует, только когда известен обхват
   // бёдер: без него размах считать не от чего.
   //
-  // Раскладка низа у Zeisler (стр. 58: низ 2¼ ярда, по 20 дюймов в переднем и
-  // заднем клинах и по 10 в боковых) в OCR не сходится: сумма частей не равна
-  // размаху, поэтому в коде эти числа не используются.
-  // TODO verify: page 58
+  // Раскладка низа у Zeisler (стр. 58) проверена по скану: книга пишет «The
+  // bottom of the skirt is 2¼ yards wide, there being 20 inches each in front
+  // and back gores, both of which are laid on folds, and 10 inches in each of
+  // the side gores... This gives us a total of 80 inches». Сама арифметика
+  // книги не сходится: четыре лекала в сумме дают 60 дюймов (20 + 20 + 10 + 10),
+  // а с учётом лекал на сгибе — 100, и ни то ни другое не равно заявленным 80.
+  // Чертёж Fig. 70 тоже не в масштабе текста. Поэтому числа размаха Zeisler в
+  // коде не используются: размах считается по меркам и по правилу Pivnick.
   const hemFromFlare = flareBase + flareMm;
   const hemMm = hasHip ? Math.max(hemFromFlare, hipMm + MINIMUM_SWEEP_MM) : hemFromFlare;
 
