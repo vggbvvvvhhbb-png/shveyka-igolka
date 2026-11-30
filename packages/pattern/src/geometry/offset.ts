@@ -1,12 +1,4 @@
-import {
-  arcIsCCW,
-  arcSweep,
-  pathSignedArea,
-  segmentEnd,
-  segmentTangentAt,
-  type Point,
-  type Segment,
-} from "./path";
+import { arcIsCCW, arcSweep, pathSignedArea, type Point, type Segment } from "./path";
 
 /**
  * Припуски на швы = смещение контура наружу.
@@ -34,6 +26,15 @@ export type OffsetOptions = {
    */
   miterLimit?: number;
 };
+
+/**
+ * Припуск по ребру: у каждого ребра своё расстояние.
+ *
+ * У детали припуски почти всегда разные: у юбки-солнца по талии 10 мм, по
+ * низу 30 мм, а по сгибу припуска нет вовсе. Поэтому расстояние спрашивается
+ * у функции по имени ребра, а не задаётся одним числом на весь контур.
+ */
+export type EdgeDistance = (name?: string) => number;
 
 /** Единичный вектор влево от направления (ось Y вверх). */
 function leftNormal(direction: Point): Point {
@@ -64,6 +65,20 @@ function primitivePointAt(primitive: OffsetPrimitive, t: number): Point {
     x: primitive.center.x + primitive.r * Math.cos(angle),
     y: primitive.center.y + primitive.r * Math.sin(angle),
   };
+}
+
+/** Касательная к примитиву в точке `t` (единичный вектор). */
+function primitiveTangentAt(primitive: OffsetPrimitive, t: number): Point {
+  if (primitive.kind === "line") {
+    const dx = primitive.b.x - primitive.a.x;
+    const dy = primitive.b.y - primitive.a.y;
+    const len = Math.hypot(dx, dy) || 1;
+    return { x: dx / len, y: dy / len };
+  }
+  const sweep = arcSweep(primitive);
+  const angle = primitive.from + sweep * t;
+  const sign = sweep >= 0 ? 1 : -1;
+  return { x: -sign * Math.sin(angle), y: sign * Math.cos(angle) };
 }
 
 /** Смещение одного сегмента. */
@@ -100,7 +115,10 @@ function offsetSegment(
       const convex = interiorOnLeft === arcIsCCW(segment);
       const r = convex ? segment.r + distance : segment.r - distance;
       if (r <= 0) {
-        throw new Error("Припуск больше радиуса дуги: контур схлопывается, построение невозможно.");
+        const edge = segment.name ? ` по ребру «${segment.name}»` : "";
+        throw new Error(
+          `Припуск${edge} больше радиуса дуги: контур схлопывается, построение невозможно.`
+        );
       }
       return { kind: "arc", center: segment.center, r, from: segment.from, to: segment.to };
     }
@@ -143,17 +161,23 @@ function intersectLineCircle(
   r: number,
   near: Point
 ): Point | null {
+  // Направление приводим к единичному: уравнение прямой и окружности тогда
+  // решается как t² + 2(f·d)t + (f·f − r²) = 0, и старший коэффициент равен
+  // единице. Без этого корни считаются неверно и стык припуска уезжает.
+  const length = Math.hypot(d.x, d.y);
+  if (length < 1e-12) return null;
+  const direction = { x: d.x / length, y: d.y / length };
   const fx = a.x - center.x;
   const fy = a.y - center.y;
-  const b = 2 * (fx * d.x + fy * d.y);
+  const b = 2 * (fx * direction.x + fy * direction.y);
   const c = fx * fx + fy * fy - r * r;
   const disc = b * b - 4 * c;
   if (disc < 0) return null;
   const root = Math.sqrt(disc);
   const t1 = (-b + root) / 2;
   const t2 = (-b - root) / 2;
-  const p1 = { x: a.x + d.x * t1, y: a.y + d.y * t1 };
-  const p2 = { x: a.x + d.x * t2, y: a.y + d.y * t2 };
+  const p1 = { x: a.x + direction.x * t1, y: a.y + direction.y * t1 };
+  const p2 = { x: a.x + direction.x * t2, y: a.y + direction.y * t2 };
   const d1 = Math.hypot(p1.x - near.x, p1.y - near.y);
   const d2 = Math.hypot(p2.x - near.x, p2.y - near.y);
   return d1 <= d2 ? p1 : p2;
@@ -219,53 +243,99 @@ export function offsetPath(
 ): Segment[] {
   if (segments.length === 0) return [];
   if (distance === 0) return segments.map((segment) => ({ ...segment }));
+  return offsetPathPerEdge(segments, () => distance, options);
+}
+
+/**
+ * Смещает замкнутый контур наружу, но у каждого ребра своё расстояние.
+ *
+ * Расстояние спрашивается у `distanceFor` по имени ребра: сколько отдать
+ * ребру без имени — решает вызывающий код (обычно это общий припуск детали).
+ * Это единственный способ построить припуск юбки-солнца: по талии припуск
+ * уходит внутрь круга, по низу — наружу и намного больше, а по сгибу его нет
+ * вовсе.
+ *
+ * Стыки считаются по настоящей геометрии: митер, если угол не острый, иначе
+ * срез угла. Дыры и «носа» не бывает: на стыке двух рёбер с разными
+ * припусками линии либо сходятся в одной точке, либо соединяются коротким
+ * срезом.
+ */
+export function offsetPathPerEdge(
+  segments: Segment[],
+  distanceFor: EdgeDistance,
+  options: OffsetOptions = {}
+): Segment[] {
+  if (segments.length === 0) return [];
+  const distances = segments.map((segment) => distanceFor(segment.name));
+  if (distances.every((distance) => distance === 0)) {
+    return segments.map((segment) => ({ ...segment }));
+  }
 
   const area = pathSignedArea(segments);
   if (Math.abs(area) < 1e-9) {
     throw new Error("Контур имеет нулевую площадь: сместить припуск нечем.");
   }
-  const interiorOnLeft = area > 0;
 
+  return buildOffset(segments, distances, area > 0, options.miterLimit ?? 4);
+}
+
+/**
+ * Общий код построения припуска.
+ *
+ * Смещённые примитивы собираются по одному на сегмент (кривые Безье
+ * разворачиваются в ломаную), после чего считаются стыки: пересечение
+ * подрезает концы двух смещённых отрезков, и если один из них — первый в
+ * списке, его правку иначе потеряем.
+ */
+function buildOffset(
+  segments: Segment[],
+  distances: number[],
+  interiorOnLeft: boolean,
+  miterLimit: number
+): Segment[] {
   const primitives: OffsetPrimitive[] = [];
-  for (const segment of segments) {
+  const primitiveDistances: number[] = [];
+  const primitiveNames: (string | undefined)[] = [];
+
+  for (let i = 0; i < segments.length; i += 1) {
+    const segment = segments[i];
+    const distance = distances[i];
     if (segment.kind === "bezier") {
-      // Кривые Безье в припусках не используются: рецепты строятся на прямых и
-      // дугах. Если кривая всё же встретилась — приблизим её ломаной.
+      // Кривую Безье смещаем по касательным в узлах: точность достаточна для
+      // припуска, а код остаётся читаемым. Узлы считаются один раз, иначе
+      // соседние куски ломаной не сойдутся концами.
       const steps = 12;
-      for (let i = 0; i < steps; i += 1) {
-        const a = bezierPointAt(segment, i / steps);
-        const b = bezierPointAt(segment, (i + 1) / steps);
-        const direction = { x: b.x - a.x, y: b.y - a.y };
-        const len = Math.hypot(direction.x, direction.y) || 1;
-        const normal = interiorOnLeft
-          ? rightNormal({ x: direction.x / len, y: direction.y / len })
-          : leftNormal({ x: direction.x / len, y: direction.y / len });
-        primitives.push({
-          kind: "line",
-          a: { x: a.x + normal.x * distance, y: a.y + normal.y * distance },
-          b: { x: b.x + normal.x * distance, y: b.y + normal.y * distance },
-        });
+      const points: Point[] = [];
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps;
+        const p = bezierPointAt(segment, t);
+        const tangent = segmentTangentAt(segment, t);
+        const normal = interiorOnLeft ? rightNormal(tangent) : leftNormal(tangent);
+        points.push({ x: p.x + normal.x * distance, y: p.y + normal.y * distance });
+      }
+      for (let i = 0; i < points.length - 1; i += 1) {
+        primitives.push({ kind: "line", a: points[i], b: points[i + 1] });
+        primitiveDistances.push(distance);
+        primitiveNames.push(segment.name);
       }
       continue;
     }
     primitives.push(offsetSegment(segment, distance, interiorOnLeft));
+    primitiveDistances.push(distance);
+    primitiveNames.push(segment.name);
   }
 
-  const miterLimit = options.miterLimit ?? 4;
   const count = primitives.length;
 
-  // Стыки считаются раньше, чем собирается контур: пересечение на стыке
-  // подрезает концы двух смещённых отрезков, и если один из них — первый в
-  // списке, его правку иначе потеряем.
   type Joint = { kind: "point"; point: Point } | { kind: "bevel" };
   const joints: Joint[] = [];
 
   for (let i = 0; i < count; i += 1) {
     const current = primitives[i];
     const next = primitives[(i + 1) % count];
-    const corner = segmentEnd(segments[i]);
-    const t1 = segmentTangentAt(segments[i], 1);
-    const t2 = segmentTangentAt(segments[(i + 1) % segments.length], 0);
+    const corner = primitivePointAt(current, 1);
+    const t1 = primitiveTangentAt(current, 1);
+    const t2 = primitiveTangentAt(next, 0);
     const turn = cross(t1, t2);
 
     // Совпадающие направления — гладкий стык, соединение не нужно.
@@ -274,12 +344,17 @@ export function offsetPath(
       continue;
     }
 
-    const endPoint = primitivePointAt(current, 1);
-    const startPoint = primitivePointAt(next, 0);
     const joint =
       turn < 0
-        ? joinConcave(current, next, endPoint, startPoint)
-        : joinConvex(current, next, corner, miterLimit);
+        ? joinConcave(current, next)
+        : joinConvex(
+            current,
+            next,
+            corner,
+            miterLimit,
+            primitiveDistances[i],
+            primitiveDistances[(i + 1) % count]
+          );
 
     if (joint.kind === "point") {
       if (current.kind === "line") current.b = joint.point;
@@ -294,7 +369,7 @@ export function offsetPath(
   for (let i = 0; i < count; i += 1) {
     const current = primitives[i];
     const next = primitives[(i + 1) % count];
-    result.push(primitiveToSegment(current));
+    result.push(primitiveToSegment(current, primitiveNames[i]));
 
     const joint = joints[i];
     if (joint.kind === "bevel") {
@@ -313,9 +388,7 @@ export function offsetPath(
 /** Соединение на вогнутом угле. */
 function joinConcave(
   current: OffsetPrimitive,
-  next: OffsetPrimitive,
-  endPoint: Point,
-  startPoint: Point
+  next: OffsetPrimitive
 ): { kind: "point"; point: Point } | { kind: "bevel" } {
   if (current.kind === "line" && next.kind === "line") {
     const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
@@ -323,17 +396,23 @@ function joinConcave(
     const point = intersectLines(current.a, d1, next.a, d2);
     if (point) return { kind: "point", point };
   }
-  void endPoint;
-  void startPoint;
   return { kind: "bevel" };
 }
 
-/** Соединение на выпуклом угле. */
+/**
+ * Соединение на выпуклом угле.
+ *
+ * `distanceCurrent` и `distanceNext` — припуски двух рёбер: длина митера
+ * зависит от них, поэтому предел митера считается по припуску, а не по длине
+ * ребра.
+ */
 function joinConvex(
   current: OffsetPrimitive,
   next: OffsetPrimitive,
   corner: Point,
-  miterLimit: number
+  miterLimit: number,
+  distanceCurrent: number,
+  distanceNext: number
 ): { kind: "point"; point: Point } | { kind: "bevel" } {
   if (current.kind === "line" && next.kind === "line") {
     const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
@@ -341,9 +420,11 @@ function joinConvex(
     const point = intersectLines(current.a, d1, next.a, d2);
     if (point) {
       const miter = Math.hypot(point.x - corner.x, point.y - corner.y);
-      const leg = Math.hypot(d1.x, d1.y) || 1;
-      // Слишком длинный митер срезаем, чтобы не было «носа».
-      if (miter <= miterLimit * leg + 1e-6) return { kind: "point", point };
+      // Предел митера — во сколько раз припуск. Длина митера зависит от
+      // припусков, а не от длины ребра: иначе на длинном ребре «нос» проходит
+      // любой предел и линия припуска уезжает за деталь.
+      const limit = miterLimit * Math.max(distanceCurrent, distanceNext);
+      if (miter <= limit + 1e-6) return { kind: "point", point };
     }
     return { kind: "bevel" };
   }
@@ -397,10 +478,25 @@ function bezierPointAt(segment: Extract<Segment, { kind: "bezier" }>, t: number)
   };
 }
 
+/** Касательная к кубической Безье в точке `t` (единичный вектор). */
+function segmentTangentAt(segment: Extract<Segment, { kind: "bezier" }>, t: number): Point {
+  const u = 1 - t;
+  const dx =
+    3 * u * u * (segment.c1.x - segment.a.x) +
+    6 * u * t * (segment.c2.x - segment.c1.x) +
+    3 * t * t * (segment.b.x - segment.c2.x);
+  const dy =
+    3 * u * u * (segment.c1.y - segment.a.y) +
+    6 * u * t * (segment.c2.y - segment.c1.y) +
+    3 * t * t * (segment.b.y - segment.c2.y);
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: dx / len, y: dy / len };
+}
+
 /** Примитив в сегмент. */
-function primitiveToSegment(primitive: OffsetPrimitive): Segment {
+function primitiveToSegment(primitive: OffsetPrimitive, name?: string): Segment {
   if (primitive.kind === "line") {
-    return { kind: "line", a: primitive.a, b: primitive.b };
+    return { kind: "line", a: primitive.a, b: primitive.b, name };
   }
   return {
     kind: "arc",
@@ -408,5 +504,157 @@ function primitiveToSegment(primitive: OffsetPrimitive): Segment {
     r: primitive.r,
     from: primitive.from,
     to: primitive.to,
+    name,
   };
+}
+
+// ---------------------------------------------------------------------------
+// ПЕРЕСЕЧЕНИЯ КОНТУРОВ
+// ---------------------------------------------------------------------------
+
+/**
+ * Пересечение контуров нужно контролёру: линия припуска не должна сама себя
+ * пересекать — иначе на печати припуск ляжет «крест-накрест» и деталь будет
+ * негодной. Живёт здесь, потому что это общая геометрия, а не свойство
+ * проверки.
+ */
+
+/**
+ * Пересекаются ли два отрезка по-настоящему.
+ *
+ * «По-настоящему» значит не в общей вершине: соседние рёбра контура всегда
+ * имеют общую точку, и она пересечением не считается.
+ */
+export function segmentsProperlyCross(a1: Point, a2: Point, b1: Point, b2: Point): boolean {
+  const d1 = { x: a2.x - a1.x, y: a2.y - a1.y };
+  const d2 = { x: b2.x - b1.x, y: b2.y - b1.y };
+  const denominator = cross(d1, d2);
+  if (Math.abs(denominator) < 1e-12) return false;
+  const t = cross({ x: b1.x - a1.x, y: b1.y - a1.y }, d2) / denominator;
+  const u = cross({ x: b1.x - a1.x, y: b1.y - a1.y }, d1) / denominator;
+  const epsilon = 1e-9;
+  return t > epsilon && t < 1 - epsilon && u > epsilon && u < 1 - epsilon;
+}
+
+/** Ребро ломаной вместе с номером ребра контура, из которого оно вышло. */
+type PolygonEdge = { a: Point; b: Point; owner: number };
+
+/**
+ * Ломаная контура: рёбра ломаной с указанием, какому ребру контура они
+ * принадлежат.
+ *
+ * Дуги разворачиваются в ломаную: для проверок пересечений точность
+ * полумиллиметра достаточна, а код остаётся простым. Номер ребра нужен для
+ * того, чтобы общая вершина соседних рёбер не считалась пересечением.
+ */
+function polygonEdges(segments: Segment[]): PolygonEdge[] {
+  const edges: PolygonEdge[] = [];
+  segments.forEach((segment, owner) => {
+    if (segment.kind === "line") {
+      edges.push({ a: segment.a, b: segment.b, owner });
+      return;
+    }
+    if (segment.kind === "arc") {
+      const sweep = segment.to - segment.from;
+      const steps = Math.max(4, Math.ceil(Math.abs(sweep) / 0.05));
+      let previous: Point | null = null;
+      for (let i = 0; i <= steps; i += 1) {
+        const angle = segment.from + (sweep * i) / steps;
+        const point = {
+          x: segment.center.x + segment.r * Math.cos(angle),
+          y: segment.center.y + segment.r * Math.sin(angle),
+        };
+        if (previous) edges.push({ a: previous, b: point, owner });
+        previous = point;
+      }
+      return;
+    }
+    const steps = 24;
+    let previous: Point | null = null;
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const u = 1 - t;
+      const point = {
+        x:
+          u * u * u * segment.a.x +
+          3 * u * u * t * segment.c1.x +
+          3 * u * t * t * segment.c2.x +
+          t * t * t * segment.b.x,
+        y:
+          u * u * u * segment.a.y +
+          3 * u * u * t * segment.c1.y +
+          3 * u * t * t * segment.c2.y +
+          t * t * t * segment.b.y,
+      };
+      if (previous) edges.push({ a: previous, b: point, owner });
+      previous = point;
+    }
+  });
+  return edges;
+}
+
+/** Соседние ли рёбра контура: одно и то же или следующее по кругу. */
+function ownersAreNeighbours(first: number, second: number, count: number): boolean {
+  if (first === second) return true;
+  const difference = Math.abs(first - second);
+  return difference === 1 || difference === count - 1;
+}
+
+/** Точка на отрезке: лежит ли она внутри. */
+function pointOnSegment(a: Point, b: Point, p: Point, epsilon = 1e-9): boolean {
+  const crossValue = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
+  if (Math.abs(crossValue) > epsilon) return false;
+  const dot = (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y);
+  if (dot < -epsilon) return false;
+  const lengthSquared = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y);
+  return dot <= lengthSquared + epsilon;
+}
+
+/** Пересекаются ли два отрезка в любой точке, включая общую вершину. */
+function segmentsTouch(a1: Point, a2: Point, b1: Point, b2: Point): boolean {
+  if (segmentsProperlyCross(a1, a2, b1, b2)) return true;
+  if (pointOnSegment(a1, a2, b1)) return true;
+  if (pointOnSegment(a1, a2, b2)) return true;
+  if (pointOnSegment(b1, b2, a1)) return true;
+  if (pointOnSegment(b1, b2, a2)) return true;
+  return false;
+}
+
+/**
+ * Самопересекается ли контур.
+ *
+ * Соседние рёбра общую вершину имеют всегда — это не пересечение. Пересечение
+ * считается, когда части контура, не соприкасающиеся по построению,
+ * пересекаются друг с другом.
+ */
+export function pathSelfIntersects(segments: Segment[]): boolean {
+  const edges = polygonEdges(segments);
+  if (edges.length < 3) return false;
+  for (let i = 0; i < edges.length; i += 1) {
+    for (let j = i + 1; j < edges.length; j += 1) {
+      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
+      if (segmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Сходит ли контур сам с собой.
+ *
+ * Бывает, что две несоседние части линии припуска приходят в одну точку: так
+ * получается, когда припуск шире, чем расстояние между рёбрами детали, и
+ * линия припуска «складывается» сама на себя. Пересечение и наложение — это
+ * одна и та же беда для кроя, поэтому проверяются оба.
+ */
+export function pathTouchesItself(segments: Segment[]): boolean {
+  const edges = polygonEdges(segments);
+  if (edges.length < 3) return false;
+  for (let i = 0; i < edges.length; i += 1) {
+    for (let j = i + 1; j < edges.length; j += 1) {
+      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
+      if (segmentsTouch(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) return true;
+    }
+  }
+  return false;
 }

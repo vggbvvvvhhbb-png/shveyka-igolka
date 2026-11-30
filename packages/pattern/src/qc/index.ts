@@ -14,7 +14,9 @@ import {
   segmentPointAt,
   segmentTangentAt,
 } from "../geometry/path";
+import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
 import { baseEdgeName } from "../geometry/split";
+import { buildPieceAllowance, hasAllowance } from "../export/svg";
 
 /**
  * Контролёр: проверки выкройки кодом.
@@ -141,6 +143,53 @@ export function walkSeams(pieces: PatternPiece[]): QcIssue[] {
  */
 export function cutTotal(piece: PatternPiece): number {
   return piece.cutCount * (piece.onFold ? 2 : 1);
+}
+
+/**
+ * Проверка линии припуска.
+ *
+ * Припуск строится смещением контура, и на некоторых деталях смещение
+ * ломается: припуск по ребру больше, чем позволяет геометрия (у круглой
+ * юбки — больше радиуса дуги талии), либо линия припуска пересекает сама
+ * себя. На печати это и есть «линии, которые лезут друг на друга», и кроить
+ * по такой выкройке нельзя.
+ *
+ * Проверяется ровно та линия, которая пойдёт в чертёж: припуск строится тем
+ * же кодом, что и в PDF.
+ */
+export function checkAllowance(pieces: PatternPiece[]): QcIssue[] {
+  const issues: QcIssue[] = [];
+
+  for (const piece of pieces) {
+    if (!hasAllowance(piece)) continue;
+    let allowance;
+    try {
+      allowance = buildPieceAllowance(piece);
+    } catch (cause) {
+      issues.push({
+        level: "error",
+        code: "ALLOWANCE_COLLAPSE",
+        human:
+          `У детали «${piece.name}» припуск на швы построить нельзя: ` +
+          `${cause instanceof Error ? cause.message : "вырожденный контур"}. ` +
+          `Уменьшите припуск или проверьте мерки.`,
+        pieces: [piece.id],
+      });
+      continue;
+    }
+    if (pathSelfIntersects(allowance) || pathTouchesItself(allowance)) {
+      issues.push({
+        level: "error",
+        code: "ALLOWANCE_COLLAPSE",
+        human:
+          `У детали «${piece.name}» линия припуска пересекает сама себя: ` +
+          `припуск на швы слишком велик для этой детали. Уменьшите припуск.`,
+        pieces: [piece.id],
+      });
+    }
+  }
+
+  return issues;
 }
 
 /**
@@ -537,6 +586,7 @@ export function runQc(
     ...checkGrain(pieces),
     ...checkNotches(pieces),
     ...checkDartLegs(pieces),
+    ...checkAllowance(pieces),
     ...checkSleeveEase(pieces, spec),
     ...checkPleatMath(pieces),
     ...checkHemMin(pieces, hipMm, spec.silhouette),

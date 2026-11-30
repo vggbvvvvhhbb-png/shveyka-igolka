@@ -42,7 +42,8 @@ const SECTOR_ANGLE = Math.PI / 2;
  * Припуски по рёбрам юбки, миллиметры.
  *
  * По талии 10 мм (3/8″ по Zeisler), по бокам 10 мм, по низу 30 мм — низ
- * подгибается и подшивается, там нужен запас.
+ * подгибается и подшивается, там нужен запас. По сгибу припуска нет: там
+ * ткань перегибается, а не сшивается.
  */
 export const CIRCLE_SKIRT_ALLOWANCE = {
   default: 10,
@@ -50,6 +51,20 @@ export const CIRCLE_SKIRT_ALLOWANCE = {
   side: 10,
   hem: 30,
 };
+
+/**
+ * Какую долю радиуса талии может съесть припуск по талии.
+ *
+ * Припуск по талии уходит внутрь круга: радиус дуги талии уменьшается на
+ * величину припуска. Если припуск сравняется с радиусом, дуга схлопнется в
+ * точку и линия припуска станет бессмысленной. Поэтому припуск не может
+ * превышать половину радиуса: талия остаётся дугой, а не точкой.
+ *
+ * Для настоящей мерки правило не работает: при талии 840 мм радиус дуги
+ * 133,7 мм, и припуск 10 мм — это меньше его седьмой части. Правило срабатывает
+ * только на неправдоподобных мерках, где талия пришла в сантиметрах.
+ */
+export const WAIST_ALLOWANCE_RADIUS_RATIO = 0.5;
 
 /** Ширина пояса в сложенном виде, миллиметры. */
 export const WAISTBAND_WIDTH_MM = 50;
@@ -103,6 +118,13 @@ export function buildCircleSkirt(
 
   const onFold = kind !== "quarter-circle";
   const edgeNames: [string, string] = onFold ? ["fold", "seam"] : ["seam-1", "seam-2"];
+
+  // Припуск по талии ограничен половиной радиуса: иначе дуга талии
+  // схлопывается и линия припуска превращается в чепуху.
+  const waistAllowance = Math.min(
+    CIRCLE_SKIRT_ALLOWANCE.waist,
+    radius * WAIST_ALLOWANCE_RADIUS_RATIO
+  );
 
   const center = { x: 0, y: 0 };
   const waistStart = { x: radius, y: 0 };
@@ -161,24 +183,24 @@ export function buildCircleSkirt(
       seamAllowance: {
         mm: options.seamAllowanceMm || CIRCLE_SKIRT_ALLOWANCE.default,
         perEdge: {
-          waist: CIRCLE_SKIRT_ALLOWANCE.waist,
-          [edgeNames[0]]: CIRCLE_SKIRT_ALLOWANCE.side,
+          waist: waistAllowance,
+          // По сгибу шва нет: ткань перегибается, и припуск там не нужен.
+          [edgeNames[0]]: onFold ? 0 : CIRCLE_SKIRT_ALLOWANCE.side,
           [edgeNames[1]]: CIRCLE_SKIRT_ALLOWANCE.side,
           hem: CIRCLE_SKIRT_ALLOWANCE.hem,
         },
       },
       grain,
-      // Швы детали: радиальные рёбра. По ним деталь сшивается с соседними
-      // секторами, и по ним нужны надсечки.
-      seamEdges: [edgeNames[0], edgeNames[1]],
+      // Швы детали: радиальные рёбра, которые сшиваются с соседними
+      // секторами. Ребро сгиба швом не является — по нему ткань просто
+      // перегибается, и надсечки на сгибе вводили бы в заблуждение.
+      seamEdges: onFold ? [edgeNames[1]] : [edgeNames[0], edgeNames[1]],
       // Надсечки у швов: по одной у талии и по одной у низа на каждом
       // радиальном ребре. Пары одинаковые — по ним детали сшиваются.
-      notches: [
-        { edge: edgeNames[0], t: 0.04, pair: "waist" },
-        { edge: edgeNames[0], t: 0.96, pair: "hem" },
-        { edge: edgeNames[1], t: 0.04, pair: "waist" },
-        { edge: edgeNames[1], t: 0.96, pair: "hem" },
-      ],
+      notches: (onFold ? [edgeNames[1]] : [edgeNames[0], edgeNames[1]]).flatMap((edge) => [
+        { edge, t: 0.04, pair: "waist" },
+        { edge, t: 0.96, pair: "hem" },
+      ]),
       darts: [],
       foldLine: onFold ? { from: waistStart, to: hemStart } : undefined,
       // Сколько деталей вырезать: полный круг — две детали по сгибу (четыре
@@ -206,7 +228,9 @@ export function buildCircleSkirt(
  * Пояс: прямоугольная полоса, сгибаемая вдоль.
  *
  * Длина равна талии с прибавкой плюс запас на застёжку, ширина в сложенном
- * виде — 50 мм.
+ * виде — 50 мм. Чертёж показывает пояс уже сложенным: сгиб идёт по длинной
+ * кромке «band-fold», поэтому полотно режется вдвое уже по ширине, а кромка
+ * «band-top» остаётся открытой — её подгибают и отстрачивают.
  */
 function buildWaistband(waistMm: number, options: RecipeOptions, _spec: DesignSpec): PatternPiece {
   const bandLength = waistMm + WAISTBAND_OVERLAP_MM;
@@ -235,15 +259,22 @@ function buildWaistband(waistMm: number, options: RecipeOptions, _spec: DesignSp
     ],
     seamAllowance: {
       mm: options.seamAllowanceMm || CIRCLE_SKIRT_ALLOWANCE.default,
-      perEdge: { "band-top": 10, "band-bottom": 15, "band-fold": 10 },
+      // По сгибу припуска нет: там ткань перегибается. Остальные кромки
+      // подгибают и отстрачивают — припуск им нужен.
+      perEdge: {
+        "band-fold": 0,
+        "band-top": CIRCLE_SKIRT_ALLOWANCE.side,
+        "band-side": CIRCLE_SKIRT_ALLOWANCE.side,
+      },
     },
     grain: { from: { x: 0, y: bandWidth / 2 }, to: { x: bandLength, y: bandWidth / 2 } },
     notches: [],
     darts: [],
-    // Пояс сгибается вдоль, как и всякая резинка или тонкая резинка с застёжкой.
-    foldLine: { from: { x: 0, y: bandWidth / 2 }, to: { x: bandLength, y: bandWidth / 2 } },
-    cutCount: 2,
-    onFold: false,
+    // Сгиб пояса — по длинной кромке «band-fold», а не поперёк пояса.
+    foldLine: { from: { x: 0, y: 0 }, to: { x: bandLength, y: 0 } },
+    // Пояс кроится по сгибу ткани: чертёж показывает его уже сложенным.
+    cutCount: 1,
+    onFold: true,
     pieceNumber: 2,
     recipeRef: null,
   };

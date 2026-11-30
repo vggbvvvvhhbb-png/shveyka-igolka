@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
-import { arcSegment, lineSegment, pathArea, pathLength, type Segment } from "./path";
-import { offsetPath } from "./offset";
+import { arcSegment, lineSegment, pathArea, pathIsClosed, pathLength, type Segment } from "./path";
+import { offsetPath, offsetPathPerEdge } from "./offset";
 import { buildCircleSkirt } from "../recipes/circle-skirt";
 
 /** Квадрат со стороной size. */
@@ -11,6 +11,16 @@ function square(size: number): Segment[] {
     lineSegment({ x: size, y: 0 }, { x: size, y: size }),
     lineSegment({ x: size, y: size }, { x: 0, y: size }),
     lineSegment({ x: 0, y: size }, { x: 0, y: 0 }),
+  ];
+}
+
+/** Квадрат с именами рёбер: низ, бок, верх, бок. */
+function namedSquare(size: number): Segment[] {
+  return [
+    { kind: "line", a: { x: 0, y: 0 }, b: { x: size, y: 0 }, name: "hem" },
+    { kind: "line", a: { x: size, y: 0 }, b: { x: size, y: size }, name: "side" },
+    { kind: "line", a: { x: size, y: size }, b: { x: 0, y: size }, name: "top" },
+    { kind: "line", a: { x: 0, y: size }, b: { x: 0, y: 0 }, name: "side" },
   ];
 }
 
@@ -102,6 +112,72 @@ describe("offset на детали юбки", () => {
     if (first.kind === "line" && last.kind === "line") {
       const gap = Math.hypot(last.b.x - first.a.x, last.b.y - first.a.y);
       expect(gap).toBeLessThan(0.02);
+    }
+  });
+});
+
+describe("offset: припуск по разным рёбрам", () => {
+  it("с одинаковыми припусками даёт ровно тот же контур, что и общий припуск", () => {
+    // Общий код построения: разойтись поведение не должно.
+    expect(offsetPathPerEdge(namedSquare(100), () => 10)).toEqual(offsetPath(namedSquare(100), 10));
+  });
+
+  it("у каждого ребра свой припуск", () => {
+    const allowance = offsetPathPerEdge(namedSquare(100), (name) => (name === "hem" ? 30 : 10));
+    const hem = allowance.find((segment) => segment.name === "hem");
+    const top = allowance.find((segment) => segment.name === "top");
+    expect(hem?.kind).toBe("line");
+    expect(top?.kind).toBe("line");
+    if (hem?.kind === "line" && top?.kind === "line") {
+      // Низ отодвинут на 30 мм, верх — на 10 мм.
+      expect(hem.a.y).toBeCloseTo(-30, 6);
+      expect(top.a.y).toBeCloseTo(110, 6);
+    }
+  });
+
+  it("ребро без своего припуска получает общий", () => {
+    // Общий припуск подставляет вызывающий код — проверяем, что расстояние
+    // спрашивается по имени ребра, а не по порядковому номеру.
+    const distances: (string | undefined)[] = [];
+    offsetPathPerEdge(namedSquare(100), (name) => {
+      distances.push(name);
+      return name === "hem" ? 30 : 10;
+    });
+    expect(distances).toEqual(["hem", "side", "top", "side"]);
+  });
+
+  it("на стыке рёбер с разными припусками контур остаётся замкнутым", () => {
+    const allowance = offsetPathPerEdge(namedSquare(100), (name) => (name === "hem" ? 30 : 10));
+    expect(pathIsClosed(allowance)).toBe(true);
+    // Углов не остаётся: стык митером или срезом, но не дыра.
+    const area = pathArea(allowance);
+    expect(area).toBeGreaterThan(0);
+  });
+
+  it("стык рёбер с разными припусками не даёт длинного носа", () => {
+    const allowance = offsetPathPerEdge(namedSquare(100), (name) => (name === "hem" ? 30 : 10));
+    // Угол между низом (30 мм) и боком (10 мм): митер не должен отходить от
+    // угла дальше, чем на двойной припуск.
+    const hem = allowance.find((segment) => segment.name === "hem");
+    const side = allowance.find((segment) => segment.name === "side" && segment.kind === "line");
+    expect(hem?.kind).toBe("line");
+    expect(side?.kind).toBe("line");
+    if (hem?.kind === "line" && side?.kind === "line") {
+      const corner = { x: 100, y: 0 };
+      const joint = { x: hem.b.x, y: hem.b.y };
+      const miter = Math.hypot(joint.x - corner.x, joint.y - corner.y);
+      expect(miter).toBeLessThanOrEqual(2 * 30);
+      expect(miter).toBeGreaterThan(0);
+    }
+  });
+
+  it("припуск нулевой не двигает ребро", () => {
+    const allowance = offsetPathPerEdge(namedSquare(100), (name) => (name === "hem" ? 0 : 10));
+    const hem = allowance.find((segment) => segment.name === "hem");
+    expect(hem?.kind).toBe("line");
+    if (hem?.kind === "line") {
+      expect(hem.a.y).toBeCloseTo(0, 6);
+      expect(hem.b.y).toBeCloseTo(0, 6);
     }
   });
 });

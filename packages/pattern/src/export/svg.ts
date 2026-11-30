@@ -1,6 +1,7 @@
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import { arcSweep, segmentStart, type Point, type Segment } from "../geometry/path";
-import { offsetPath } from "../geometry/offset";
+import { offsetPath, offsetPathPerEdge } from "../geometry/offset";
+import { baseEdgeName } from "../geometry/split";
 
 /**
  * Отрисовка выкройки в SVG.
@@ -76,17 +77,51 @@ export type PieceSvgPaths = {
  *
  * Считается смещением контура: полоса «нарисованная от руки» на скруглённых
  * углах всегда получается меньше заявленного.
+ *
+ * Если у рёбер есть свои припуски (`perEdge`), они применяются к своим рёбрам,
+ * а общий припуск достаётся тем рёбрам, у которых своего нет. У юбки-солнца
+ * так: по талии 10 мм, по низу 30 мм, по сгибу припуска нет.
  */
 export function pieceAllowance(piece: PatternPiece): Segment[] | null {
-  const allowance = piece.seamAllowance.mm;
-  if (!allowance) return null;
+  if (!hasAllowance(piece)) return null;
   try {
-    return offsetPath(piece.outline, allowance);
+    return buildPieceAllowance(piece);
   } catch {
     // Если контур вырожденный, припуск не строим: лучше деталь без припуска,
     // чем неверная геометрия.
     return null;
   }
+}
+
+/**
+ * Припуск детали с честной ошибкой.
+ *
+ * Контролёру нужно знать, ПОЧЕМУ припуск не построился: деталь без припуска
+ * выглядит как готовая, а на самом деле кроить её нечем.
+ */
+export function buildPieceAllowance(piece: PatternPiece): Segment[] {
+  const general = piece.seamAllowance.mm;
+  const perEdge = piece.seamAllowance.perEdge ?? {};
+  if (!hasAllowance(piece)) {
+    throw new Error("У детали не задан припуск на швы.");
+  }
+  if (Object.keys(perEdge).length === 0) {
+    return offsetPath(piece.outline, general);
+  }
+  return offsetPathPerEdge(piece.outline, (name) => {
+    if (!name) return general;
+    if (perEdge[name] !== undefined) return perEdge[name];
+    // Разрезанное ребро: «waist#2» — это то же ребро, что «waist».
+    const base = baseEdgeName(name);
+    return perEdge[base] ?? general;
+  });
+}
+
+/** Задан ли у детали припуск хоть по какому-то ребру. */
+export function hasAllowance(piece: PatternPiece): boolean {
+  if (piece.seamAllowance.mm) return true;
+  const perEdge = piece.seamAllowance.perEdge ?? {};
+  return Object.values(perEdge).some((value) => value > 0);
 }
 
 /** Надсечка на ребре: короткая черта поперёк ребра. */

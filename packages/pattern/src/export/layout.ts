@@ -35,6 +35,12 @@ export const DEFAULT_FABRIC_WIDTH_MM = 1400;
  * Детали ставятся в ряд слева направо; когда ряд перестаёт помещаться,
  * начинается следующий. Высокие детали идут первыми — так расход ткани
  * меньше.
+ *
+ * Деталь в ряду висит на верхней кромке ряда: её верх встаёт на линию ряда,
+ * а тело уходит вниз. Ряд занимает ровно свою высоту, и следующий ряд
+ * начинается сразу под ним, с зазором. Если бы деталь свисала вверх от линии
+ * ряда, между рядами оставался бы пустой просвет высотой во всю деталь: у
+ * юбки-солнца сектор занимает 733 мм, и пояс уезжал бы на целый ряд ниже.
  */
 export function layoutPieces(
   pieces: PatternPiece[],
@@ -61,7 +67,8 @@ export function layoutPieces(
       cursorY -= rowHeight + gap;
       rowHeight = 0;
     }
-    const offset = { x: cursorX - item.bbox.minX, y: cursorY - item.bbox.minY };
+    // Верх детали встаёт на линию ряда, тело уходит вниз.
+    const offset = { x: cursorX - item.bbox.minX, y: cursorY - item.bbox.maxY };
     placed.push({ piece: item.piece, offset, bbox: item.bbox });
     cursorX += w + gap;
     rowHeight = Math.max(rowHeight, h);

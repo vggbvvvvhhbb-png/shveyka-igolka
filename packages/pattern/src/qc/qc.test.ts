@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DesignSpec, PatternPiece, Point } from "@shveyka/core/pattern/contracts";
 import { buildCircleSkirt, CIRCLE_SKIRT_EASE } from "../recipes/circle-skirt";
 import {
+  checkAllowance,
   checkClosed,
   checkDartLegs,
   checkGrain,
@@ -119,6 +120,69 @@ describe("контролёр", () => {
     const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
     const report = runQc(pieces, spec, 740, 980);
     expect(report.issues.some((issue) => issue.code === "NOTCHES")).toBe(false);
+  });
+});
+
+describe("контролёр: линия припуска", () => {
+  it("на нормальной юбке припуск не вызывает замечаний", () => {
+    const pieces = buildCircleSkirt("circle", { waist: 700 }, spec, options);
+    expect(checkAllowance(pieces)).toHaveLength(0);
+  });
+
+  it("ловит припуск, который схлопывает дугу", () => {
+    // Талия 70 мм: радиус дуги талии 17,5 мм. Припуск в 25 мм больше
+    // радиуса — линия припуска не строится вовсе.
+    const pieces = buildCircleSkirt("circle", { waist: 70 }, spec, options);
+    const broken: PatternPiece = {
+      ...pieces[0],
+      seamAllowance: {
+        mm: 25,
+        perEdge: { ...(pieces[0].seamAllowance.perEdge ?? {}), waist: 25 },
+      },
+    };
+    const issues = checkAllowance([broken]);
+    expect(issues.some((issue) => issue.code === "ALLOWANCE_COLLAPSE")).toBe(true);
+    expect(issues[0].level).toBe("error");
+    expect(issues[0].pieces).toEqual([broken.id]);
+    expect(issues[0].human).toContain("схлоп");
+  });
+
+  it("ловит припуск, который пересекает сам себя", () => {
+    // Узкая прорезь: припуск шире зазора, и линия припуска сходит сама с
+    // собой.
+    const narrow: PatternPiece = {
+      id: "narrow",
+      name: "Деталь с прорезью",
+      outline: [
+        { kind: "line", a: { x: 0, y: 0 }, b: { x: 100, y: 0 }, name: "hem" },
+        { kind: "line", a: { x: 100, y: 0 }, b: { x: 100, y: 100 }, name: "side" },
+        { kind: "line", a: { x: 100, y: 100 }, b: { x: 51, y: 100 }, name: "top" },
+        { kind: "line", a: { x: 51, y: 100 }, b: { x: 51, y: 40 }, name: "slot" },
+        { kind: "line", a: { x: 51, y: 40 }, b: { x: 49, y: 40 }, name: "slot" },
+        { kind: "line", a: { x: 49, y: 40 }, b: { x: 49, y: 100 }, name: "slot" },
+        { kind: "line", a: { x: 49, y: 100 }, b: { x: 0, y: 100 }, name: "top" },
+        { kind: "line", a: { x: 0, y: 100 }, b: { x: 0, y: 0 }, name: "side" },
+      ],
+      seamAllowance: { mm: 10 },
+      grain: { from: { x: 50, y: 0 }, to: { x: 50, y: 100 } },
+      notches: [],
+      darts: [],
+      cutCount: 1,
+      onFold: false,
+      pieceNumber: 1,
+      recipeRef: null,
+    };
+    const issues = checkAllowance([narrow]);
+    expect(issues.some((issue) => issue.code === "ALLOWANCE_COLLAPSE")).toBe(true);
+    expect(issues[0].human).toContain("пересекает");
+  });
+
+  it("у детали без припуска замечаний нет", () => {
+    const without: PatternPiece = {
+      ...buildCircleSkirt("circle", { waist: 700 }, spec, options)[0],
+      seamAllowance: { mm: 0 },
+    };
+    expect(checkAllowance([without])).toHaveLength(0);
   });
 });
 
