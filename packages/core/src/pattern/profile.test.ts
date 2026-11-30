@@ -94,6 +94,20 @@ describe("профиль мерок", () => {
     expect(recipe.armholeFull).toBeUndefined();
   });
 
+  it("считает мерку комбинации «от подмышки до вытачки»", () => {
+    const mm = toMillimeterProfile(PEAR_PROFILE_CM, "cm");
+    const recipe = recipeMeasurementsFromProfile(mm);
+    // Вытачка комбинации стоит на линии бёдер (ICS 1926, стр. 4), поэтому
+    // нужная мерка = «подмышка → талия» + «талия → бедро».
+    expect(recipe.underarmToDart).toBe(217.5 + 220);
+    expect(recipe.underarmLength).toBe(217.5);
+  });
+
+  it("не выдумывает мерку комбинации, если нет глубины бедра", () => {
+    const recipe = recipeMeasurementsFromProfile({ sideLengthToWaist: 217.5 });
+    expect(recipe.underarmToDart).toBeUndefined();
+  });
+
   it("предупреждает о глубоком бедре грушевидной фигуры", () => {
     const mm = toMillimeterProfile(PEAR_PROFILE_CM, "cm");
     const issues = checkProfile(mm);

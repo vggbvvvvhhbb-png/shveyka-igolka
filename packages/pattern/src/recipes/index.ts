@@ -5,6 +5,7 @@ import { blairJacketRecipe } from "./blair-jacket";
 import { blairNightgownRecipe } from "./blair-nightgown";
 import { blairWaistRecipe } from "./blair-waist";
 import { goredSkirtRecipe } from "./gored-skirt";
+import { slipRecipe } from "./slip-ics";
 
 /**
  * Каталог рецептов.
@@ -48,6 +49,24 @@ export {
   MINIMUM_SWEEP_MM,
 } from "./gored-skirt";
 export type { GoredCircumferences, GoredSilhouette } from "./gored-skirt";
+export {
+  slipRecipe,
+  buildIcsSlip,
+  slipDimensions,
+  slipFabricRequirement,
+  SLIP_EASE,
+  SLIP_SEAM_ALLOWANCE_MM,
+  SLIP_TOP_CASING_MM,
+  SLIP_HEM_DEPTH_MM,
+  SLIP_HEM_MIN_MM,
+  SLIP_HEM_MAX_MM,
+  SLIP_DART_FULLNESS_MM,
+  SLIP_DART_DEPTH_MM,
+  SLIP_DART_SLANT_MM,
+  SLIP_UNDERARM_PLUS_MM,
+  SLIP_MAX_HIP_MM,
+} from "./slip-ics";
+export type { SlipDimensions } from "./slip-ics";
 
 /** Все рецепты по ключу изделия. */
 export const RECIPES: Record<string, Recipe> = {
@@ -60,6 +79,7 @@ export const RECIPES: Record<string, Recipe> = {
   waist: blairWaistRecipe,
   jacket: blairJacketRecipe,
   nightgown: blairNightgownRecipe,
+  slip: slipRecipe,
 };
 
 /**

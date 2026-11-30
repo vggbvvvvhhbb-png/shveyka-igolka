@@ -66,6 +66,12 @@ const SPECIFIC: Array<{ pattern: RegExp; garments: GarmentId[] }> = [
     garments: ["drawers-adult"],
   },
   { pattern: /ночн\w*\s*(?:рубашк|сорочк)|сорочк\w*\s*для\s*ноч/i, garments: ["nightgown"] },
+  {
+    // Комбинация: крой ICS 1926 «Two-Piece Slip» (стр. 3–6) — по четырём
+    // меркам, прямо на ткани.
+    pattern: /комбинац|слип/i,
+    garments: ["slip"],
+  },
   { pattern: /жакет|пиджак/i, garments: ["jacket"] },
   { pattern: /лиф|корсет/i, garments: ["waist"] },
 ];
@@ -96,6 +102,7 @@ const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
   "gored-skirt": "gored-6",
   "drawers-child": "straight",
   "drawers-adult": "straight",
+  slip: "straight",
   waist: "straight",
   jacket: "straight",
   nightgown: "aline",
@@ -125,6 +132,9 @@ function garmentsFor(wish: string): GarmentId[] {
 function defaultLengthMm(garment: GarmentId): number {
   if (garment.startsWith("drawers")) return 500;
   if (garment === "nightgown") return 1100;
+  // Пример из книги ICS 1926 (стр. 5): «if you wish to have the finished
+  // length of your slip 40 inches» — 40 дюймов от плеча до низа.
+  if (garment === "slip") return 1016;
   return 600;
 }
 
@@ -180,6 +190,37 @@ function drawersSketch(spec: DesignSpec): string {
   return sketch(body, `M ${round(waist / 2)} ${top - 18} L ${round(waist / 2)} ${top}`);
 }
 
+/** Эскиз комбинации: прямое полотно с бретелями через плечо. */
+function slipSketch(spec: DesignSpec): string {
+  const bodyWidth = 84;
+  const hemWidth = 104;
+  const height = Math.max(180, Math.min(270, (spec.lengthMm / 1100) * 270));
+  const bottom = 296;
+  const top = bottom - height;
+  const body = [
+    `M ${round(-bodyWidth / 2)} ${top}`,
+    `L ${round(bodyWidth / 2)} ${top}`,
+    `L ${round(hemWidth / 2)} ${bottom}`,
+    `L ${round(-hemWidth / 2)} ${bottom}`,
+    "Z",
+  ].join(" ");
+  // Бретели идут через плечо: на рисунке это две линии от верхних углов.
+  const straps = [
+    `M ${round(-bodyWidth / 2 - 4)} ${top} L ${round(-22)} ${top - 26}`,
+    `M ${round(bodyWidth / 2 + 4)} ${top} L ${round(22)} ${top - 26}`,
+  ].join(" ");
+  // Пунктир — линия подгибки низа.
+  const hem = `M ${round(-hemWidth / 2 + 4)} ${bottom - 26} L ${round(hemWidth / 2 - 4)} ${bottom - 26}`;
+  return [
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 330" role="img">',
+    '<rect x="0" y="0" width="240" height="330" fill="#fafaf9"/>',
+    `<path d="${body}" fill="#e7e5e4" stroke="#44403c" stroke-width="2"/>`,
+    `<path d="${straps}" fill="none" stroke="#44403c" stroke-width="2"/>`,
+    `<path d="${hem}" stroke="#a8a29e" stroke-width="1.5" stroke-dasharray="4 4"/>`,
+    "</svg>",
+  ].join("");
+}
+
 /** Общая обёртка эскиза. */
 function sketch(body: string, waistLine: string): string {
   return [
@@ -218,6 +259,28 @@ function variantsFor(garment: GarmentId): Array<{
           "Юбка в пол: ткань идёт свободно, низ подгибается.",
         ],
         patch: { lengthMm: 1350, waistFinish: "none", easeProfile: "classic" },
+      },
+    ];
+  }
+  if (garment === "slip") {
+    return [
+      {
+        title: `${label}: под платье`,
+        summary: "Комбинация по книжному крою: вытачка на боку, глубокий низ.",
+        reasons: [
+          "Крой ICS 1926: четыре мерки — грудь, бёдра, подмышечная и длина.",
+          "Вытачка на боку собирается: посадка по фигуре и свобода внизу.",
+        ],
+        patch: { lengthMm: 1016, waistFinish: "none", easeProfile: "classic" },
+      },
+      {
+        title: `${label}: под тонкое платье`,
+        summary: "Длиннее и свободнее — под тонкие летние платья.",
+        reasons: [
+          "Тот же книжный крой, но свободнее: прибавка на грудь и бёдра.",
+          "Длинный низ: под длинным платьем комбинация не показывается.",
+        ],
+        patch: { lengthMm: 1200, waistFinish: "none", easeProfile: "loose" },
       },
     ];
   }
@@ -326,7 +389,12 @@ export function brainstorm(request: BrainstormRequest): BrainstormIdea[] {
       };
       const reasons = [...variant.reasons];
       if (wish.length > 0) reasons.unshift(`Под запрос «${wish}».`);
-      const sketchSvg = garment.startsWith("drawers") ? drawersSketch(spec) : skirtSketch(spec);
+      const sketchSvg =
+        garment === "slip"
+          ? slipSketch(spec)
+          : garment.startsWith("drawers")
+            ? drawersSketch(spec)
+            : skirtSketch(spec);
       ideas.push({
         id: `${garment}-${ideas.length + 1}`,
         title: variant.title,

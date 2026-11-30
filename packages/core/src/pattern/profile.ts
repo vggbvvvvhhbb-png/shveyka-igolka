@@ -468,6 +468,21 @@ export function recipeMeasurementsFromProfile(
       result[spec.recipeKey] = value;
     }
   }
+  // Подмышечная мерка комбинации — это не «длина подмышечной линии»
+  // (`underarmLength`, от подмышки до талии), а расстояние от подмышки до
+  // положения боковых вытачек (ICS 1926, стр. 4). Вытачка стоит на линии
+  // бёдер, поэтому нужная мерка — это «подмышка → талия» + «талия → бедро».
+  // Складываются две измеренные величины: ни одна не подменяется похожей.
+  const sideToWaist = values.sideLengthToWaist;
+  const hipDepth = values.hipDepth;
+  if (
+    typeof sideToWaist === "number" &&
+    Number.isFinite(sideToWaist) &&
+    typeof hipDepth === "number" &&
+    Number.isFinite(hipDepth)
+  ) {
+    result.underarmToDart = sideToWaist + hipDepth;
+  }
   return result;
 }
 

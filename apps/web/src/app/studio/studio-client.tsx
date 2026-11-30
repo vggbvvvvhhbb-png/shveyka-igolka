@@ -16,7 +16,7 @@ import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/co
 import { readTraceStream } from "@/lib/traceStream";
 import { IntentClient } from "./intent-client";
 import { PatternCanvas, type CanvasMode } from "./PatternCanvas";
-import { studioMeasurements, studioSpec, TORSO_GARMENTS } from "./studio-spec";
+import { studioMeasurements, studioSpec, SLIP_GARMENTS, TORSO_GARMENTS } from "./studio-spec";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -47,6 +47,14 @@ const LENGTH_FROM_MEASURES = new Set<string>(["waist", "jacket"]);
  * и своя обработка пояса. В форме это другие поля, поэтому список отдельный.
  */
 const DRAWERS = new Set<string>(["drawers-child", "drawers-adult"]);
+
+/**
+ * Изделия без пояса: у комбинации его нет вовсе, спрашивать нечего.
+ */
+const NO_WAISTBAND = new Set<string>(["slip"]);
+
+/** Длина комбинации по умолчанию: 40 дюймов — пример из книги (ICS 1926, стр. 5). */
+const SLIP_DEFAULT_LENGTH_CM = 102;
 
 /**
  * Мерки корпуса: лифу, жакету и ночной рубашке.
@@ -95,6 +103,10 @@ export function StudioClient() {
   const [backWidthCm, setBackWidthCm] = useState(TORSO_DEFAULTS.backWidth);
   const [shoulderCm, setShoulderCm] = useState(TORSO_DEFAULTS.shoulder);
   const [armholeCm, setArmholeCm] = useState(TORSO_DEFAULTS.armhole);
+  // Подмышечная мерка комбинации: от подмышки до положения боковых вытачек
+  // (ICS 1926, стр. 3–4). Это не боковая длина до талии: у книги в примере
+  // 14 дюймов, поэтому мерку спрашивают отдельно.
+  const [underarmToDartCm, setUnderarmToDartCm] = useState(36);
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
@@ -142,6 +154,7 @@ export function StudioClient() {
         backWidthMm: Math.round(backWidthCm * 10),
         shoulderMm: Math.round(shoulderCm * 10),
         armholeMm: Math.round(armholeCm * 10),
+        underarmToDartMm: Math.round(underarmToDartCm * 10),
       }),
     [
       waistCm,
@@ -153,6 +166,7 @@ export function StudioClient() {
       backWidthCm,
       shoulderCm,
       armholeCm,
+      underarmToDartCm,
     ]
   );
 
@@ -322,7 +336,13 @@ export function StudioClient() {
           <SelectField
             label="Изделие"
             value={garment}
-            onChange={(value) => setGarment(value as GarmentId)}
+            onChange={(value) => {
+              const next = value as GarmentId;
+              // Длину комбинации человек почти всегда не трогал, а 60 см для
+              // неё — неправда: подставляем книжные 40 дюймов.
+              if (next === "slip" && lengthCm === 60) setLengthCm(SLIP_DEFAULT_LENGTH_CM);
+              setGarment(next);
+            }}
             options={READY.map((item) => ({ value: item.id, label: item.label }))}
           />
           <SelectField
@@ -351,6 +371,30 @@ export function StudioClient() {
             suffix="см"
             step={1}
           />
+          {SLIP_GARMENTS.has(garment) && (
+            <>
+              <p className="text-xs text-ink-3 sm:col-span-2">
+                Комбинация кроится по ICS 1926 (стр. 3–4) прямо на ткани, без лекал: нужны грудь,
+                бёдра, расстояние от подмышки до линии вытачки и длина. По умолчанию стоят 86 см
+                груди и 36 см расстояния от подмышки до вытачки.
+              </p>
+              <NumberField
+                label="Обхват груди"
+                value={bustCm}
+                onChange={setBustCm}
+                suffix="см"
+                step={1}
+              />
+              <NumberField
+                label="От подмышки до вытачки"
+                value={underarmToDartCm}
+                onChange={setUnderarmToDartCm}
+                suffix="см"
+                step={1}
+                hint="От подмышки вниз до уровня боковых вытачек"
+              />
+            </>
+          )}
           {DRAWERS.has(garment) ? (
             <NumberField
               label="От талии до колена"
@@ -362,17 +406,27 @@ export function StudioClient() {
             />
           ) : needsLength ? (
             <NumberField
-              label={garment === "nightgown" ? "Длина изделия (от шеи)" : "Длина юбки"}
+              label={
+                garment === "nightgown"
+                  ? "Длина изделия (от шеи)"
+                  : SLIP_GARMENTS.has(garment)
+                    ? "Длина комбинации"
+                    : "Длина юбки"
+              }
               value={lengthCm}
               onChange={setLengthCm}
               suffix="см"
               step={1}
               hint={
-                garment === "nightgown" ? "От основания шеи до низа" : "От талии до низа, по фигуре"
+                garment === "nightgown"
+                  ? "От основания шеи до низа"
+                  : SLIP_GARMENTS.has(garment)
+                    ? "От плеча до низа, по фигуре"
+                    : "От талии до низа, по фигуре"
               }
             />
           ) : null}
-          {!DRAWERS.has(garment) && (
+          {!DRAWERS.has(garment) && !NO_WAISTBAND.has(garment) && (
             <SelectField
               label="Пояс"
               value={waistFinish}

@@ -341,12 +341,16 @@ export function checkNotches(pieces: PatternPiece[]): QcIssue[] {
 export function checkHemMin(
   pieces: PatternPiece[],
   hipMm: number | undefined,
-  silhouette: DesignSpec["silhouette"]
+  silhouette: DesignSpec["silhouette"],
+  garment?: string
 ): QcIssue[] {
   if (hipMm === undefined) return [];
   if (silhouette === "circle" || silhouette === "half-circle" || silhouette === "quarter-circle") {
     return [];
   }
+  // Комбинация — не юбка: её низ не размах, а обхват, и правило «бёдра плюс
+  // 6 дюймов» к ней не относится.
+  if (garment === "slip") return [];
   const issues: QcIssue[] = [];
   const required = hipMm + HEM_MIN_EXTRA_MM;
 
@@ -410,11 +414,16 @@ export function checkShrinkage(spec: DesignSpec): QcIssue[] {
  * вычерчена неровно и на сгибе получится перекос. Blair и Zeisler требуют
  * равных ног, а книжные вытачки «вдвое уже к низу» — это уже про раскладку
  * вытачки, а не про её ноги.
+ *
+ * Собираемая вытачка — исключение: разницу ног съедает сборка. Так кроется
+ * комбинация ICS (1926, стр. 5): передняя вытачка наклонена на дюйм, чтобы
+ * комбинация «сидела», и собрана нитками, а не заутюжена.
  */
 export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
   const issues: QcIssue[] = [];
   for (const piece of pieces) {
     for (const [index, dart] of piece.darts.entries()) {
+      if (dart.gathered) continue;
       const [legA, legB] = dart.legs;
       const lengthA = Math.hypot(legA.x - dart.apex.x, legA.y - dart.apex.y);
       const lengthB = Math.hypot(legB.x - dart.apex.x, legB.y - dart.apex.y);
@@ -604,7 +613,7 @@ export function runQc(
     ...checkAllowance(pieces),
     ...checkSleeveEase(pieces, spec),
     ...checkPleatMath(pieces),
-    ...checkHemMin(pieces, hipMm, spec.silhouette),
+    ...checkHemMin(pieces, hipMm, spec.silhouette, spec.garment),
     ...checkShrinkage(spec),
     ...checkSizeLimit(context?.measurements, context?.sizeLimits),
   ];

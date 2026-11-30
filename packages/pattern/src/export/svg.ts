@@ -70,6 +70,8 @@ export type PieceSvgPaths = {
   grain: string;
   /** Линия сгиба. */
   fold: string;
+  /** Вытачки: ноги и вершина. */
+  darts: string;
 };
 
 /**
@@ -233,6 +235,30 @@ export function foldLine(piece: PatternPiece): string {
   return `M ${fmt(from.x)} ${fmt(from.y)} L ${fmt(to.x)} ${fmt(to.y)}`;
 }
 
+/**
+ * Вытачки: ноги и кружок на вершине.
+ *
+ * Без этого вытачка есть только в данных, а на печати её нет: швея не видит,
+ * где резать и где вершина. Ноги рисуются тонкой линией, вершина — кружком,
+ * как на всех книжных выкройках.
+ */
+export function dartPath(piece: PatternPiece, apexRadiusMm = 2.5): string {
+  const parts: string[] = [];
+  for (const dart of piece.darts) {
+    for (const leg of dart.legs) {
+      parts.push(`M ${fmt(dart.apex.x)} ${fmt(dart.apex.y)} L ${fmt(leg.x)} ${fmt(leg.y)}`);
+    }
+    // Кружок на вершине: две полуокружности.
+    const { x, y } = dart.apex;
+    const r = apexRadiusMm;
+    parts.push(
+      `M ${fmt(x - r)} ${fmt(y)} A ${fmt(r)} ${fmt(r)} 0 1 0 ${fmt(x + r)} ${fmt(y)} ` +
+        `A ${fmt(r)} ${fmt(r)} 0 1 0 ${fmt(x - r)} ${fmt(y)}`
+    );
+  }
+  return parts.join(" ");
+}
+
 /** Все пути детали одним объектом. */
 export function pieceSvgPaths(piece: PatternPiece): PieceSvgPaths {
   const allowance = pieceAllowance(piece);
@@ -242,6 +268,7 @@ export function pieceSvgPaths(piece: PatternPiece): PieceSvgPaths {
     notches: segmentsToPathD(notchSegments(piece)),
     grain: grainArrow(piece),
     fold: foldLine(piece),
+    darts: dartPath(piece),
   };
 }
 

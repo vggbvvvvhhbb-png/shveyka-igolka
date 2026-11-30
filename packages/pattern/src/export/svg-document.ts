@@ -89,6 +89,9 @@ export function piecesToSvg(pieces: PatternPiece[], options: SvgDocumentOptions 
           : `<path d="${drawn.allowance}" fill="none" stroke="#9ca3af" stroke-width="0.4" stroke-dasharray="4 3" vector-effect="non-scaling-stroke"/>`) +
         `<path d="${drawn.outline}" fill="none" stroke="#111827" stroke-width="0.5" vector-effect="non-scaling-stroke"/>` +
         `<path d="${drawn.notches}" fill="none" stroke="#111827" stroke-width="0.5" vector-effect="non-scaling-stroke"/>` +
+        (drawn.darts
+          ? `<path d="${drawn.darts}" fill="none" stroke="#111827" stroke-width="0.4" vector-effect="non-scaling-stroke"/>`
+          : "") +
         (drawn.fold
           ? `<path d="${drawn.fold}" fill="none" stroke="#111827" stroke-width="0.4" stroke-dasharray="6 2 2 2" vector-effect="non-scaling-stroke"/>`
           : "") +

@@ -382,7 +382,53 @@ function drawPiece(
     );
   }
 
+  drawDarts(page, piece, map);
+
   drawGrain(page, piece, map);
+}
+
+/**
+ * Вытачки: ноги и кружок на вершине.
+ *
+ * Без них вытачка остаётся только в данных: на напечатанной выкройке швея не
+ * увидит, где резать. Рисуем тонкой линией, вершину — кружком.
+ */
+function drawDarts(page: PDFPage, piece: PatternPiece, map: Mapper): void {
+  const apexRadiusMm = 2.5;
+  for (const dart of piece.darts) {
+    for (const leg of dart.legs) {
+      drawSegment(page, { kind: "line", a: dart.apex, b: leg }, map, THICKNESS.mark, COLOR_MARK);
+    }
+    // Кружок на вершине — двумя полуокружностями: верхней и нижней.
+    const { x, y } = dart.apex;
+    const r = apexRadiusMm;
+    drawSegment(
+      page,
+      {
+        kind: "arc",
+        center: { x, y },
+        r,
+        from: Math.PI,
+        to: Math.PI * 2,
+      },
+      map,
+      THICKNESS.mark,
+      COLOR_MARK
+    );
+    drawSegment(
+      page,
+      {
+        kind: "arc",
+        center: { x, y },
+        r,
+        from: 0,
+        to: Math.PI,
+      },
+      map,
+      THICKNESS.mark,
+      COLOR_MARK
+    );
+  }
 }
 
 /** Долевая: стрелка с двумя перьями. */

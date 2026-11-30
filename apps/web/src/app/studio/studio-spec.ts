@@ -13,6 +13,10 @@ export const STUDIO_SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
   "circle-skirt": "circle",
   "half-circle-skirt": "half-circle",
   "quarter-circle-skirt": "quarter-circle",
+  // Клиньевая юбка по умолчанию шестиклинная: так она сидит ровнее, чем
+  // четыре клипа, а двенадцать — это уже мелкий клин для пышной юбки.
+  "gored-skirt": "gored-6",
+  slip: "straight",
   waist: "straight",
   jacket: "straight",
   nightgown: "aline",
@@ -26,6 +30,18 @@ export const STUDIO_SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
  * Поэтому форма студии для них показывает другой набор полей.
  */
 export const TORSO_GARMENTS = new Set<string>(["waist", "jacket", "nightgown"]);
+
+/**
+ * Комбинация: у неё своя пара мерок.
+ *
+ * По ICS 1926 (стр. 3–4) комбинация кроится «без лекал», прямо на ткани, и
+ * нуждается в четырёх мерках: грудь, бёдра, подмышечная (от подмышки до
+ * положения боковых вытачек) и длина. Эта подмышечная мерка — не «боковая
+ * длина до талии», которой студия пользуется для лифа и ночной рубашки:
+ * у книги в примере 14 дюймов (стр. 5), а боковая длина до талии — около
+ * 8½ дюймов. Поэтому для комбинации мерку спрашивают отдельно.
+ */
+export const SLIP_GARMENTS = new Set<string>(["slip"]);
 
 /** Параметры спецификации, которые задаёт человек. */
 export type StudioSpecInput = {
@@ -42,7 +58,9 @@ export function studioSpec(input: StudioSpecInput): DesignSpec {
     garment: input.garment,
     silhouette: STUDIO_SILHOUETTE[input.garment] ?? "straight",
     waistFinish: input.waistFinish,
-    dartPlacement: "none",
+    // У комбинации вытачка на боку собирается, а не заутюживается
+    // (ICS 1926, стр. 5). У остальных изделий вытачки считает сам рецепт.
+    dartPlacement: input.garment === "slip" ? "gathered" : "none",
     sleeve: "none",
     collar: "none",
     closure: "none",
@@ -64,6 +82,8 @@ export function studioMeasurements(input: {
   backWidthMm?: number;
   shoulderMm?: number;
   armholeMm?: number;
+  /** Подмышечная мерка комбинации: от подмышки до линии вытачки (ICS 1926, стр. 4). */
+  underarmToDartMm?: number;
 }): Record<string, number> {
   const result: Record<string, number> = {
     waist: input.waistMm,
@@ -76,5 +96,8 @@ export function studioMeasurements(input: {
   if (typeof input.backWidthMm === "number") result.backWidth = input.backWidthMm;
   if (typeof input.shoulderMm === "number") result.shoulderLength = input.shoulderMm;
   if (typeof input.armholeMm === "number") result.armholeDepth = input.armholeMm;
+  if (typeof input.underarmToDartMm === "number") {
+    result.underarmToDart = input.underarmToDartMm;
+  }
   return result;
 }

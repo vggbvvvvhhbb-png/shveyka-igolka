@@ -22,6 +22,7 @@ export const MEASUREMENT_KEYS = [
   "neckGirth",
   "armGirth",
   "underarmLength",
+  "underarmToDart",
   "waistToKnee",
   "waistToFloor",
 ] as const;
@@ -41,6 +42,7 @@ export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
   neckGirth: "Обхват шеи",
   armGirth: "Обхват руки",
   underarmLength: "Длина подмышечной линии",
+  underarmToDart: "От подмышки до линии вытачки",
   waistToKnee: "От талии до колена",
   waistToFloor: "От талии до пола",
 };
@@ -65,6 +67,7 @@ export const MEASUREMENT_RANGES: Record<MeasurementKey, { min: number; max: numb
   neckGirth: { min: 280, max: 600 },
   armGirth: { min: 200, max: 700 },
   underarmLength: { min: 150, max: 500 },
+  underarmToDart: { min: 250, max: 600 },
   waistToKnee: { min: 350, max: 900 },
   waistToFloor: { min: 600, max: 1600 },
 };
