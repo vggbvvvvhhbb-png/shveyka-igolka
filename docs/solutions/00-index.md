@@ -37,6 +37,10 @@
 | 32  | [Красная нить: замысел человека → своя выкройка](32-red-thread.md)                                         | —           | `pattern/program` + `pattern/archetypes` + `packages/agents`    |
 | 33  | [Программа построения: правила вместо миллиметров](33-program-and-archetypes.md)                           | —           | `pattern/program` + `pattern/archetypes`                        |
 | 34  | [Печать A4 в обрез: чертёж до края листа, лист не режем](34-a4-bleed.md)                                   | —           | `pattern/format` + `packages/pattern/print`                     |
+| 35  | [Книжный слой: печатные номера страниц и нарезка OCR](35-book-layer.md)                                    | §8.1 п.5    | `pattern/books`                                                 |
+| 36  | [Экспорт DXF-AAMA: выкройка для плоттера и CAD](36-dxf-aama.md)                                            | §12.2       | `packages/pattern/export/dxf`                                   |
+| 37  | [Агент «Учитель»: поиск по книгам и честные цитаты](37-book-teacher-agent.md)                              | §10.1       | `pattern/bookSearch` + `packages/agents` + `packages/db`        |
+| 38  | [Юбка клиньевая: 4, 6 или 12 клиньев по Pivnick](38-gored-skirt.md)                                        | §8.2 п.2    | `packages/pattern/recipes/gored-skirt` + `pattern/contracts`    |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
