@@ -17,14 +17,16 @@ import {
 import { arcSweep, type BBox, type Point, type Segment } from "../geometry/path";
 import { mirrorPiece } from "../geometry/mirror";
 import {
+  TILE_BLEED,
+  TILE_BUTT,
   TILE_GRID_STEP_MM,
-  TILE_MARGIN_MM,
   rectsIntersect,
   tileFrames,
   tileGrid,
   tileHasContent,
   type SheetRect,
   type TileFrame,
+  type TileSpec,
 } from "../print/tiles";
 import { findSeamCrossings, neighboursOf, type SheetNeighbours } from "../print/seamless";
 import { pieceDimensions, type Dimension } from "./dimensions";
@@ -37,12 +39,18 @@ import { pieceAllowance, pieceLabel } from "./svg";
  *
  * Ключевое: печатается не картинка, а вектор.
  *
- * Формат печати по A4 — один: **листы встык** (`a4-butt`). Лист печатного поля
- * 190×275 мм, шаг сетки равен размеру листа: соседние листы примыкают друг к
- * другу без нахлёста и без щели, а чертёж детали обрезается по прямому краю
- * листа и на стыке продолжается без разрыва. Крестиков совмещения нет: вместо
- * них у каждого листа есть код в углах и подсказка, какой лист примыкает с
- * какой стороны.
+ * Формат печати по A4 — два:
+ *
+ * - **встык** (`a4-butt`) — лист печатного поля 190×275 мм, шаг сетки равен
+ *   размеру листа: соседние листы примыкают друг к другу без нахлёста и без
+ *   щели, а чертёж детали обрезается по прямому краю листа и на стыке
+ *   продолжается без разрыва. По краю печатного поля идёт пунктирная линия
+ *   среза: обрезав по ней листы, получаем ровные прямоугольники, которые
+ *   стыкуются без зазора;
+ * - **в обрез** (`a4-bleed`) — печатное поле равно всему листу, 210×297 мм.
+ *   Чертёж доходит до самого края бумаги, пунктирная линия идёт ровно по
+ *   краю листа, и лист обрезать не нужно: стопка стыкуется физическими
+ *   краями. Такой режим требует печати без полей (borderless).
  *
  * Печать всегда в миллиметрах: PDF считает в пунктах, `pt = mm × 72 / 25.4`.
  */
@@ -108,6 +116,36 @@ const THICKNESS = {
 /** Формат печати. Словарь общий с ядром — его читают и веб, и бот. */
 export type { PatternFormat };
 
+/**
+ * Лист печати: размер печатного поля и отступ для надписей.
+ *
+ * Отступ нужен в режиме «в обрез»: там печатное поле равно всему листу, и
+ * код листа с подсказкой о соседях напечатался бы прямо на краю бумаги —
+ * принтер бы его срезал.
+ */
+export type TilePrint = {
+  /** Лист: печатное поле и поля бумаги. */
+  spec: TileSpec;
+  /** Отступ от края листа для кода и подсказок, миллиметры. */
+  labelInset: number;
+  /** Печатное поле равно всему листу: резать лист не нужно. */
+  bleed: boolean;
+};
+
+/**
+ * Лист печати по формату.
+ *
+ * Для «встык» лист печатного поля 190×275 мм, поля бумаги 10/11 мм — надписи
+ * и так внутри печатного поля. Для «в обрез» поле равно всему листу, и
+ * надписи отодвинуты от края на 12 мм.
+ */
+export function tilePrintFor(format: PatternFormat): TilePrint {
+  if (format === "a4-bleed") {
+    return { spec: TILE_BLEED, labelInset: 12, bleed: true };
+  }
+  return { spec: TILE_BUTT, labelInset: 0, bleed: false };
+}
+
 export type BuildPdfInput = {
   pieces: PatternPiece[];
   format?: PatternFormat;
@@ -169,11 +207,12 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   drawMapPage(pdf, fonts, sheetPieces, sheet, input.title, format);
 
   let tilePages = 0;
-  if (format === "a4-butt") {
+  if (format === "a4-butt" || format === "a4-bleed") {
+    const print = tilePrintFor(format);
     // Схема листов: человек печатает стопку и должен знать, какой лист к
     // какому примыкает. Без неё стопку не собрать.
-    drawSheetSchemePage(pdf, fonts, sheetPieces, sheet, input.title);
-    tilePages = drawButtTiles(pdf, fonts, sheetPieces, sheet);
+    drawSheetSchemePage(pdf, fonts, sheetPieces, sheet, input.title, print);
+    tilePages = drawTiles(pdf, fonts, sheetPieces, sheet, print);
   } else if (format === "a0") {
     tilePages = drawA0(pdf, fonts, sheetPieces, sheet);
   } else {
@@ -545,10 +584,11 @@ function drawSheetSchemePage(
   fonts: PdfFonts,
   placed: PlacedPiece[],
   sheet: Sheet,
-  title?: string
+  title?: string,
+  print: TilePrint = tilePrintFor("a4-butt")
 ): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
-  const grid = tileGrid(sheet.width, sheet.height);
+  const grid = tileGrid(sheet.width, sheet.height, print.spec);
   const frames = tileFrames(grid);
   const crossings = findSeamCrossings(placed, grid);
 
@@ -637,7 +677,9 @@ function drawSheetSchemePage(
   );
 
   const notes = [
-    "Листы стыкуются впритык: наложения нет, щели нет. Обрежьте листы по пунктирной линии среза и соедините краями.",
+    print.bleed
+      ? "Листы стыкуются впритык: наложения нет, щели нет. Резать лист не нужно — пунктир идёт по самому краю бумаги, соединяйте листы краями."
+      : "Листы стыкуются впритык: наложения нет, щели нет. Обрежьте листы по пунктирной линии среза и соедините краями.",
     "Красная отметка на стыке — через стык проходит контур детали: сведите листы так, чтобы линия совпала.",
     "На листе с чертежом миллиметровка 5 мм: по ней видно, что листы сошлись.",
   ];
@@ -656,6 +698,8 @@ function drawSheetSchemePage(
 const MODE_NOTES: Record<PatternFormat, string> = {
   "a4-butt":
     "Листы A4 встык: наложения нет, щели нет, чертёж на стыке сплошной. Обрежьте листы по пунктирной линии среза и соедините краями.",
+  "a4-bleed":
+    "Листы A4 в обрез: чертёж доходит до края бумаги, резать лист не нужно — стопка стыкуется краями. Печатайте без полей (borderless).",
   a0: "Вся выкройка на одном листе A0, масштаб 1:1.",
   projector: "Режим проектора: тёмный фон, светлые линии, без припусков.",
 };
@@ -671,6 +715,12 @@ const ASSEMBLY_STEPS: Record<PatternFormat, string[]> = {
     "1. Печатайте в масштабе 1:1 («реальный размер», без подгонки под страницу).",
     "2. Обрежьте листы по пунктирной линии среза: белые поля уйдут, чертёж упрется в край бумаги.",
     "3. Сложите листы по трёхзначному коду в углах и соедините краями — наложения и щели не будет.",
+    "4. Проверьте, что миллиметровка совпала на стыке, и режьте деталь по сплошному контуру.",
+  ],
+  "a4-bleed": [
+    "1. Печатайте в масштабе 1:1 и БЕЗ ПОЛЕЙ (в принтере — «без полей», borderless).",
+    "2. Лист обрезать не нужно: пунктирная линия идёт по самому краю бумаги, листы стыкуются краями.",
+    "3. Сложите листы по трёхзначному коду в углах — наложения и щели не будет.",
     "4. Проверьте, что миллиметровка совпала на стыке, и режьте деталь по сплошному контуру.",
   ],
   a0: ["1. Печатайте в масштабе 1:1 на листе A0.", "2. Детали вырезайте по сплошному контуру."],
@@ -705,7 +755,7 @@ function shiftSegment(segment: Segment, offset: Point): Segment {
 }
 
 /**
- * Раскладка по листам A4, стыкуемым впритык.
+ * Раскладка по листам A4.
  *
  * Лист — ровный прямоугольник. Чертёж детали обрезается по его прямому краю
  * (векторным клиппингом PDF), поэтому на стыке линия детали продолжается с
@@ -716,17 +766,20 @@ function shiftSegment(segment: Segment, offset: Point): Segment {
  * выкройки, а не по листу, поэтому на стыке линий не сбивается. По углам
  * листа печатается трёхзначный код — по нему листы разбираются в стопке.
  *
- * По краю печатного поля идёт пунктирная линия среза: обрезав по ней листы,
- * человек получает листы, у которых чертёж упирается в край бумаги, и
- * стыкует их вплотную — без зазора и без наложения.
+ * По краю листа идёт пунктирная линия среза. В режиме «встык» она стоит по
+ * границе печатного поля (10/11 мм от края бумаги), и по ней лист обрезают.
+ * В режиме «в обрез» печатное поле равно всему листу, поэтому линия среза
+ * совпадает с краем бумаги: конец пунктира — это угол листа, и резать лист
+ * не нужно вовсе.
  */
-function drawButtTiles(
+function drawTiles(
   pdf: PDFDocument,
   fonts: PdfFonts,
   placed: PlacedPiece[],
-  sheet: Sheet
+  sheet: Sheet,
+  print: TilePrint
 ): number {
-  const grid = tileGrid(sheet.width, sheet.height);
+  const grid = tileGrid(sheet.width, sheet.height, print.spec);
   const frames = tileFrames(grid);
   const rects = placed.map(placedBox);
 
@@ -734,8 +787,8 @@ function drawButtTiles(
   for (const frame of frames) {
     const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
     const map: Mapper = (point) => ({
-      x: (TILE_MARGIN_MM.x + (point.x - frame.box.x0)) * PT_PER_MM,
-      y: (TILE_MARGIN_MM.y + (point.y - frame.box.y0)) * PT_PER_MM,
+      x: (print.spec.margin.x + (point.x - frame.box.x0)) * PT_PER_MM,
+      y: (print.spec.margin.y + (point.y - frame.box.y0)) * PT_PER_MM,
     });
 
     // Клиппинг по прямому краю листа: чертёж обрезается там, где кончается
@@ -769,7 +822,8 @@ function drawButtTiles(
       frame,
       neighboursOf(grid, frame.row, frame.col),
       frames.length,
-      rects
+      rects,
+      print
     );
 
     pageIndex += 1;
@@ -921,12 +975,14 @@ function drawSheetCode(
   frame: TileFrame,
   neighbours: SheetNeighbours,
   total: number,
-  boxes: SheetRect[]
+  boxes: SheetRect[],
+  print: TilePrint
 ): void {
+  const inset = print.labelInset;
   const size = 16;
   const width = fonts.bold.widthOfTextAtSize(frame.code, size);
 
-  const bottomLeft = map({ x: frame.box.x0 + 8, y: frame.box.y0 + 12 });
+  const bottomLeft = map({ x: frame.box.x0 + inset + 8, y: frame.box.y0 + inset + 12 });
   page.drawRectangle({
     x: bottomLeft.x - 2 * PT_PER_MM,
     y: bottomLeft.y - 2 * PT_PER_MM,
@@ -944,7 +1000,7 @@ function drawSheetCode(
 
   const smallSize = 11;
   const smallWidth = fonts.bold.widthOfTextAtSize(frame.code, smallSize);
-  const topRight = map({ x: frame.box.x1 - 8, y: frame.box.y1 - 10 });
+  const topRight = map({ x: frame.box.x1 - inset - 8, y: frame.box.y1 - inset - 10 });
   page.drawRectangle({
     x: topRight.x - smallWidth - 2 * PT_PER_MM,
     y: topRight.y - 2 * PT_PER_MM,
@@ -965,7 +1021,7 @@ function drawSheetCode(
   const topLeft: string[] = [];
   if (neighbours.top) topLeft.push(`сверху: ${neighbours.top}`);
   if (neighbours.left) topLeft.push(`слева: ${neighbours.left}`);
-  drawNeighbourHint(page, fonts, map, frame, "top-left", topLeft, boxes);
+  drawNeighbourHint(page, fonts, map, frame, "top-left", topLeft, boxes, inset);
 
   const bottomRight: string[] = [];
   if (neighbours.right) bottomRight.push(`справа: ${neighbours.right}`);
@@ -973,9 +1029,12 @@ function drawSheetCode(
   drawNeighbourHint(page, fonts, map, frame, "bottom-right", bottomRight, boxes);
 
   page.drawText(
-    `Лист ${frame.code} из ${total} · печать 1:1 · пунктир — линия среза: обрежьте по ней и состыкуйте листы впритык`,
+    print.bleed
+      ? `Лист ${frame.code} из ${total} · печать 1:1 · печать без полей · лист не режем, стыкуйте краями`
+      : `Лист ${frame.code} из ${total} · печать 1:1 · пунктир — линия среза: обрежьте по ней и состыкуйте листы впритык`,
     {
-      x: TILE_MARGIN_MM.x * PT_PER_MM,
+      // 10 мм от края: ниже некоторые принтеры не печатают вовсе.
+      x: 10 * PT_PER_MM,
       // 6,5 мм от края: ниже некоторые принтеры не печатают вовсе.
       y: 6.5 * PT_PER_MM,
       size: 8,
@@ -999,7 +1058,8 @@ function drawNeighbourHint(
   frame: TileFrame,
   corner: "top-left" | "bottom-right",
   lines: string[],
-  boxes: SheetRect[]
+  boxes: SheetRect[],
+  inset = 0
 ): void {
   if (lines.length === 0) return;
 
@@ -1012,8 +1072,8 @@ function drawNeighbourHint(
   const boxHeight = lines.length * lineHeight + padding * 2;
 
   const isTopLeft = corner === "top-left";
-  const x = isTopLeft ? frame.box.x0 + 3 : frame.box.x1 - 3 - boxWidth;
-  const y = isTopLeft ? frame.box.y1 - 3 - boxHeight : frame.box.y0 + 3;
+  const x = isTopLeft ? frame.box.x0 + inset + 3 : frame.box.x1 - inset - 3 - boxWidth;
+  const y = isTopLeft ? frame.box.y1 - inset - 3 - boxHeight : frame.box.y0 + inset + 3;
 
   // Угловая область должна быть свободна: подсказка не должна закрывать
   // линию детали. Если деталь всё-таки попала в угол, подсказку пропускаем —

@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../build";
-import { tileGrid, TILE_MM } from "../print/tiles";
+import { tileGrid, TILE_BLEED, TILE_MM } from "../print/tiles";
 import { layoutPieces } from "./layout";
-import { buildPatternPdf, normalizeSheet } from "./pdf";
+import { buildPatternPdf, normalizeSheet, tilePrintFor } from "./pdf";
 
 const spec: DesignSpec = {
   garment: "circle-skirt",
@@ -66,6 +66,24 @@ describe("PDF выкройки", () => {
     expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe("%PDF-");
   });
 
+  it("режим «в обрез»: лист печатается во весь A4, резать его не нужно", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      fabricWidthMm: 1400,
+      format: "a4-bleed",
+    });
+
+    // Печатное поле равно всему листу: конец пунктирной линии среза — это
+    // угол листа A4, обрезать лист не нужно.
+    const grid = tileGrid(pdf.sheet.width, pdf.sheet.height, TILE_BLEED);
+    expect(TILE_BLEED.w).toBe(210);
+    expect(TILE_BLEED.h).toBe(297);
+    expect(TILE_BLEED.margin).toEqual({ x: 0, y: 0 });
+    expect(pdf.tilePages).toBe(grid.cols * grid.rows);
+    expect(pdf.pages).toBe(pdf.tilePages + 3);
+  });
+
   it("лист A0 собирается в один файл", async () => {
     const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
     const pdf = await buildPatternPdf({
@@ -84,6 +102,19 @@ describe("PDF выкройки", () => {
     expect(pdf.tilePages).toBe(1);
     expect(pdf.pages).toBe(pdf.tilePages + 2);
     expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe("%PDF-");
+  });
+
+  it("в режиме «в обрез» надписи отодвинуты от края бумаги", () => {
+    // Код листа и подсказка о соседях печатаются на самом краю листа: без
+    // отступа принтер их срежет.
+    const bleed = tilePrintFor("a4-bleed");
+    expect(bleed.bleed).toBe(true);
+    expect(bleed.labelInset).toBeGreaterThan(0);
+
+    const butt = tilePrintFor("a4-butt");
+    expect(butt.bleed).toBe(false);
+    expect(butt.labelInset).toBe(0);
+    expect(butt.spec.margin).toEqual({ x: 10, y: 11 });
   });
 
   it("отражение не ломает сборку и не меняет размер раскладки", async () => {

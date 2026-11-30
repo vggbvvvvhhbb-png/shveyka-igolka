@@ -8,8 +8,8 @@ import {
 } from "./format";
 
 describe("формат печати", () => {
-  it("знает все три формата", () => {
-    expect(PATTERN_FORMATS).toEqual(["a4-butt", "a0", "projector"]);
+  it("знает все форматы печати", () => {
+    expect(PATTERN_FORMATS).toEqual(["a4-butt", "a4-bleed", "a0", "projector"]);
   });
 
   it("у каждого формата есть подпись для интерфейса", () => {
@@ -22,6 +22,7 @@ describe("формат печати", () => {
     expect(parsePatternFormat("a0")).toBe("a0");
     expect(parsePatternFormat("projector")).toBe("projector");
     expect(parsePatternFormat("a4-butt")).toBe("a4-butt");
+    expect(parsePatternFormat("a4-bleed")).toBe("a4-bleed");
   });
 
   it("по умолчанию печатает листами встык", () => {

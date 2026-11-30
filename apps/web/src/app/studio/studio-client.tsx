@@ -505,6 +505,9 @@ export function StudioClient() {
               <button className={btnCls} disabled={busy} onClick={() => download("a4-butt")}>
                 Скачать PDF (A4, листы встык)
               </button>
+              <button className={btnGhostCls} disabled={busy} onClick={() => download("a4-bleed")}>
+                Скачать PDF (A4, в обрез — лист не режем)
+              </button>
               <button className={btnGhostCls} disabled={busy} onClick={() => download("a0")}>
                 Скачать PDF (A0)
               </button>
@@ -515,6 +518,12 @@ export function StudioClient() {
             <p className="text-xs text-ink-3">
               Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть
               калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.
+            </p>
+            <p className="text-xs text-ink-3">
+              Режим «в обрез»: чертёж доходит до самого края листа, пунктирная линия идёт по краю
+              бумаги, и лист обрезать не нужно — стопка стыкуется физическими краями. Такой режим
+              требует печати без полей (borderless): если принтер печатает с полями, берите режим
+              «листы встык».
             </p>
             <p className="text-xs text-ink-3">
               Листы встык: наложений нет, щели нет, чертёж через стык сплошной. Обрежьте листы по
