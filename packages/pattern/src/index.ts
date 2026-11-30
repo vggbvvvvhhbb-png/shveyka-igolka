@@ -20,6 +20,7 @@ export * from "./build";
 export * from "./export/layout";
 export * from "./export/svg";
 export * from "./export/dimensions";
+export * from "./export/dxf";
 export * from "./layout/nesting";
 export * from "./print/tiles";
 export * from "./print/seamless";
