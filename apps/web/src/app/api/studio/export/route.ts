@@ -2,23 +2,38 @@ import { NextResponse } from "next/server";
 import { DesignSpecSchema } from "@shveyka/core/pattern/contracts";
 import { parsePatternFormat } from "@shveyka/core/pattern/format";
 import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import { buildDxf } from "@shveyka/pattern/export/dxf";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
+import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 
 /**
- * Выгрузка выкройки в PDF.
+ * Выгрузка выкройки.
  *
  * Серверная часть нужна из-за шрифта: в PDF должны быть русские подписи, а
  * файл шрифта лежит на сервере. Ключи и секреты здесь не участвуют — весь
  * маршрут считает геометрию.
+ *
+ * Три формата — из одного и того же вектора:
+ *
+ * - `pdf` (по умолчанию) — листы A4, A0 или проекторный режим;
+ * - `svg` — вектор для плоттера и для правки в графическом редакторе;
+ * - `dxf` — DXF-AAMA для режущих плоттеров.
+ *
+ * Растр не выдаётся никогда: выкройка — это данные, а не картинка.
  */
 
 export const runtime = "nodejs";
+
+/** Что можно выгрузить. */
+export type ExportTarget = "pdf" | "svg" | "dxf";
 
 /** Тело запроса: спецификация, мерки и формат печати. */
 type ExportRequest = {
   spec?: unknown;
   measurements?: unknown;
   format?: unknown;
+  /** Что выгружаем: `pdf`, `svg` или `dxf`. */
+  target?: unknown;
   title?: unknown;
   /** Отразить детали: нужно проектору, который переворачивает изображение. */
   mirror?: unknown;
@@ -33,6 +48,11 @@ function readMeasurements(value: unknown): Record<string, number> | null {
     result[key] = item;
   }
   return result;
+}
+
+/** Целевой формат выгрузки. */
+function readTarget(value: unknown): ExportTarget {
+  return value === "svg" || value === "dxf" ? value : "pdf";
 }
 
 export async function POST(request: Request) {
@@ -57,11 +77,37 @@ export async function POST(request: Request) {
   }
 
   const format = parsePatternFormat(payload.format);
+  const target = readTarget(payload.target);
   const mirror = payload.mirror === true;
   const title = typeof payload.title === "string" ? payload.title.slice(0, 120) : undefined;
 
   try {
     const pattern = buildPatternSet({ spec: spec.data, measurements, id: "studio" });
+
+    if (target === "svg") {
+      const svg = piecesToSvg(pattern.pieces, { title: title ?? "Выкройка" });
+      return new NextResponse(svg, {
+        status: 200,
+        headers: {
+          "Content-Type": "image/svg+xml; charset=utf-8",
+          "Content-Disposition": `attachment; filename="vykroyka-${spec.data.garment}.svg"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    if (target === "dxf") {
+      const dxf = buildDxf(pattern.pieces, { title: title ?? "Выкройка" });
+      return new NextResponse(dxf, {
+        status: 200,
+        headers: {
+          "Content-Type": "application/dxf; charset=utf-8",
+          "Content-Disposition": `attachment; filename="vykroyka-${spec.data.garment}.dxf"`,
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
     const pdf = await buildPatternPdf({
       pieces: pattern.pieces,
       format,
@@ -83,7 +129,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: cause.message }, { status: 400 });
     }
     // Клиенту — обобщённое сообщение, в журнал — подробности.
-    console.error("[studio/export] не удалось собрать PDF:", cause);
+    console.error("[studio/export] не удалось собрать выкройку:", cause);
     return NextResponse.json(
       { error: "Не удалось построить выкройку. Проверьте мерки." },
       { status: 500 }

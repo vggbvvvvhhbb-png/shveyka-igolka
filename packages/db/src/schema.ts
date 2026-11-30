@@ -444,6 +444,10 @@ export const printJobs = pgTable(
     user_key: text("user_key").notNull(),
     /** Изделие, которое напечатали. */
     garment: text("garment").notNull(),
+    /** Выкройка, если заказ вырос из сохранённой. */
+    pattern_id: text("pattern_id"),
+    /** Формат печати: `a4-butt`, `a4-bleed`, `a0`, `projector`. */
+    format: text("format"),
     /** Спецификация, по которой строили. */
     spec: jsonb("spec").$type<Record<string, unknown>>().notNull(),
     /** Мерки, по которым строили, миллиметры. */
@@ -506,5 +510,101 @@ export const bookChunks = pgTable(
     index("book_chunks_book_page_idx").on(table.book, table.page),
     // Список книг, по которым куски есть.
     index("book_chunks_book_idx").on(table.book),
+  ]
+);
+
+// ============================================================================
+// STUDIO: DESIGN SPECS, PATTERNS, PATTERN VERSIONS
+// ============================================================================
+
+/**
+ * Замысел изделия: спецификация и мерки, из которых выкройка строится.
+ *
+ * Это «вход» студии. Спецификация отвечает на вопрос «что шьём и с какой
+ * посадкой», мерки — «с какого размера». Хранятся вместе, потому что вместе
+ * они и дают выкройку: по одной спецификации без мерок построить нечего.
+ *
+ * Мерки лежат здесь же, а не только ссылкой на профиль, потому что студия
+ * работает с теми мерками, которые человек ввёл прямо сейчас, ещё не
+ * сохраняя их в профиль.
+ */
+export const designSpecs = pgTable(
+  "design_specs",
+  {
+    id: text("id").primaryKey(),
+    /** Кто придумал: `tg:<id>` для бота, `web:<id>` для сайта. */
+    user_key: text("user_key").notNull(),
+    /** Изделие, к которому относится спецификация. */
+    garment: text("garment").notNull(),
+    /** Спецификация изделия. */
+    spec: jsonb("spec").$type<Record<string, unknown>>().notNull(),
+    /** Мерки, по которым строили, миллиметры. */
+    measurements: jsonb("measurements").$type<Record<string, number>>().notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("design_specs_user_key_idx").on(table.user_key),
+    index("design_specs_created_at_idx").on(table.created_at),
+  ]
+);
+
+/**
+ * Выкройка: результат построения по спецификации.
+ *
+ * Ссылается на замысел (`spec_id`), на мерки (`measurement_set_id` — если мерки
+ * сохранены в профиль) и на рецепт, которым построена. Здесь же лежит отчёт
+ * контролёра: по нему видно, что было замечание и чем оно кончилось.
+ */
+export const patterns = pgTable(
+  "patterns",
+  {
+    id: text("id").primaryKey(),
+    /** Замысел, из которого выкройка собрана. */
+    spec_id: text("spec_id").notNull(),
+    /** Профиль мерок, если мерки сохранены. */
+    measurement_set_id: text("measurement_set_id"),
+    /** Рецепт, которым построена выкройка. */
+    recipe: text("recipe").notNull(),
+    /** Номер версии: каждая правка параметров — новая версия. */
+    version: integer("version").notNull().default(1),
+    /** Отчёт контролёра по этой версии. */
+    qc: jsonb("qc").$type<Record<string, unknown>>(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("patterns_spec_id_idx").on(table.spec_id),
+    index("patterns_created_at_idx").on(table.created_at),
+  ]
+);
+
+/**
+ * Версия выкройки: сами детали.
+ *
+ * Детали хранятся как данные (контуры, припуски, долевые, надсечки), а не как
+ * картинка: из одних и тех же данных собирается и SVG, и PDF, и DXF. `svg`
+ * хранит готовую отрисовку, чтобы не пересобирать её ради показа.
+ *
+ * `created_by` отвечает, кто предложил версию: `agent` — поправка
+ * контролёра, `user` — правка человека на канвасе.
+ */
+export const patternVersions = pgTable(
+  "pattern_versions",
+  {
+    id: text("id").primaryKey(),
+    /** Выкройка, к которой относится версия. */
+    pattern_id: text("pattern_id").notNull(),
+    /** Номер версии. */
+    version: integer("version").notNull(),
+    /** Детали выкройки. */
+    pieces: jsonb("pieces").$type<unknown[]>().notNull(),
+    /** Готовый SVG чертежа. */
+    svg: text("svg"),
+    /** Кто предложил версию: `agent` или `user`. */
+    created_by: text("created_by").notNull(),
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [
+    index("pattern_versions_pattern_id_idx").on(table.pattern_id),
+    uniqueIndex("pattern_versions_pattern_version_idx").on(table.pattern_id, table.version),
   ]
 );

@@ -23,6 +23,8 @@ describe("заказы на печать в pglite", () => {
         id TEXT PRIMARY KEY,
         user_key TEXT NOT NULL,
         garment TEXT NOT NULL,
+        pattern_id TEXT,
+        format TEXT,
         spec JSONB NOT NULL,
         measurements JSONB NOT NULL,
         pages INTEGER,

@@ -19,3 +19,4 @@ export * from "./usage";
 export * from "./matchData";
 export * from "./printJobs";
 export * from "./bookChunks";
+export * from "./patterns";
