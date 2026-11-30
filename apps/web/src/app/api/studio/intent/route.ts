@@ -10,6 +10,7 @@ import {
 import { runRedThread } from "@shveyka/agents";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
+import { searchBooks } from "@/lib/bookSearch";
 import { clientIp, limitRequest } from "@/lib/guard";
 import { studioPdfs } from "@/lib/studioCache";
 
@@ -146,6 +147,9 @@ export async function POST(request: Request): Promise<Response> {
             return { pdfUrl: "", pages: 0 };
           }
         },
+        // Агент-«Учитель»: ищет по книгам выдержки с номером печатной страницы.
+        // Книга даёт основание, размеры по-прежнему считает код.
+        searchBooks,
       }
     );
 

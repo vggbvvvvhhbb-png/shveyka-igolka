@@ -51,5 +51,6 @@ export * from "./pattern/program";
 export * from "./pattern/grading";
 export * from "./pattern/brainstorm";
 export * from "./pattern/books";
+export * from "./pattern/bookSearch";
 export * from "./routes";
 export * from "./agents/controller";

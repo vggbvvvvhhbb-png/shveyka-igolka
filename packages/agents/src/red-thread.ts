@@ -20,25 +20,30 @@ import {
   type DraftingPlan,
   type DraftingProgram,
 } from "@shveyka/core/pattern/program";
+import { buildBookQueries, type BookCitation } from "@shveyka/core/pattern/bookSearch";
 import { runProgram } from "@shveyka/pattern";
 import { CONTROLLER_AGENT, CONSTRUCTOR_AGENT } from "./orchestrator";
 import { buildRedThreadMessages, buildRedThreadRepairMessages } from "./red-thread-prompt";
+import { searchBooksInLibrary, TEACHER_AGENT, type BookSearcher } from "./teacher";
 
 /**
  * «Красная нить»: путь от замысла человека к его собственной выкройке.
  *
- * Конвейер состоит из пяти шагов, и каждый из них виден человеку в трассе:
+ * Конвейер состоит из шести шагов, и каждый из них виден человеку в трассе:
  *
  * 1. ИССЛЕДОВАНИЕ — два запроса в поиск по замыслу. Если поиск недоступен,
  *    конвейер идёт дальше без источников: отсутствие интернета не должно
  *    отменять выкройку.
- * 2. АНАЛИЗ — модель получает замысел, мерки человека, каталог архетипов и
- *    правила и отвечает планом построения.
- * 3. РАЗБОР — ответ проверяется схемой `DraftingPlanSchema`. Один повтор с
+ * 2. УЧИТЕЛЬ — поиск по историческим книгам: выдержки с проверяемым номером
+ *    печатной страницы. Книга даёт основание, но не размеры; если поиск по
+ *    книгам не задан или ничего не нашлось, конвейер идёт дальше.
+ * 3. АНАЛИЗ — модель получает замысел, мерки человека, каталог архетипов,
+ *    правила и найденные выдержки и отвечает планом построения.
+ * 4. РАЗБОР — ответ проверяется схемой `DraftingPlanSchema`. Один повтор с
  *    текстом ошибок; если и он не подошёл — честная неудача.
- * 4. КОМПИЛЯЦИЯ — код считает миллиметры из мерок, профилей свободы и
+ * 5. КОМПИЛЯЦИЯ — код считает миллиметры из мерок, профилей свободы и
  *    долей и проверяет всё. Один повтор модели с текстом замечаний.
- * 5. ПОСТРОЕНИЕ — детали строятся по программе, затем их проверяет
+ * 6. ПОСТРОЕНИЕ — детали строятся по программе, затем их проверяет
  *    контролёр.
  *
  * Главное свойство конвейера: миллиметры в чертёж попадают только из мерок
@@ -87,6 +92,13 @@ export type RedThreadDeps = {
     pieces: PatternPiece[],
     context: { garmentLabel: string }
   ) => Promise<{ pdfUrl: string; pages: number }>;
+  /**
+   * Поиск по историческим книгам: агент-«Учитель».
+   *
+   * Зависимость внедряется, потому что книги лежат в базе, а пакет агентов о
+   * ней не знает. Если поиск не задан — шаг пропускается.
+   */
+  searchBooks?: BookSearcher;
   /** Куда отправлять события по мере появления. */
   onEvent?: (event: Trace) => void;
 };
@@ -272,7 +284,55 @@ export async function runRedThread(
     });
   }
 
-  // ── Шаг 2: анализ ───────────────────────────────────────────────────────
+  // ── Шаг 2: книжный поиск («Учитель») ───────────────────────────────────
+  // Книга отвечает не «как надо», а «как это делали в 1917 году»: выдержка
+  // с номером страницы. Размеры оттуда не берутся — их считает код.
+  const citations: BookCitation[] = [];
+  if (!deps.searchBooks) {
+    emit({
+      t: "notice",
+      agent: TEACHER_AGENT,
+      message: "Поиск по книгам не подключён — строю по каталогу архетипов и вашим меркам.",
+    });
+  } else {
+    // Запросы строим здесь, чтобы план в трассе появился до поиска.
+    const bookQueries = buildBookQueries(intent);
+    emit({
+      t: "plan",
+      agent: TEACHER_AGENT,
+      steps: [`Ищу, как это делали в книгах`, `Запросов: ${bookQueries.length}`],
+    });
+
+    let foundCitations: BookCitation[] = [];
+    try {
+      const teacher = await searchBooksInLibrary(intent, deps.searchBooks);
+      foundCitations = teacher.citations;
+    } catch (err) {
+      // Отказ поиска по книгам не должен ронять конвейер — как и отказ Exa.
+      console.warn("[red-thread] поиск по книгам не ответил", {
+        name: err instanceof Error ? err.name : "unknown",
+      });
+    }
+    citations.push(...foundCitations);
+
+    emit({
+      t: "tool",
+      agent: TEACHER_AGENT,
+      name: "books/search",
+      args: { queries: bookQueries, found: citations.length },
+    });
+
+    if (citations.length === 0) {
+      emit({
+        t: "notice",
+        agent: TEACHER_AGENT,
+        message:
+          "В книгах по этому замыслу ничего не нашлось — строю по каталогу архетипов и вашим меркам.",
+      });
+    }
+  }
+
+  // ── Шаг 3: анализ ───────────────────────────────────────────────────────
   emit({
     t: "plan",
     agent: CONSTRUCTOR_AGENT,
@@ -288,9 +348,9 @@ export async function runRedThread(
     args: { intent, sources: sources.length },
   });
 
-  const messages = buildRedThreadMessages({ intent, measurements, sources });
+  const messages = buildRedThreadMessages({ intent, measurements, sources, citations });
 
-  // ── Шаг 3: разбор ответа ────────────────────────────────────────────────
+  // ── Шаг 4: разбор ответа ────────────────────────────────────────────────
   let lastAnswer = "";
   let problems: string[] = [];
   let plan: DraftingPlan | null = null;
@@ -318,7 +378,7 @@ export async function runRedThread(
     return { pattern: null, plan: null, program: null, trace, failure };
   }
 
-  // ── Шаг 4: компиляция ───────────────────────────────────────────────────
+  // ── Шаг 5: компиляция ───────────────────────────────────────────────────
   emit({
     t: "tool",
     agent: CONSTRUCTOR_AGENT,
@@ -376,7 +436,7 @@ export async function runRedThread(
     return { pattern: null, plan, program: null, trace, failure };
   }
 
-  // ── Шаг 5: построение ───────────────────────────────────────────────────
+  // ── Шаг 6: построение ───────────────────────────────────────────────────
   let spec: DesignSpec;
   try {
     spec = DesignSpecSchema.parse(buildRedThreadSpec(input, plan.garmentLabel));

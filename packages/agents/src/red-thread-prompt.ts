@@ -1,6 +1,7 @@
 import type { ChatTurn } from "@shveyka/core/ai/llm";
 import type { Source } from "@shveyka/core/ai/source";
 import { PRESETS, STANDARD_SEAM_ALLOWANCES } from "@shveyka/core/pattern/archetypes";
+import { citationLine, type BookCitation } from "@shveyka/core/pattern/bookSearch";
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS } from "@shveyka/core/pattern/measurements";
 import { archetypeCatalog } from "@shveyka/core/pattern/program";
 
@@ -33,6 +34,8 @@ export const RED_THREAD_SYSTEM_PROMPT = [
   "- Обязательные параметры (required) пропускать нельзя: без них деталь не собрать.",
   "- Не выдумывай мерки: бери только из списка доступных.",
   "- Если человек описал изделие, которого нет среди схем-основ, собери его из архетипов: это и есть твоя работа.",
+  "- Выдержки из книг — основание, а не источник чисел: не выдумывай ничего сверх них.",
+  "- Если опираешься на выдержку, назови в notes книгу и страницу.",
   "",
   "Отвечай строго одним объектом JSON без пояснений вокруг и без блока ```.",
   "Структура ответа:",
@@ -79,6 +82,8 @@ export type RedThreadPromptInput = {
   measurements: Record<string, number>;
   /** Источники из интернета: заголовок и выдержка. */
   sources: Source[];
+  /** Выдержки из книг: нашёл агент-«Учитель», у каждой — номер страницы. */
+  citations?: BookCitation[];
 };
 
 /** Профили свободы: имена и слоты, которые можно назвать в правиле. */
@@ -180,6 +185,18 @@ export function buildRedThreadMessages(input: RedThreadPromptInput): ChatTurn[] 
       const snippet = source.snippet ? ` — ${source.snippet}` : "";
       lines.push(`- ${source.title}${snippet}`);
     }
+    lines.push("");
+  }
+
+  const citations = input.citations ?? [];
+  if (citations.length > 0) {
+    lines.push("Выдержки из книг:");
+    for (const citation of citations) {
+      lines.push(`- ${citationLine(citation)}: ${citation.text}`);
+    }
+    lines.push("");
+    lines.push("Выдержки — основание: не выдумывай ничего сверх них.");
+    lines.push("Если опираешься на выдержку, назови в notes книгу и страницу.");
     lines.push("");
   }
 
