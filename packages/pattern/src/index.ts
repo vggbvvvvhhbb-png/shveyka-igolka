@@ -14,6 +14,7 @@ export * from "./geometry/dart";
 export * from "./geometry/transform";
 export * from "./recipes";
 export * from "./archetypes";
+export * from "./grading/grading";
 export * from "./qc";
 export * from "./build";
 export * from "./export/layout";

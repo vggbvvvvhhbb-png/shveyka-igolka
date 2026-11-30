@@ -48,6 +48,7 @@ export * from "./pattern/contracts";
 export * from "./pattern/format";
 export * from "./pattern/archetypes";
 export * from "./pattern/program";
+export * from "./pattern/grading";
 export * from "./pattern/brainstorm";
 export * from "./routes";
 export * from "./agents/controller";
