@@ -200,6 +200,26 @@ export const READY_GARMENTS = GARMENT_CATALOG.filter((g) => g.status === "ready"
 /** Схема ключа изделия: только то, что действительно можно построить. */
 export const GarmentIdSchema = z.enum(READY_GARMENTS as [GarmentId, ...GarmentId[]]);
 
+/**
+ * Ключ изделия в спецификации.
+ *
+ * Кроме изделий каталога здесь есть `custom` — изделие, которое человек
+ * описал словами. Рецепта у него нет: его строит программа, собранная из
+ * архетипов по замыслу (см. `pattern/program.ts`).
+ */
+export const SpecGarmentSchema = z.union([GarmentIdSchema, z.literal("custom")]);
+
+/**
+ * Тип изделия для калькулятора раскроя по ключу спецификации.
+ *
+ * У изделия «по замыслу» (`custom`) своего типа в каталоге нет: расход ткани
+ * для него считается приблизительно — как для платья. Точная оценка
+ * появится, когда у программы появятся свои правила раскроя.
+ */
+export function cuttingTypeFor(garment: string): GarmentType {
+  return GARMENT_CUTTING_TYPE[garment as GarmentId] ?? "dress";
+}
+
 // ============================================================================
 // ДИЗАЙН-СПЕЦИФИКАЦИЯ
 // ============================================================================
@@ -270,7 +290,9 @@ export const FabricSpecSchema = z.object({
  * миллиметрах, а этого делать нельзя.
  */
 export const DesignSpecSchema = z.object({
-  garment: GarmentIdSchema,
+  garment: SpecGarmentSchema,
+  /** Название изделия по замыслу — для `garment: "custom"`. */
+  customLabel: z.string().max(80).optional(),
   silhouette: SilhouetteSchema,
   waistFinish: WaistFinishSchema,
   dartPlacement: DartPlacementSchema,

@@ -13,6 +13,7 @@ export * from "./geometry/split";
 export * from "./geometry/dart";
 export * from "./geometry/transform";
 export * from "./recipes";
+export * from "./archetypes";
 export * from "./qc";
 export * from "./build";
 export * from "./export/layout";

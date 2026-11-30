@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { DesignSpecSchema, GARMENT_CUTTING_TYPE } from "@shveyka/core/pattern/contracts";
+import { cuttingTypeFor, DesignSpecSchema } from "@shveyka/core/pattern/contracts";
 import { compareLayoutWithCutting } from "@shveyka/core/calculator/cutting";
 import { buildPatternSet, MissingMeasurementsError, nestPieces } from "@shveyka/pattern";
 
@@ -71,7 +71,7 @@ export async function POST(request: Request) {
 
     const comparison = compareLayoutWithCutting({
       layoutMeters: layout.meters,
-      garment: GARMENT_CUTTING_TYPE[spec.data.garment],
+      garment: cuttingTypeFor(spec.data.garment),
       widths: [{ widthCm: Math.round(fabricWidthMm / 10) }],
       netAreaM2: layout.netAreaM2,
     });
