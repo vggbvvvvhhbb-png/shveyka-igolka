@@ -57,7 +57,7 @@ async function main(): Promise<void> {
   const drawers = buildPatternSet({ spec: DRAWERS, measurements: MEASUREMENTS });
   const pieces = [...skirt.pieces, ...drawers.pieces];
 
-  for (const format of ["a4-butt"] as const) {
+  for (const format of ["a4-butt", "a4-bleed"] as const) {
     const pdf = await buildPatternPdf({
       pieces,
       fabricWidthMm: 1400,
