@@ -18,6 +18,9 @@ services:
     environment:
       # Выданные выкройки лежат в томе: иначе они пропадают при пересборке.
       PRINT_JOBS_DIR: /app/data/print-jobs
+      # Кэш PDF студии — тоже на диске тома: иначе после пересборки контейнера
+      # ссылка на выкройку перестаёт работать (файл пересобирается из базы).
+      STUDIO_CACHE_DIR: /app/data/studio-cache
     volumes:
       - web-data:/app/data
     expose:

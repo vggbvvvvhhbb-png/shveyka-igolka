@@ -13,8 +13,19 @@
 
 # Главный адрес мастерской.
 shveyka.34.88.114.146.sslip.io {
-	encode zstd gzip
-	reverse_proxy web:3000
+	# Студия отдаёт поток событий (SSE): без буферизации кадры копятся
+	# в прокси, и человек видит пустую страницу вместо работы.
+	@studio path /api/studio/*
+	handle @studio {
+		reverse_proxy web:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -24,8 +35,19 @@ shveyka.34.88.114.146.sslip.io {
 # Тот же сервер без префикса: работал первым, пока не появился адрес выше.
 # Оставлен, чтобы старые ссылки и закладки продолжали открываться.
 34.88.114.146.sslip.io {
-	encode zstd gzip
-	reverse_proxy web:3000
+	# Студия отдаёт поток событий (SSE): без буферизации кадры копятся
+	# в прокси, и человек видит пустую страницу вместо работы.
+	@studio path /api/studio/*
+	handle @studio {
+		reverse_proxy web:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -38,8 +60,19 @@ shveyka.34.88.114.146.sslip.io {
 # и как только владелец вернёт A-записи на 34.88.114.146, сайт и HTTPS
 # заработают сразу — ничего на сервере менять не придётся.
 shveyka-igolka.ru {
-	encode zstd gzip
-	reverse_proxy web:3000
+	# Студия отдаёт поток событий (SSE): без буферизации кадры копятся
+	# в прокси, и человек видит пустую страницу вместо работы.
+	@studio path /api/studio/*
+	handle @studio {
+		reverse_proxy web:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		encode zstd gzip
+		reverse_proxy web:3000
+	}
 	header {
 		X-Content-Type-Options nosniff
 		Referrer-Policy strict-origin-when-cross-origin
@@ -52,7 +85,17 @@ www.shveyka-igolka.ru {
 
 # Доступ по IP, пока домен не настроен: сайт открывается без сертификата.
 :80 {
-	reverse_proxy web:3000
+	# Студия отдаёт поток событий (SSE): без буферизации кадры копятся.
+	@studio path /api/studio/*
+	handle @studio {
+		reverse_proxy web:3000 {
+			flush_interval -1
+		}
+	}
+
+	handle {
+		reverse_proxy web:3000
+	}
 }
 
 # Strudel живёт на этой же машине: композитор и разбор «Разбор».
