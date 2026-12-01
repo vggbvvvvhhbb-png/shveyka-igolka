@@ -28,6 +28,16 @@ export default [
     },
   },
   {
+    // Скрипты на Node без TypeScript (например, подставной opensloper-cli в
+    // тестах): это обычный JavaScript, и в нём есть глобалы Node.
+    files: ["**/*.mjs", "**/*.cjs"],
+    languageOptions: {
+      globals: {
+        ...globals.node,
+      },
+    },
+  },
+  {
     ignores: [
       "node_modules/**",
       "dist/**",

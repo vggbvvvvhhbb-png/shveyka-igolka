@@ -4,7 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./orchestrator": "./src/orchestrator.ts"
+    "./orchestrator": "./src/orchestrator.ts",
+    "./qc": "./src/qc/index.ts"
   },
   "scripts": {
     "lint": "eslint src/",
