@@ -6,9 +6,10 @@ import {
   type QcReport,
 } from "@shveyka/core/pattern/contracts";
 import { getDbSingleton, queries } from "@shveyka/db";
-import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import { buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
+import { recipeVersionFor } from "@/lib/recipeVersion";
 
 /**
  * Сборка выкройки по спецификации и меркам.
@@ -103,6 +104,11 @@ export async function POST(request: Request) {
       spec: pattern.spec,
       pieces: pattern.pieces,
       qc: pattern.qc,
+      handles: buildHandles({
+        spec: spec.data,
+        measurements,
+        pieces: pattern.pieces,
+      }),
     });
   } catch (cause) {
     if (cause instanceof MissingMeasurementsError) {
@@ -131,17 +137,21 @@ async function savePattern(input: {
   if (!process.env.DATABASE_URL) return;
   try {
     const db = getDbSingleton();
+    const garment = String(input.spec.garment ?? "custom");
     await queries.saveDesignSpec(db, {
       id: input.patternId,
       userKey: input.userKey,
-      garment: String(input.spec.garment ?? "custom"),
+      garment,
       spec: input.spec,
       measurements: input.measurements,
     });
     await queries.savePattern(db, {
       id: input.patternId,
       specId: input.patternId,
-      recipe: String(input.spec.garment ?? "custom"),
+      recipe: garment,
+      // Какой версией рецепта собрана выкройка: после правки рецепта старая
+      // выкройка остаётся такой, какой была сделана.
+      recipeVersion: recipeVersionFor(garment),
       version: input.version,
       qc: input.qc as unknown as Record<string, unknown>,
     });
@@ -151,6 +161,9 @@ async function savePattern(input: {
       version: input.version,
       pieces: input.pieces,
       svg: piecesToSvg(input.pieces),
+      // Снимок спецификации: версия должна оставаться воспроизводимой, даже
+      // если спецификация потом изменится.
+      specSnapshot: input.spec,
       createdBy: "user",
     });
   } catch (err) {

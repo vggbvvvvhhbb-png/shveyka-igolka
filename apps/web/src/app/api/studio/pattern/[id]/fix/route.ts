@@ -6,10 +6,17 @@ import {
   type PatternPiece,
   type QcReport,
 } from "@shveyka/core/pattern/contracts";
+import { applyHandleDrag, writeSpecNumber } from "@shveyka/core/pattern/handles";
 import { getDbSingleton, queries } from "@shveyka/db";
-import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import {
+  buildHandles,
+  buildPatternSet,
+  findHandle,
+  MissingMeasurementsError,
+} from "@shveyka/pattern";
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
+import { recipeVersionFor } from "@/lib/recipeVersion";
 
 /**
  * Правка параметров выкройки.
@@ -30,9 +37,45 @@ export const dynamic = "force-dynamic";
 type FixRequest = {
   /** Параметры, которые меняются. */
   patch?: unknown;
+  /**
+   * Правка перетаскиванием «ручки» на канвасе.
+   *
+   * Клиент присылает, куда человек перетащил точку, а параметр считает
+   * сервер: он знает текущую геометрию, коэффициент и границы. Так правка
+   * идёт по тому же пути, что и правка агентом, — через проверку схемой и
+   * полную пересборку.
+   */
+  handle?: unknown;
+  /**
+   * Текущая спецификация с чертежа.
+   *
+   * Человек мог поменять параметры в форме после того, как выкройка была
+   * сохранена. Тогда сервер берёт за основу то, что человек видит, — иначе
+   * правка вернула бы чертёж к старому состоянию.
+   */
+  spec?: unknown;
   /** Кто предложил правку: `agent` или `user`. */
   createdBy?: unknown;
 };
+
+/** Правка перетаскиванием: идентификатор ручки и новая точка, миллиметры. */
+type HandleDrag = {
+  id: string;
+  point: { x: number; y: number };
+};
+
+/** Читает правку ручкой из тела запроса; null — если её там нет. */
+function readHandleDrag(value: unknown): HandleDrag | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const record = value as Record<string, unknown>;
+  const id = typeof record.id === "string" ? record.id : "";
+  const point = record.point as Record<string, unknown> | undefined;
+  if (!id || !point) return null;
+  const x = typeof point.x === "number" && Number.isFinite(point.x) ? point.x : null;
+  const y = typeof point.y === "number" && Number.isFinite(point.y) ? point.y : null;
+  if (x === null || y === null) return null;
+  return { id, point: { x, y } };
+}
 
 /** POST /api/studio/pattern/:id/fix — применить правку и пересобрать. */
 export async function POST(request: Request, context: { params: Promise<{ id: string }> }) {
@@ -46,7 +89,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return errorResponse("Не удалось прочитать запрос.", 400, requestId);
   }
 
-  if (!payload.patch || typeof payload.patch !== "object" || Array.isArray(payload.patch)) {
+  const drag = readHandleDrag(payload.handle);
+  const hasPatch =
+    !!payload.patch && typeof payload.patch === "object" && !Array.isArray(payload.patch);
+
+  if (!hasPatch && !drag) {
     return errorResponse("Правка должна быть объектом с параметрами.", 400, requestId);
   }
 
@@ -65,13 +112,51 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return errorResponse("Выкройка не найдена.", 404, "studio/pattern/fix");
     }
 
+    const baseSpec =
+      payload.spec && typeof payload.spec === "object"
+        ? (payload.spec as DesignSpec)
+        : (stored.spec as unknown as DesignSpec);
+
+    // Правка ручкой: движение считает сервер, потому что только он знает
+    // текущую геометрию, коэффициент и границы параметра.
+    let nextSpec: Record<string, unknown> = { ...baseSpec };
+    if (drag) {
+      const current = buildPatternSet({
+        spec: baseSpec,
+        measurements: stored.measurements,
+        id,
+        version: 1,
+      });
+      const handles = buildHandles({
+        spec: baseSpec,
+        measurements: stored.measurements,
+        pieces: current.pieces,
+      });
+      const handle = findHandle(handles, drag.id);
+      if (!handle) {
+        return errorResponse(
+          "Этой ручки больше нет: параметры изменились. Потяните ручку заново.",
+          409,
+          requestId
+        );
+      }
+      nextSpec = applyHandleDrag(baseSpec, handle, drag.point).spec;
+    }
+
+    if (hasPatch) {
+      // Патч может прийти и с путём («flare.mm»), и обычным ключом
+      // спецификации: первый меняет поле внутри объекта, второй — сам объект.
+      for (const [key, value] of Object.entries(payload.patch as Record<string, unknown>)) {
+        nextSpec = key.includes(".")
+          ? writeSpecNumber(nextSpec, key, value as number)
+          : { ...nextSpec, [key]: value };
+      }
+    }
+
     // Патч накладывается на сохранённую спецификацию и проверяется схемой:
     // неизвестный параметр или неверный тип отклоняются, а не ломают
     // построение.
-    const merged = DesignSpecSchema.safeParse({
-      ...(stored.spec as unknown as DesignSpec),
-      ...(payload.patch as Record<string, unknown>),
-    });
+    const merged = DesignSpecSchema.safeParse(nextSpec);
     if (!merged.success) {
       return errorResponse("Правка не проходит проверку параметров изделия.", 400, requestId);
     }
@@ -86,10 +171,23 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const previous = await queries.getPattern(db, id);
     const version = (previous?.version ?? 1) + 1;
 
+    // Текущая спецификация сохраняется вместе с версией: `design_specs`
+    // хранит состояние «сейчас», а версия — снимок того, что именно строилось.
+    await queries.saveDesignSpec(db, {
+      id,
+      userKey: stored.user_key,
+      garment: String(merged.data.garment),
+      spec: merged.data as unknown as Record<string, unknown>,
+      measurements: stored.measurements,
+    });
+
     await queries.savePattern(db, {
       id,
       specId: id,
       recipe: String(merged.data.garment),
+      // Версия рецепта, которой пересобрана выкройка: по сохранённой
+      // версии видно, каким кодом она построена.
+      recipeVersion: recipeVersionFor(String(merged.data.garment)),
       version,
       qc: pattern.qc as unknown as Record<string, unknown>,
     });
@@ -99,6 +197,9 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       version,
       pieces: pattern.pieces as unknown[],
       svg: piecesToSvg(pattern.pieces),
+      // Снимок спецификации этой версии: `design_specs` хранит состояние
+      // «сейчас», а версия — то, из чего собрана именно она.
+      specSnapshot: merged.data as unknown as Record<string, unknown>,
       createdBy: payload.createdBy === "agent" ? "agent" : "user",
     });
 
@@ -108,6 +209,11 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       spec: pattern.spec,
       pieces: pattern.pieces,
       qc: pattern.qc,
+      handles: buildHandles({
+        spec: merged.data,
+        measurements: stored.measurements,
+        pieces: pattern.pieces,
+      }),
     });
   } catch (cause) {
     if (cause instanceof MissingMeasurementsError) {

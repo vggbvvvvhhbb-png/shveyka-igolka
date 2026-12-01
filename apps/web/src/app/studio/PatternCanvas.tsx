@@ -8,7 +8,8 @@ import {
   useState,
   type PointerEvent as ReactPointerEvent,
 } from "react";
-import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import type { PatternPiece, Point } from "@shveyka/core/pattern/contracts";
+import type { EditHandle } from "@shveyka/core/pattern/handles";
 import {
   dimensionArcsPath,
   dimensionLabelTransform,
@@ -76,6 +77,13 @@ const GRID_STEP_MM = 10;
  */
 const PICK_TOLERANCE_PX = 5;
 
+/**
+ * Радиус точки-ручки на чертеже, миллиметры.
+ *
+ * Точка должна быть заметной, но не мешать чтению чертежа.
+ */
+const HANDLE_RADIUS_MM = 2.2;
+
 /** Режим работы с чертежом. */
 export type CanvasTool = "select" | "measure";
 
@@ -112,6 +120,21 @@ export type PatternCanvasProps = {
    * Родитель может показать это в чате: какая деталь и какой шов выбраны.
    */
   onEdgeSelect?: (pick: PlacedPick | null) => void;
+  /**
+   * «Ручки» — точки, за которые можно тянуть мышью.
+   *
+   * Точки лежат в координатах своей детали: чертёж сам знает, где деталь
+   * стоит на полотне.
+   */
+  handles?: EditHandle[];
+  /**
+   * Человек отпустил ручку.
+   *
+   * Родитель пересчитывает выкройку: ручка меняет параметр спецификации, а
+   * не путь. На сервере параметр проверяется схемой, выкройка пересобирается
+   * целиком и сохраняется новой версией.
+   */
+  onHandleDrag?: (handleId: string, point: Point) => void;
 };
 
 export function PatternCanvas({
@@ -123,6 +146,8 @@ export function PatternCanvas({
   showTileOverlay = false,
   fabricWidthMm = FABRIC_WIDTH_MM,
   onEdgeSelect,
+  handles = [],
+  onHandleDrag,
 }: PatternCanvasProps) {
   const view = useMemo(() => {
     // Та же раскладка, что и в PDF: полотно подогнано под целое число листов.
@@ -242,6 +267,22 @@ export function PatternCanvas({
   const pointerStart = useRef<{ x: number; y: number } | null>(null);
 
   /**
+   * Состояние перетаскивания ручки.
+   *
+   * `point` — текущее положение призрака в координатах детали. Геометрия при
+   * этом не меняется: чертёж остаётся прежним, показывается только точка,
+   * которая уедет после отпускания.
+   */
+  const [drag, setDrag] = useState<{
+    id: string;
+    pieceId: string;
+    point: Point;
+    /** Где указатель нажали, экранные пиксели: по ним отличаем клик от тяги. */
+    startX: number;
+    startY: number;
+  } | null>(null);
+
+  /**
    * Координаты указателя в координатах слоя чертежа, миллиметры.
    *
    * Слой лежит под CSS-трансформом, поэтому экранные пиксели делятся на
@@ -310,6 +351,73 @@ export function PatternCanvas({
   useEffect(() => {
     onEdgeSelect?.(selected);
   }, [onEdgeSelect, selected]);
+
+  /**
+   * Радиус невидимой мишени ручки, миллиметры.
+   *
+   * Захват ручки должен быть таким же удобным, как захват шва: пять
+   * экранных пикселей, переведённые в миллиметры чертежа.
+   */
+  const handleGrabRadiusMm = PICK_TOLERANCE_PX / Math.max(zoomView.scale, 0.0001);
+
+  /**
+   * Захват ручки.
+   *
+   * Указатель «захватывается» точкой: дальше события идут этой же точке,
+   * поэтому перетаскивание не прерывается, когда курсор уходит с ручки.
+   */
+  const startHandleDrag = useCallback(
+    (event: ReactPointerEvent<SVGGElement>, handle: EditHandle) => {
+      event.stopPropagation();
+      const target = event.currentTarget;
+      target.setPointerCapture?.(event.pointerId);
+      setDrag({
+        id: handle.id,
+        pieceId: handle.pieceId,
+        point: handle.point,
+        startX: event.clientX,
+        startY: event.clientY,
+      });
+    },
+    []
+  );
+
+  /** Движение ручки: показываем призрак, геометрию не трогаем. */
+  const moveHandleDrag = useCallback(
+    (event: ReactPointerEvent<SVGGElement>) => {
+      setDrag((current) => {
+        if (!current) return current;
+        const core = corePoint(event.clientX, event.clientY);
+        if (!core) return current;
+        const item = view.items.find((entry) => entry.piece.id === current.pieceId);
+        if (!item) return current;
+        return {
+          ...current,
+          point: { x: core.x - item.offset.x, y: core.y - item.offset.y },
+        };
+      });
+    },
+    [corePoint, view.items]
+  );
+
+  /** Отпускание ручки: параметр пересчитает родитель. */
+  const endHandleDrag = useCallback(
+    (event: ReactPointerEvent<SVGGElement>) => {
+      const current = drag;
+      setDrag(null);
+      if (!current) return;
+      event.stopPropagation();
+      // Клик без движения ничего не меняет: человек просто посмотрел на ручку.
+      const moved = Math.hypot(event.clientX - current.startX, event.clientY - current.startY);
+      if (moved <= 3) return;
+      const core = corePoint(event.clientX, event.clientY);
+      if (!core) return;
+      const item = view.items.find((entry) => entry.piece.id === current.pieceId);
+      if (!item) return;
+      onHandleDrag?.(current.id, { x: core.x - item.offset.x, y: core.y - item.offset.y });
+    },
+    [corePoint, drag, onHandleDrag, view.items]
+  );
 
   /** Движение указателя: подсветка ребра и пары. */
   const handlePointerMove = useCallback(
@@ -576,6 +684,47 @@ export function PatternCanvas({
                         stroke="var(--thread)"
                         strokeWidth={0.4}
                       />
+                      {handles
+                        .filter((handle) => handle.pieceId === item.piece.id)
+                        .map((handle) => (
+                          <g
+                            key={handle.id}
+                            style={{ cursor: "grab" }}
+                            onPointerDown={(event) => startHandleDrag(event, handle)}
+                            onPointerMove={moveHandleDrag}
+                            onPointerUp={endHandleDrag}
+                            onPointerCancel={endHandleDrag}
+                          >
+                            {/* Невидимая мишень: ручка должна попадать под курсор
+                                так же надёжно, как шов. Радиус в миллиметрах — те же
+                                5 экранных пикселей, что и допуск захвата ребра. */}
+                            <circle
+                              cx={handle.point.x}
+                              cy={handle.point.y}
+                              r={handleGrabRadiusMm}
+                              fill="transparent"
+                            />
+                            <circle
+                              cx={handle.point.x}
+                              cy={handle.point.y}
+                              r={HANDLE_RADIUS_MM}
+                              fill="var(--thread)"
+                              stroke="var(--paper)"
+                              strokeWidth={0.3}
+                            />
+                            {drag?.id === handle.id && (
+                              <circle
+                                cx={drag.point.x}
+                                cy={drag.point.y}
+                                r={HANDLE_RADIUS_MM}
+                                fill="none"
+                                stroke="var(--thread)"
+                                strokeWidth={0.4}
+                                strokeDasharray="1.5 1"
+                              />
+                            )}
+                          </g>
+                        ))}
                     </g>
                   );
                 })}

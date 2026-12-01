@@ -1,4 +1,5 @@
 import type { DesignSpec, GarmentId } from "@shveyka/core";
+import { PIVNICK_MEASUREMENTS, inchToMm, mmToInch } from "@shveyka/core";
 
 /**
  * Общие параметры студии.
@@ -42,6 +43,52 @@ export const TORSO_GARMENTS = new Set<string>(["waist", "jacket", "nightgown"]);
  * 8½ дюймов. Поэтому для комбинации мерку спрашивают отдельно.
  */
 export const SLIP_GARMENTS = new Set<string>(["slip"]);
+
+/**
+ * Основа лифа: у неё своя пара мерок — плоские ширины по Пивник.
+ *
+ * Обхваты груди и талии тут не годятся: книга меряет «от бока до бока», и
+ * смешивать эти две разные вещи в одном наборе нельзя. Поэтому у основа лифа
+ * в студии свой набор полей, а не общий с остальными изделиями.
+ */
+export const SLOPER_GARMENTS = new Set<string>(["bodice-sloper"]);
+
+/**
+ * Мерки основа лифа из формы студии, миллиметры.
+ *
+ * В форме мерки в дюймах — так их снимает книга («1½ дюйма ниже проймы»), и
+ * шаг ¼″ совпадает с книжной точностью. В расчёт уходят миллиметры.
+ *
+ * Незаполненные мерки в результат не попадают: пустое поле — это «мерки
+ * нет», а не «ноль сантиметров». Так рецепт честно скажет, чего не хватает.
+ */
+export function studioSloperMeasurements(inches: Record<string, number>): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const def of PIVNICK_MEASUREMENTS) {
+    const value = inches[def.key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      result[def.key] = inchToMm(value);
+    }
+  }
+  return result;
+}
+
+/**
+ * Мерки основа лифа из профиля, дюймы.
+ *
+ * В профиле мерки лежат в миллиметрах, а в форме — в дюймах: человек снимает
+ * их так, как их снимает книга.
+ */
+export function sloperInchesFromProfile(mm: Record<string, number>): Record<string, number> {
+  const result: Record<string, number> = {};
+  for (const def of PIVNICK_MEASUREMENTS) {
+    const value = mm[def.key];
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      result[def.key] = mmToInch(value);
+    }
+  }
+  return result;
+}
 
 /** Параметры спецификации, которые задаёт человек. */
 export type StudioSpecInput = {

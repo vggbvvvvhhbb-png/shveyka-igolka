@@ -24,6 +24,8 @@ type PrintJobRequest = {
   title?: unknown;
   /** Отразить детали: нужно проектору, который переворачивает изображение. */
   mirror?: unknown;
+  /** Выкройка, из которой вырос заказ: если заказ идёт из студии. */
+  patternId?: unknown;
 };
 
 /** Мерки: только числа. */
@@ -44,6 +46,13 @@ function readUserKey(request: Request): string {
     return header.trim().slice(0, 64);
   }
   return "web:anonymous";
+}
+
+/** Выкройка, из которой вырос заказ: если её передали. */
+function readPatternId(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed.slice(0, 120) : null;
 }
 
 export async function POST(request: Request) {
@@ -83,12 +92,27 @@ export async function POST(request: Request) {
     });
 
     const db = getDbSingleton();
+
+    // Ссылка на выкройку добровольная, но если она есть — она должна вести
+    // в существующую выкройку: иначе заказ не сохранится. Проверяем до
+    // записи файла, чтобы не оставлять его на диске.
+    const patternId = readPatternId(payload.patternId);
+    if (patternId && !(await queries.getPattern(db, patternId))) {
+      return NextResponse.json(
+        { error: "Выкройка не найдена: пересоберите её в студии." },
+        { status: 400 }
+      );
+    }
+
     const id = `print-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
     const pdfPath = await savePrintJobPdf(id, pdf.bytes);
+
     const job = await queries.createPrintJob(db, {
       id,
       userKey: readUserKey(request),
       garment: spec.data.garment,
+      patternId,
+      format,
       spec: spec.data as unknown as Record<string, unknown>,
       measurements,
       pages: pdf.pages,

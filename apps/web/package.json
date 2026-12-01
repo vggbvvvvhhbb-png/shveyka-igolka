@@ -22,6 +22,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "^0.4.4",
     "@tailwindcss/postcss": "^4.0.0",
     "@testing-library/jest-dom": "catalog:",
     "@testing-library/react": "catalog:",
@@ -29,6 +30,7 @@
     "@types/nodemailer": "^8.0.2",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "drizzle-orm": "^0.36.0",
     "jsdom": "catalog:",
     "tailwindcss": "^4.0.0",
     "typescript": "catalog:",

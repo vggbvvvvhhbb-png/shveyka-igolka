@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   GARMENT_CATALOG,
+  PIVNICK_MEASUREMENTS,
   checkProfile,
   recipeMeasurementsFromProfile,
   toMillimeterProfile,
@@ -11,12 +12,21 @@ import {
   type PatternFormat,
   type Trace,
 } from "@shveyka/core";
-import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import { buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
 import { IntentClient } from "./intent-client";
 import { PatternCanvas, type CanvasMode } from "./PatternCanvas";
-import { studioMeasurements, studioSpec, SLIP_GARMENTS, TORSO_GARMENTS } from "./studio-spec";
+import { SecondOpinionBadge } from "./SecondOpinionBadge";
+import {
+  sloperInchesFromProfile,
+  studioMeasurements,
+  studioSloperMeasurements,
+  studioSpec,
+  SLIP_GARMENTS,
+  SLOPER_GARMENTS,
+  TORSO_GARMENTS,
+} from "./studio-spec";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -107,6 +117,14 @@ export function StudioClient() {
   // (ICS 1926, стр. 3–4). Это не боковая длина до талии: у книги в примере
   // 14 дюймов, поэтому мерку спрашивают отдельно.
   const [underarmToDartCm, setUnderarmToDartCm] = useState(36);
+  /**
+   * Мерки основа лифа, дюймы.
+   *
+   * Так их снимает книга («1½ дюйма ниже проймы»), и шаг ¼″ совпадает с
+   * книжной точностью. Поля пустые: книжные числа таблицы — это размеры
+   * одежды, а не мерки человека, подставлять их вместо замера нельзя.
+   */
+  const [sloperInches, setSloperInches] = useState<Record<string, number>>({});
   const [easeProfile, setEaseProfile] = useState<DesignSpec["easeProfile"]>("classic");
   const [waistFinish, setWaistFinish] = useState<DesignSpec["waistFinish"]>("band");
   const [showAllowance, setShowAllowance] = useState(true);
@@ -158,23 +176,27 @@ export function StudioClient() {
   // больше не про это, чертёж снова строится по форме.
   useEffect(() => {
     setCorrectedSpec(null);
-  }, [garment, lengthCm, waistFinish, easeProfile]);
+  }, [garment, lengthCm, waistFinish, easeProfile, sloperInches]);
 
   const measurements = useMemo(
     () =>
-      studioMeasurements({
-        waistMm: Math.round(waistCm * 10),
-        hipMm: Math.round(hipCm * 10),
-        waistToKneeMm: Math.round(waistToKneeCm * 10),
-        neckMm: Math.round(neckCm * 10),
-        bustMm: Math.round(bustCm * 10),
-        backLengthMm: Math.round(backLengthCm * 10),
-        backWidthMm: Math.round(backWidthCm * 10),
-        shoulderMm: Math.round(shoulderCm * 10),
-        armholeMm: Math.round(armholeCm * 10),
-        underarmToDartMm: Math.round(underarmToDartCm * 10),
-      }),
+      SLOPER_GARMENTS.has(garment)
+        ? studioSloperMeasurements(sloperInches)
+        : studioMeasurements({
+            waistMm: Math.round(waistCm * 10),
+            hipMm: Math.round(hipCm * 10),
+            waistToKneeMm: Math.round(waistToKneeCm * 10),
+            neckMm: Math.round(neckCm * 10),
+            bustMm: Math.round(bustCm * 10),
+            backLengthMm: Math.round(backLengthCm * 10),
+            backWidthMm: Math.round(backWidthCm * 10),
+            shoulderMm: Math.round(shoulderCm * 10),
+            armholeMm: Math.round(armholeCm * 10),
+            underarmToDartMm: Math.round(underarmToDartCm * 10),
+          }),
     [
+      garment,
+      sloperInches,
       waistCm,
       hipCm,
       waistToKneeCm,
@@ -201,7 +223,104 @@ export function StudioClient() {
 
   const issues = "qc" in pattern ? pattern.qc.issues : [];
   const pieces = "pieces" in pattern ? pattern.pieces : [];
-  const needsLength = !DRAWERS.has(garment) && !LENGTH_FROM_MEASURES.has(garment);
+  /**
+   * Основа лифа — отдельный случай: у неё свои мерки (плоские ширины по
+   * Пивник), и общие поля формы ей не нужны.
+   */
+  const isSloper = SLOPER_GARMENTS.has(garment);
+  const needsLength = !isSloper && !DRAWERS.has(garment) && !LENGTH_FROM_MEASURES.has(garment);
+
+  /**
+   * «Ручки» — точки, за которые можно тянуть мышью.
+   *
+   * Их объявляет рецепт: он знает, где на его геометрии лежит длина юбки и
+   * где расклешение. Точки считаются из той же геометрии, что на экране.
+   */
+  const handles = useMemo(() => {
+    if (!("pieces" in pattern)) return [];
+    try {
+      return buildHandles({
+        spec: correctedSpec ?? spec,
+        measurements,
+        pieces: pattern.pieces,
+      });
+    } catch {
+      return [];
+    }
+  }, [pattern, correctedSpec, spec, measurements]);
+
+  /**
+   * Сохранённая выкройка и её версия.
+   *
+   * Пока выкройка не сохранена, тянуть ручку некуда: правка идёт через
+   * сервер, а серверу нужен идентификатор выкройки. Пустое значение — правки
+   * ещё не было.
+   */
+  const [patternId, setPatternId] = useState<string | null>(null);
+  const [version, setVersion] = useState<number | null>(null);
+
+  // Человек поменял изделие или параметры — сохранённая выкройка больше не про
+  // это, и править её ручкой уже нельзя.
+  useEffect(() => {
+    setPatternId(null);
+    setVersion(null);
+  }, [garment, lengthCm, waistFinish, easeProfile, waistCm, hipCm, sloperInches]);
+
+  /**
+   * Человек отпустил ручку.
+   *
+   * Правку считает сервер: он знает текущую геометрию, коэффициент и границы
+   * параметра. Клиент отправляет, куда перетащили точку, и получает новую
+   * спецификацию и новую версию выкройки — чертёж перерисовывается по ней.
+   */
+  const applyHandleDrag = useCallback(
+    async (handleId: string, point: { x: number; y: number }) => {
+      setBusy(true);
+      setError(null);
+      try {
+        let id = patternId;
+        if (!id) {
+          // Первой правке нужна сохранённая выкройка: без неё сервер не знает,
+          // что перестраивать и куда класть новую версию.
+          const created = await fetch("/api/studio/pattern", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ spec: correctedSpec ?? spec, measurements }),
+          });
+          if (!created.ok) {
+            const data = (await created.json().catch(() => null)) as { error?: string } | null;
+            throw new Error(data?.error ?? "Не удалось сохранить выкройку.");
+          }
+          const createdData = (await created.json()) as { patternId: string; version: number };
+          id = createdData.patternId;
+          setPatternId(id);
+          setVersion(createdData.version);
+        }
+
+        const response = await fetch(`/api/studio/pattern/${id}/fix`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            handle: { id: handleId, point },
+            spec: correctedSpec ?? spec,
+            createdBy: "user",
+          }),
+        });
+        if (!response.ok) {
+          const data = (await response.json().catch(() => null)) as { error?: string } | null;
+          throw new Error(data?.error ?? "Не удалось применить правку.");
+        }
+        const data = (await response.json()) as { spec: DesignSpec; version: number };
+        setCorrectedSpec(data.spec);
+        setVersion(data.version);
+      } catch (cause) {
+        setError(cause instanceof Error ? cause.message : "Не удалось применить правку.");
+      } finally {
+        setBusy(false);
+      }
+    },
+    [correctedSpec, measurements, patternId, spec]
+  );
 
   /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
   const selectEvent = useCallback(
@@ -279,6 +398,11 @@ export function StudioClient() {
         setWaistToKneeCm(Math.round(recipe.waistToKnee / 10));
       }
 
+      // Мерки основа лифа лежат в профиле своими ключами: в форме они в
+      // дюймах, в профиле — в миллиметрах.
+      const sloper = sloperInchesFromProfile(mm);
+      if (Object.keys(sloper).length > 0) setSloperInches(sloper);
+
       const notes = checkProfile(mm);
       setProfileNote(
         notes.length > 0
@@ -296,16 +420,22 @@ export function StudioClient() {
   async function saveProfile() {
     setProfileNote(null);
     try {
+      // У основа лифа в профиле лежат плоские ширины по Пивник — они в
+      // миллиметрах, и единицы набора объявляются вместе с ними.
+      const isSloper = SLOPER_GARMENTS.has(garment);
+      const values = isSloper
+        ? studioSloperMeasurements(sloperInches)
+        : {
+            waistFull: waistCm,
+            hipFull: hipCm,
+            waistToKnee: waistToKneeCm,
+          };
       const response = await fetch("/api/measurements/profile", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          units: "cm",
-          values: {
-            waistFull: waistCm,
-            hipFull: hipCm,
-            waistToKnee: waistToKneeCm,
-          },
+          units: isSloper ? "mm" : "cm",
+          values,
           source: "manual",
           flags: [],
         }),
@@ -385,32 +515,80 @@ export function StudioClient() {
             }}
             options={READY.map((item) => ({ value: item.id, label: item.label }))}
           />
-          <SelectField
-            label="Посадка"
-            value={easeProfile}
-            onChange={(value) => setEaseProfile(value as DesignSpec["easeProfile"])}
-            options={[
-              { value: "fitted", label: "Приталенная" },
-              { value: "classic", label: "Обычная" },
-              { value: "loose", label: "Свободная" },
-              { value: "knit", label: "Трикотаж" },
-            ]}
-          />
-          <NumberField
-            label="Обхват талии"
-            value={waistCm}
-            onChange={setWaistCm}
-            suffix="см"
-            step={1}
-            hint="Измеряется свободно, по самому узкому месту"
-          />
-          <NumberField
-            label="Обхват бёдер"
-            value={hipCm}
-            onChange={setHipCm}
-            suffix="см"
-            step={1}
-          />
+          {/* У основа лифа посадки нет: это чертёж по фигуре, без свободы. */}
+          {!isSloper && (
+            <SelectField
+              label="Посадка"
+              value={easeProfile}
+              onChange={(value) => setEaseProfile(value as DesignSpec["easeProfile"])}
+              options={[
+                { value: "fitted", label: "Приталенная" },
+                { value: "classic", label: "Обычная" },
+                { value: "loose", label: "Свободная" },
+                { value: "knit", label: "Трикотаж" },
+              ]}
+            />
+          )}
+          {!isSloper && (
+            <>
+              <NumberField
+                label="Обхват талии"
+                value={waistCm}
+                onChange={setWaistCm}
+                suffix="см"
+                step={1}
+                hint="Измеряется свободно, по самому узкому месту"
+              />
+              <NumberField
+                label="Обхват бёдер"
+                value={hipCm}
+                onChange={setHipCm}
+                suffix="см"
+                step={1}
+              />
+            </>
+          )}
+          {isSloper && (
+            <>
+              <p className="text-xs text-ink-3 sm:col-span-2">
+                Основа лифа строится по чертежу Пивник (гл. I, печатные стр. 9–14): нужны плоские
+                ширины «от бока до бока», а не обхваты. Меряйте в дюймах — так их снимает книга, и
+                шаг в ¼ дюйма совпадает с её точностью (1 дюйм = 2,54 см). Поля пустые: числа
+                книжной таблицы — это размеры одежды, а не ваши мерки.
+              </p>
+              {PIVNICK_MEASUREMENTS.filter((def) => def.required).map((def) => (
+                <NumberField
+                  key={def.key}
+                  label={def.labelRu}
+                  value={sloperInches[def.key] ?? 0}
+                  onChange={(value) =>
+                    setSloperInches((current) => ({ ...current, [def.key]: value }))
+                  }
+                  suffix="дюйм"
+                  step={0.25}
+                  hint={def.howToRu}
+                />
+              ))}
+              <p className="text-xs text-ink-3 sm:col-span-2">
+                Дополнительные мерки: основание шеи и мерки спинки. Книга снимает их «так же, как
+                мерки переда», но числа у спинки свои. Если их не заполнить, основа возьмёт значения
+                переда и честно скажет об этом в проверке сходимости.
+              </p>
+              {PIVNICK_MEASUREMENTS.filter((def) => !def.required).map((def) => (
+                <NumberField
+                  key={def.key}
+                  label={def.labelRu}
+                  value={sloperInches[def.key] ?? 0}
+                  onChange={(value) =>
+                    setSloperInches((current) => ({ ...current, [def.key]: value }))
+                  }
+                  suffix="дюйм"
+                  step={0.25}
+                  hint={def.howToRu}
+                />
+              ))}
+            </>
+          )}
           {SLIP_GARMENTS.has(garment) && (
             <>
               <p className="text-xs text-ink-3 sm:col-span-2">
@@ -466,7 +644,7 @@ export function StudioClient() {
               }
             />
           ) : null}
-          {!DRAWERS.has(garment) && !NO_WAISTBAND.has(garment) && (
+          {!isSloper && !DRAWERS.has(garment) && !NO_WAISTBAND.has(garment) && (
             <SelectField
               label="Пояс"
               value={waistFinish}
@@ -564,7 +742,14 @@ export function StudioClient() {
               mode={canvasMode}
               showDimensions={showDimensions}
               showTileOverlay={showTileOverlay}
+              handles={handles}
+              onHandleDrag={applyHandleDrag}
             />
+            {version !== null && (
+              <p className="mt-2 text-xs text-ink-3">
+                {`Версия выкройки: ${version}. Точки на чертеже — ручки: потяните их, чтобы изменить параметр.`}
+              </p>
+            )}
             {correctedSpec && (
               <p className="mt-2 text-xs text-thread">
                 Контролёр поправил параметры изделия: чертёж на экране и PDF собраны по исправленной
@@ -700,6 +885,12 @@ export function StudioClient() {
           </ul>
         </Card>
       )}
+
+      <SecondOpinionBadge
+        patternId={patternId}
+        spec={correctedSpec ?? spec}
+        measurements={measurements}
+      />
 
       {error && (
         <Card accent>

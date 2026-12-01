@@ -1,16 +1,29 @@
 import { createRequestId } from "@shveyka/core";
-import { errorResponse } from "@/lib/apiResponse";
-import { studioPdfs } from "@/lib/studioCache";
+import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import { getDbSingleton, queries } from "@shveyka/db";
+import { RECIPES } from "@shveyka/pattern";
+import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
+import { errorResponse, logFailure } from "@/lib/apiResponse";
+import { getStudioPdf, putStudioPdf, type StudioPdf } from "@/lib/studioCache";
+import { printParamsFrom } from "@/lib/studioPrint";
 
 /**
  * Готовый PDF по идентификатору запуска.
  *
- * Файл живёт в памяти процесса: он нужен сразу после сборки, а хранить его
- * на диске ради одной выгрузки незачем.
+ * Файл живёт в двух местах: в памяти процесса и на диске. Если процесса
+ * перезапустили, дисковый файл всё равно отдаётся. Если файла нет ни там, ни
+ * там, он собирается заново из базы: детали лежат в `pattern_versions`, а PDF
+ * — производная от них.
+ *
+ * Чего маршрут не делает: не отдаёт файл, который не удалось восстановить.
+ * Лучше честное «соберите заново», чем чужой или устаревший чертёж.
  */
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+/** Файла больше нет и собрать его не из чего. */
+const GONE_MESSAGE = "Файл выкройки больше недоступен: пересоберите выкройку в студии.";
 
 /** GET /api/studio/runs/:id/pdf — файл выкройки. */
 export async function GET(
@@ -20,11 +33,22 @@ export async function GET(
   const requestId = createRequestId();
   const { id } = await params;
 
-  const pdf = studioPdfs.get(id);
-  if (!pdf) {
-    return errorResponse("Файл уже не хранится: соберите выкройку заново.", 404, requestId);
-  }
+  const cached = await getStudioPdf(id);
+  if (cached) return pdfResponse(cached, requestId);
 
+  const rebuilt = await rebuildFromDatabase(id);
+  if (!rebuilt) return errorResponse(GONE_MESSAGE, 410, requestId);
+
+  // Файл уже собран: диск может быть недоступен, но это не повод не отдать
+  // выкройку. В память она попала уже сейчас.
+  await putStudioPdf(id, rebuilt).catch((err) => {
+    logFailure("studio/pdf/cache", id, err);
+  });
+  return pdfResponse(rebuilt, requestId);
+}
+
+/** Ответ с файлом. */
+function pdfResponse(pdf: StudioPdf, requestId: string): Response {
   return new Response(Buffer.from(pdf.bytes), {
     status: 200,
     headers: {
@@ -35,4 +59,51 @@ export async function GET(
       "X-Request-Id": requestId,
     },
   });
+}
+
+/**
+ * Собирает файл заново из базы.
+ *
+ * Тот же экспортёр, что и в студии и в выгрузке: детали и параметры печати
+ * версии дают тот же PDF. Если чего-то не хватает (запуска нет, выкройка не
+ * сохранена, версии нет) — файла нет, и это не ошибка сервера.
+ */
+async function rebuildFromDatabase(runId: string): Promise<StudioPdf | undefined> {
+  if (!process.env.DATABASE_URL) return undefined;
+  try {
+    const db = getDbSingleton();
+    const run = await queries.getAgentRun(db, runId);
+    if (!run?.pattern_id) return undefined;
+
+    const version = await queries.getLatestPatternVersion(db, run.pattern_id);
+    if (!version) return undefined;
+
+    const params = printParamsFrom(version.print_params);
+    const garment = garmentOf(version.spec_snapshot);
+    const pdf = await buildPatternPdf({
+      pieces: version.pieces as unknown as PatternPiece[],
+      format: params.format,
+      mirror: params.mirror,
+      title: params.title ?? "Выкройка",
+      // Инструкция по пошиву — из рецепта того изделия, которое собрали.
+      steps: garment ? RECIPES[garment]?.steps : undefined,
+    });
+
+    return {
+      bytes: pdf.bytes,
+      pages: pdf.pages,
+      filename: `vykroyka-${garment ?? "pattern"}.pdf`,
+    };
+  } catch (err) {
+    // База недоступна или отдала не то: файла нет. Клиенту — понятное
+    // сообщение, в журнал — имя ошибки.
+    logFailure("studio/pdf", runId, err);
+    return undefined;
+  }
+}
+
+/** Изделие из снимка спецификации: нужно, чтобы найти рецепт и имя файла. */
+function garmentOf(specSnapshot: Record<string, unknown> | null): string | null {
+  const garment = specSnapshot?.garment;
+  return typeof garment === "string" && garment.length > 0 ? garment : null;
 }
