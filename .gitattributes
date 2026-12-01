@@ -5,3 +5,6 @@ Dockerfile.web text eol=lf
 Caddyfile text eol=lf
 docker-compose.yml text eol=lf
 .dockerignore text eol=lf
+
+# Шрифты бинарные: перевод строк в них ломает файл.
+*.woff2 binary

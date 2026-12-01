@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import Script from "next/script";
 import "./globals.css";
+import "./fonts.css";
 import "./intro.css";
 import "./atlas.css";
 import { Header } from "@/components/Header";
@@ -9,7 +10,6 @@ import { Footer } from "@/components/Footer";
 import { RegisterSW } from "@/components/RegisterSW";
 import { SITE_URL } from "@/lib/site";
 import { INTRO_SEEN_KEY } from "@/lib/intro";
-import { fontVariables } from "./fonts";
 
 /**
  * Тема ставится до первой отрисовки: сначала выбор из localStorage, иначе
@@ -48,7 +48,7 @@ export default function RootLayout({
   return (
     // suppressHydrationWarning: скрипт темы ставит data-theme на <html>
     // до гидрации, и без этого React ругается на несовпадение атрибутов.
-    <html lang="ru" className={fontVariables} suppressHydrationWarning>
+    <html lang="ru" suppressHydrationWarning>
       <head>
         <Script id="shveyka-theme" strategy="beforeInteractive">
           {THEME_INIT}

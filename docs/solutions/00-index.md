@@ -53,6 +53,7 @@
 | 48  | [OpenSloper как независимый второй контролёр качества](48-opensloper-second-opinion.md)                    | B1          | `packages/agents/qc` + `packages/db/queries/patterns`           |
 | 49  | [Основа лифа по Пивник: перед и спина с проверкой сходимости](49-bodice-sloper.md)                         | D4          | `packages/pattern/recipes/bodice-sloper` + `pattern/pivnick`    |
 | 50  | [Runbook: миграции базы данных](50-migrations-runbook.md)                                                  | §13         | `packages/db/migrations`                                        |
+| 51  | [Шрифты в репозитории: сборка не зависит от Google Fonts](51-fonts-without-network.md)                     | —           | `apps/web/public/fonts` + `apps/web/app/fonts.css`              |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
