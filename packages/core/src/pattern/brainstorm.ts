@@ -21,6 +21,29 @@ export type BrainstormRequest = {
   measurements?: Record<string, number>;
 };
 
+/**
+ * Опции подбора: как отдавать результат и когда остановиться.
+ *
+ * Отдельный аргумент, а не поле запроса: желание — это про изделие, а эти
+ * настройки — про передачу ответа. Старые вызовы `brainstorm({ wish })`
+ * остаются рабочими: второй аргумент не обязателен.
+ */
+export type BrainstormOptions = {
+  /**
+   * Кусок текста по мере готовности.
+   *
+   * Подбор считается целиком, но куски всё равно отдаются по одному на
+   * найденный вариант: клиенту нужно видеть, что работа идёт.
+   */
+  onDelta?: (text: string) => void;
+  /**
+   * Отмена работы.
+   *
+   * Клиент отключился — считать больше не нужно.
+   */
+  signal?: AbortSignal;
+};
+
 /** Вариант изделия: спецификация, эскиз и объяснение. */
 export type BrainstormIdea = {
   id: string;
@@ -365,8 +388,14 @@ function variantsFor(garment: GarmentId): Array<{
  *
  * Возвращает от трёх до четырёх вариантов: по одному-два на каждое
  * подходящее изделие. Порядок — от самого близкого к желанию.
+ *
+ * Второй аргумент необязателен: он нужен потоковой отдаче — куски по
+ * готовности (`onDelta`) и отмена при обрыве клиента (`signal`).
  */
-export function brainstorm(request: BrainstormRequest): BrainstormIdea[] {
+export function brainstorm(
+  request: BrainstormRequest,
+  options: BrainstormOptions = {}
+): BrainstormIdea[] {
   const wish = request.wish.trim();
   const garments = garmentsFor(wish);
   const ideas: BrainstormIdea[] = [];
@@ -374,6 +403,7 @@ export function brainstorm(request: BrainstormRequest): BrainstormIdea[] {
   for (const garment of garments) {
     for (const variant of variantsFor(garment)) {
       if (ideas.length >= 4) break;
+      if (options.signal?.aborted) throw abortError();
       const spec: DesignSpec = {
         garment,
         silhouette: SILHOUETTE[garment] ?? "straight",
@@ -395,17 +425,31 @@ export function brainstorm(request: BrainstormRequest): BrainstormIdea[] {
           : garment.startsWith("drawers")
             ? drawersSketch(spec)
             : skirtSketch(spec);
-      ideas.push({
+      const idea: BrainstormIdea = {
         id: `${garment}-${ideas.length + 1}`,
         title: variant.title,
         summary: variant.summary,
         spec,
         sketch: sketchSvg,
         reasons,
-      });
+      };
+      ideas.push(idea);
+      // Кусок текста по готовности: клиент показывает, что подбор идёт.
+      options.onDelta?.(idea.title);
     }
     if (ideas.length >= 4) break;
   }
 
   return ideas;
+}
+
+/**
+ * Ошибка отмены: клиент отключился, работа прекращается.
+ *
+ * Имя `AbortError` — признак отмены: её не показывают человеку как ошибку.
+ */
+function abortError(): Error {
+  const error = new Error("Подбор отменён.");
+  error.name = "AbortError";
+  return error;
 }

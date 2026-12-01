@@ -79,4 +79,27 @@ describe("подбор изделия по желанию", () => {
     const ideas = brainstorm({ wish: "юбка на свадьбу" });
     expect(ideas[0].reasons[0]).toContain("юбка на свадьбу");
   });
+
+  it("куски приходят по мере готовности: по одному на найденный вариант", () => {
+    const chunks: string[] = [];
+    const ideas = brainstorm({ wish: "юбка" }, { onDelta: (text) => chunks.push(text) });
+
+    expect(chunks).toHaveLength(ideas.length);
+    expect(chunks).toEqual(ideas.map((idea) => idea.title));
+  });
+
+  it("отменённый подбор останавливается", () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    let caught: unknown;
+    try {
+      brainstorm({ wish: "юбка" }, { signal: controller.signal });
+    } catch (err) {
+      caught = err;
+    }
+
+    expect(caught).toBeInstanceOf(Error);
+    expect((caught as Error).name).toBe("AbortError");
+  });
 });

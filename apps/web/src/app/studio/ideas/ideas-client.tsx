@@ -1,14 +1,23 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
-import { GARMENT_CATALOG, type DesignSpec } from "@shveyka/core";
+import {
+  GARMENT_CATALOG,
+  isBrainstormTraceEvent,
+  type BrainstormTraceEvent,
+  type DesignSpec,
+} from "@shveyka/core";
 import { btnCls, Card } from "@/components/ui";
+import { readTraceStream } from "@/lib/traceStream";
 
 /**
  * Подбор изделия по желанию.
  *
  * Варианты считает сервер: ядро отдаёт и спецификацию, и эскиз, и
  * объяснение — всё из одного места, чтобы страница и бот видели одно и то же.
+ *
+ * Ответ приходит потоком: пока подбор идёт, человек видит, что страница не
+ * зависла, иначе ожидание выглядит как поломка.
  */
 
 /** Вариант изделия в ответе сервера. */
@@ -31,6 +40,8 @@ export function IdeasClient() {
   const [ideas, setIdeas] = useState<Idea[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // Что сейчас происходит: «Думаю…» и найденные варианты по ходу дела.
+  const [phase, setPhase] = useState<string | null>(null);
   // Картинки эскизов по идее: рисует сервер, ключ в браузере не появляется.
   const [images, setImages] = useState<Record<string, string>>({});
   const [drawing, setDrawing] = useState<string | null>(null);
@@ -76,24 +87,43 @@ export function IdeasClient() {
     }
     setBusy(true);
     setError(null);
+    setIdeas([]);
+    setPhase("Думаю…");
     try {
       const response = await fetch("/api/studio/brainstorm", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", Accept: "text/event-stream" },
         body: JSON.stringify({ wish }),
       });
-      const data = (await response.json()) as { ideas?: Idea[]; error?: string };
+
       if (!response.ok) {
-        setError(data.error ?? "Не удалось подобрать изделие.");
-        setIdeas([]);
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        setError(data?.error ?? "Не удалось подобрать изделие.");
         return;
       }
-      setIdeas(data.ideas ?? []);
+
+      // Поток читается тем же разборщиком, что и трасса сборки.
+      const events = await readTraceStream<BrainstormTraceEvent>(
+        response,
+        (event) => {
+          if (event.t === "status") setPhase(event.message ?? "Думаю…");
+          else if (event.t === "delta") setPhase(event.text);
+          else if (event.t === "error") setError(event.message);
+          else if (event.t === "done") setIdeas(event.ideas);
+        },
+        isBrainstormTraceEvent
+      );
+
+      // Поток оборвался на середине: ни результата, ни объяснения нет.
+      if (!events.some((event) => event.t === "done" || event.t === "error")) {
+        setError("Ответ сервера не дошёл до конца. Попробуйте ещё раз.");
+      }
     } catch {
       setError("Сервер недоступен. Проверьте соединение.");
       setIdeas([]);
     } finally {
       setBusy(false);
+      setPhase(null);
     }
   }
 
@@ -115,6 +145,11 @@ export function IdeasClient() {
             {busy ? "Подбираю…" : "Подобрать"}
           </button>
         </form>
+        {busy && phase && (
+          <p className="mt-4 text-sm text-ink-3" role="status">
+            {phase}
+          </p>
+        )}
         {error && (
           <p className="mt-4 rounded border border-ink-3/40 bg-ink/5 px-4 py-3 text-sm text-ink-2">
             {error}

@@ -52,6 +52,7 @@ export * from "./pattern/archetypes";
 export * from "./pattern/program";
 export * from "./pattern/grading";
 export * from "./pattern/brainstorm";
+export * from "./pattern/brainstormTrace";
 export * from "./pattern/books";
 export * from "./pattern/bookSearch";
 export * from "./routes";

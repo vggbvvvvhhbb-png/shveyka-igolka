@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import {
+  isBrainstormTraceEvent,
+  type BrainstormTraceEvent,
+} from "@shveyka/core/pattern/brainstormTrace";
 import { extractTraceEvents, readTraceStream } from "./traceStream";
 
 /** Поток из готовых кусков: так выглядит ответ с сервера. */
@@ -66,5 +70,44 @@ describe("поток трассы", () => {
   it("не падает на пустом ответе", async () => {
     const events = await readTraceStream(new Response(null), () => {});
     expect(events).toHaveLength(0);
+  });
+});
+
+describe("поток подбора изделия", () => {
+  it("читает кадры подбора и отбрасывает посторонние", () => {
+    const { events } = extractTraceEvents<BrainstormTraceEvent>(
+      'data: {"t":"status","phase":"thinking"}\n\n' +
+        'data: {"t":"plan","agent":"Конструктор","steps":[]}\n\n' +
+        'data: {"t":"done","wish":"юбка","ideas":[]}\n\n',
+      isBrainstormTraceEvent
+    );
+
+    expect(events.map((event) => event.t)).toEqual(["status", "done"]);
+  });
+
+  it("читает поток подбора по мере появления", async () => {
+    const seen: string[] = [];
+    const events = await readTraceStream<BrainstormTraceEvent>(
+      streamOf([
+        'data: {"t":"status","phase":"thinking"}\n\n',
+        'data: {"t":"delta","text":"Юбка-солнце"}\n\n',
+        'data: {"t":"done","wish":"юбка","ideas":[]}\n\n',
+      ]),
+      (event) => seen.push(event.t),
+      isBrainstormTraceEvent
+    );
+
+    expect(seen).toEqual(["status", "delta", "done"]);
+    expect(events).toHaveLength(3);
+  });
+
+  it("незнакомый тип события не ломает поток", () => {
+    const { events } = extractTraceEvents<BrainstormTraceEvent>(
+      'data: {"t":"что-то"}\n\ndata: {"t":"done","wish":"юбка","ideas":[]}\n\n',
+      isBrainstormTraceEvent
+    );
+
+    expect(events).toHaveLength(1);
+    expect(events[0].t).toBe("done");
   });
 });
