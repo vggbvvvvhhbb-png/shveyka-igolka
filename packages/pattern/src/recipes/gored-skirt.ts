@@ -6,6 +6,7 @@ import type {
   RecipeOptions,
   Segment,
 } from "@shveyka/core/pattern/contracts";
+import type { EditHandle } from "@shveyka/core/pattern/handles";
 import { IN } from "@shveyka/core/pattern/units";
 
 /**
@@ -485,6 +486,7 @@ export function goredSkirtRecipe(): Recipe {
   return {
     id: "gored-skirt",
     garment: "gored-skirt",
+    version: "1.0.0",
     requiredMeasurements: ["waist"],
     requiredSpec: [
       "silhouette",
@@ -496,6 +498,66 @@ export function goredSkirtRecipe(): Recipe {
     ],
     build: (measurements, spec, options) => buildGoredSkirt(measurements, spec, options),
     ease: (spec) => GORED_SKIRT_EASE[spec.easeProfile] ?? GORED_SKIRT_EASE.classic,
+    handles: (_measurements, spec, pieces) => goredSkirtHandles(spec, pieces),
     source: { book: "Pivnick 1949", chapter: "IX", page: 88 },
   };
+}
+
+/**
+ * Ручки клиньевой юбки.
+ *
+ * Две ручки, обе на правом углу низа:
+ *
+ * - «Длина» — тянем вниз: низ опускается, длина растёт. Ось Y в координатах
+ *   детали направлена вверх, поэтому коэффициент отрицательный: движение
+ *   вниз (y уменьшается) увеличивает `lengthMm`;
+ * - «Расклешение» — тянем вбок: угол низа расходится, обхват низа растёт.
+ *   Обхват низа делится на число клиньев, поэтому миллиметр сдвига угла
+ *   прибавляет к обхвату низа столько миллиметров, сколько клиньев, умноженное
+ *   на два.
+ *
+ * Расклешение показывается, только если в спецификации оно уже задано: иначе
+ * нечего двигать, а поле `flare` без базы («от талии» или «от бёдер») не имеет
+ * смысла.
+ */
+function goredSkirtHandles(spec: DesignSpec, pieces: PatternPiece[]): EditHandle[] {
+  const gore = pieces.find((piece) => piece.id.startsWith("gore"));
+  if (!gore) return [];
+
+  const hem = gore.outline.find((segment) => segment.kind === "line" && segment.name === "hem");
+  if (!hem || hem.kind !== "line") return [];
+
+  const handles: EditHandle[] = [
+    {
+      id: "gored-length",
+      label: "Длина юбки",
+      pieceId: gore.id,
+      type: "line-segment-endpoint",
+      point: hem.b,
+      specPath: "lengthMm",
+      axis: "y",
+      // Ось Y детали направлена вверх: опускание низа уменьшает y.
+      factor: -1,
+      min: 50,
+      max: 3000,
+    },
+  ];
+
+  if (spec.flare) {
+    handles.push({
+      id: "gored-flare",
+      label: "Расклешение",
+      pieceId: gore.id,
+      type: "line-segment-endpoint",
+      point: hem.b,
+      specPath: "flare.mm",
+      axis: "x",
+      // Угол низа — это половина обхвата низа, делённая на клинья и на два.
+      factor: 2 * goreCount(spec.silhouette),
+      min: 0,
+      max: 2000,
+    });
+  }
+
+  return handles;
 }

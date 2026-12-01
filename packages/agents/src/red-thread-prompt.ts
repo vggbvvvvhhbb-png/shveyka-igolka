@@ -152,7 +152,16 @@ export function buildRedThreadMessages(input: RedThreadPromptInput): ChatTurn[] 
   lines.push("");
 
   lines.push("Доступные мерки (только эти имена можно называть в правилах):");
-  for (const key of MEASUREMENT_KEYS) {
+  // Мерки основы лифа (Пивник) — отдельным списком: они нужны только для
+  // одного изделия, а в общем списке мешают модели выбирать.
+  const baseKeys = MEASUREMENT_KEYS.filter((key) => !key.startsWith("pivnick"));
+  const pivnickKeys = MEASUREMENT_KEYS.filter((key) => key.startsWith("pivnick"));
+  for (const key of baseKeys) {
+    lines.push(`- ${key} — ${MEASUREMENT_LABELS[key]}`);
+  }
+  lines.push("");
+  lines.push("Мерки основы лифа (только для изделия «Основа лифа»):");
+  for (const key of pivnickKeys) {
     lines.push(`- ${key} — ${MEASUREMENT_LABELS[key]}`);
   }
   lines.push("");

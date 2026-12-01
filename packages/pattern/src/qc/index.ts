@@ -424,6 +424,9 @@ export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
   for (const piece of pieces) {
     for (const [index, dart] of piece.darts.entries()) {
       if (dart.gathered) continue;
+      // Книжная вытачка с намеренно разными ногами (Pivnick 1949, стр. 22) —
+      // её равенство ног не требуется.
+      if (dart.asymmetric) continue;
       const [legA, legB] = dart.legs;
       const lengthA = Math.hypot(legA.x - dart.apex.x, legA.y - dart.apex.y);
       const lengthB = Math.hypot(legB.x - dart.apex.x, legB.y - dart.apex.y);
@@ -591,6 +594,11 @@ export function checkSizeLimit(
  *
  * `expectedWaistMm` — талия изделия с прибавкой: именно та сумма, которую
  * должна дать выкройка.
+ *
+ * Исключение — основа лифа (`bodice-sloper`): её талия не обхват, а плоская
+ * ширина «от бока до бока», взятая с фигуры по Пивник. Сравнивать её с
+ * обхватом бессмысленно; сходимость половины талии с меркой проверяет сам
+ * рецепт (см. `recipes/bodice-sloper.ts`).
  */
 export function runQc(
   pieces: PatternPiece[],
@@ -617,7 +625,7 @@ export function runQc(
     ...checkShrinkage(spec),
     ...checkSizeLimit(context?.measurements, context?.sizeLimits),
   ];
-  if (expectedWaistMm !== undefined) {
+  if (expectedWaistMm !== undefined && spec.garment !== "bodice-sloper") {
     issues.push(...checkWaistSum(pieces, expectedWaistMm));
   }
   const passed = !issues.some((issue) => issue.level === "error");

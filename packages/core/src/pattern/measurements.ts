@@ -1,4 +1,10 @@
 import { toMillimeters } from "./units";
+import {
+  PIVNICK_MEASUREMENT_KEYS,
+  pivnickLabels,
+  pivnickRanges,
+  type PivnickMeasurementKey,
+} from "./pivnick";
 
 /**
  * Мерки пользователя: канонические ключи, подписи и проверки.
@@ -9,7 +15,13 @@ import { toMillimeters } from "./units";
  * это ошибка схемы, а не падение в середине расчёта.
  */
 
-/** Канонические ключи мерок, которые умеет понимать ядро. */
+/**
+ * Канонические ключи мерок, которые умеет понимать ядро.
+ *
+ * Мерки основа лифа (Пивник, плоские ширины «от бока до бока») живут в этом
+ * же словаре: рецепт объявляет нужные ключи, и «не хватает мерки» остаётся
+ * ошибкой данных, а не падением в середине расчёта.
+ */
 export const MEASUREMENT_KEYS = [
   "height",
   "bust",
@@ -25,12 +37,21 @@ export const MEASUREMENT_KEYS = [
   "underarmToDart",
   "waistToKnee",
   "waistToFloor",
+  ...PIVNICK_MEASUREMENT_KEYS,
 ] as const;
 
 export type MeasurementKey = (typeof MEASUREMENT_KEYS)[number];
 
-/** Подписи мерок для интерфейса. */
-export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
+/**
+ * Подписи мерок для интерфейса.
+ *
+ * Словарь разделён на две части: обычные мерки и мерки основы лифа (Пивник).
+ * Разделение нужно для проверки полноты: TypeScript требует подпись у
+ * каждого ключа, и забыть про новую мерку невозможно.
+ */
+type BaseMeasurementKey = Exclude<MeasurementKey, PivnickMeasurementKey>;
+
+const BASE_LABELS: Record<BaseMeasurementKey, string> = {
   height: "Рост",
   bust: "Обхват груди",
   waist: "Обхват талии",
@@ -47,6 +68,12 @@ export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
   waistToFloor: "От талии до пола",
 };
 
+export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
+  ...BASE_LABELS,
+  // Мерки основы лифа (Пивник) — плоские ширины, не обхваты.
+  ...pivnickLabels(),
+};
+
 /**
  * Разумные диапазоны мерок в миллиметрах.
  *
@@ -55,7 +82,7 @@ export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
  * мерок лучше показать пользователю как требующий проверки, чем молча
  * построить по нему выкройку.
  */
-export const MEASUREMENT_RANGES: Record<MeasurementKey, { min: number; max: number }> = {
+const BASE_RANGES: Record<BaseMeasurementKey, { min: number; max: number }> = {
   height: { min: 900, max: 2000 },
   bust: { min: 500, max: 1600 },
   waist: { min: 400, max: 1500 },
@@ -70,6 +97,12 @@ export const MEASUREMENT_RANGES: Record<MeasurementKey, { min: number; max: numb
   underarmToDart: { min: 250, max: 600 },
   waistToKnee: { min: 350, max: 900 },
   waistToFloor: { min: 600, max: 1600 },
+};
+
+export const MEASUREMENT_RANGES: Record<MeasurementKey, { min: number; max: number }> = {
+  ...BASE_RANGES,
+  // Мерки основы лифа (Пивник): плоские ширины, границы правдоподобия.
+  ...pivnickRanges(),
 };
 
 /** Что не так с меркой: вне диапазона или мерка невозможна в сочетании с другой. */

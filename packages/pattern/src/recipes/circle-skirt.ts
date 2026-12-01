@@ -4,6 +4,7 @@ import type {
   Recipe,
   RecipeOptions,
 } from "@shveyka/core/pattern/contracts";
+import type { EditHandle } from "@shveyka/core/pattern/handles";
 import { IN } from "@shveyka/core/pattern/units";
 
 /**
@@ -288,16 +289,62 @@ export function circleSkirtRecipe(
   return {
     id: garment,
     garment,
+    version: "1.0.0",
     requiredMeasurements: ["waist"],
     requiredSpec: ["lengthMm", "waistFinish", "easeProfile", "seamAllowanceMm"],
     build: (measurements, spec, options) => buildCircleSkirt(kind, measurements, spec, options),
     ease: (spec) => CIRCLE_SKIRT_EASE[spec.easeProfile] ?? CIRCLE_SKIRT_EASE.classic,
+    handles: (_measurements, spec, pieces) => circleSkirtHandles(kind, spec, pieces),
     source: {
       book: "Pivnick 1949",
       chapter: "IX",
       page: kind === "circle" ? 100 : kind === "half-circle" ? 102 : 103,
     },
   };
+}
+
+/**
+ * Ручки круглой юбки.
+ *
+ * Одна ручка — длина: точка на середине низа. Тянем её наружу по радиусу —
+ * длина юбки растёт на столько же миллиметров. Направление задано вектором
+ * от центра сектора, поэтому ручка тянется только вдоль радиуса: вбок её
+ * сдвинуть бессмысленно, там ничего не меняется.
+ */
+function circleSkirtHandles(
+  kind: CircleSkirtKind,
+  _spec: DesignSpec,
+  pieces: PatternPiece[]
+): EditHandle[] {
+  const body = pieces.find((piece) => piece.id === `${kind}-body`);
+  if (!body) return [];
+
+  // Середина низа — самая дальняя от центра точка дуги.
+  const hem = body.outline.find((segment) => segment.kind === "arc" && segment.name === "hem");
+  if (!hem || hem.kind !== "arc") return [];
+
+  const mid = (hem.from + hem.to) / 2;
+  const point = {
+    x: hem.center.x + Math.cos(mid) * hem.r,
+    y: hem.center.y + Math.sin(mid) * hem.r,
+  };
+  const dir = { x: Math.cos(mid), y: Math.sin(mid) };
+
+  return [
+    {
+      id: `${kind}-length`,
+      label: "Длина юбки",
+      pieceId: body.id,
+      type: "arc-center",
+      point,
+      specPath: "lengthMm",
+      axis: "free",
+      dir,
+      factor: 1,
+      min: 50,
+      max: 3000,
+    },
+  ];
 }
 
 /**

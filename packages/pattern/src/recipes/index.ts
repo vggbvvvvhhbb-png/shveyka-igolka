@@ -1,4 +1,5 @@
 import type { Recipe } from "@shveyka/core/pattern/contracts";
+import { bodiceSloperRecipe } from "./bodice-sloper";
 import { circleSkirtRecipe } from "./circle-skirt";
 import { adultDrawersRecipe, childDrawersRecipe } from "./drawers-blair";
 import { blairJacketRecipe } from "./blair-jacket";
@@ -17,6 +18,16 @@ import { slipRecipe } from "./slip-ics";
 
 export { circleSkirtRecipe, buildCircleSkirt } from "./circle-skirt";
 export type { CircleSkirtKind } from "./circle-skirt";
+export {
+  bodiceSloperRecipe,
+  buildBodiceSloper,
+  sloperMeasures,
+  checkSloper,
+  sloperIssues,
+  SloperMeasuresError,
+  SLOPER_SEAM_TOLERANCE_MM,
+} from "./bodice-sloper";
+export type { SloperMeasures, SloperCheck, FrontMeasures, BackMeasures } from "./bodice-sloper";
 export {
   adultDrawersRecipe,
   childDrawersRecipe,
@@ -70,6 +81,7 @@ export type { SlipDimensions } from "./slip-ics";
 
 /** Все рецепты по ключу изделия. */
 export const RECIPES: Record<string, Recipe> = {
+  "bodice-sloper": bodiceSloperRecipe(),
   "circle-skirt": circleSkirtRecipe("circle", "circle-skirt"),
   "half-circle-skirt": circleSkirtRecipe("half-circle", "half-circle-skirt"),
   "quarter-circle-skirt": circleSkirtRecipe("quarter-circle", "quarter-circle-skirt"),

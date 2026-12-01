@@ -1,4 +1,5 @@
 import { arcIsCCW, arcSweep, pathSignedArea, type Point, type Segment } from "./path";
+import { cross, intersectCircles, intersectLineCircle, intersectLines } from "./drafting";
 
 /**
  * Припуски на швы = смещение контура наружу.
@@ -44,11 +45,6 @@ function leftNormal(direction: Point): Point {
 /** Единичный вектор вправо от направления. */
 function rightNormal(direction: Point): Point {
   return { x: direction.y, y: -direction.x };
-}
-
-/** Векторное произведение: знак показывает поворот. */
-function cross(a: Point, b: Point): number {
-  return a.x * b.y - a.y * b.x;
 }
 
 /** Точка на примитиве по параметру 0..1. */
@@ -143,69 +139,6 @@ function offsetSegment(
       return pieces[0] ?? { kind: "line", a: segment.a, b: segment.b };
     }
   }
-}
-
-/** Пересечение двух прямых; null, если они параллельны. */
-function intersectLines(a1: Point, d1: Point, a2: Point, d2: Point): Point | null {
-  const denom = cross(d1, d2);
-  if (Math.abs(denom) < 1e-9) return null;
-  const t = cross({ x: a2.x - a1.x, y: a2.y - a1.y }, d2) / denom;
-  return { x: a1.x + d1.x * t, y: a1.y + d1.y * t };
-}
-
-/** Ближайшее к `near` пересечение прямой и окружности. */
-function intersectLineCircle(
-  a: Point,
-  d: Point,
-  center: Point,
-  r: number,
-  near: Point
-): Point | null {
-  // Направление приводим к единичному: уравнение прямой и окружности тогда
-  // решается как t² + 2(f·d)t + (f·f − r²) = 0, и старший коэффициент равен
-  // единице. Без этого корни считаются неверно и стык припуска уезжает.
-  const length = Math.hypot(d.x, d.y);
-  if (length < 1e-12) return null;
-  const direction = { x: d.x / length, y: d.y / length };
-  const fx = a.x - center.x;
-  const fy = a.y - center.y;
-  const b = 2 * (fx * direction.x + fy * direction.y);
-  const c = fx * fx + fy * fy - r * r;
-  const disc = b * b - 4 * c;
-  if (disc < 0) return null;
-  const root = Math.sqrt(disc);
-  const t1 = (-b + root) / 2;
-  const t2 = (-b - root) / 2;
-  const p1 = { x: a.x + direction.x * t1, y: a.y + direction.y * t1 };
-  const p2 = { x: a.x + direction.x * t2, y: a.y + direction.y * t2 };
-  const d1 = Math.hypot(p1.x - near.x, p1.y - near.y);
-  const d2 = Math.hypot(p2.x - near.x, p2.y - near.y);
-  return d1 <= d2 ? p1 : p2;
-}
-
-/** Пересечение двух окружностей. */
-function intersectCircles(
-  c1: Point,
-  r1: number,
-  c2: Point,
-  r2: number
-): { a: Point; b: Point } | null {
-  const dx = c2.x - c1.x;
-  const dy = c2.y - c1.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist === 0) return null;
-  if (dist > r1 + r2 || dist < Math.abs(r1 - r2)) return null;
-  const a = (r1 * r1 - r2 * r2 + dist * dist) / (2 * dist);
-  const h2 = Math.max(0, r1 * r1 - a * a);
-  const h = Math.sqrt(h2);
-  const mx = c1.x + (a * dx) / dist;
-  const my = c1.y + (a * dy) / dist;
-  const rx = (-dy * h) / dist;
-  const ry = (dx * h) / dist;
-  return {
-    a: { x: mx + rx, y: my + ry },
-    b: { x: mx - rx, y: my - ry },
-  };
 }
 
 /** Угол точки относительно центра дуги. */

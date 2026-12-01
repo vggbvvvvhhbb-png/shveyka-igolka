@@ -45,6 +45,8 @@ export * from "./pattern/measurements";
 export * from "./pattern/profile";
 export * from "./pattern/figure";
 export * from "./pattern/contracts";
+export * from "./pattern/handles";
+export * from "./pattern/pivnick";
 export * from "./pattern/format";
 export * from "./pattern/archetypes";
 export * from "./pattern/program";
