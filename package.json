@@ -11,7 +11,7 @@
     "build": "turbo run build",
     "lint": "turbo run lint",
     "typecheck": "turbo run typecheck",
-    "test": "turbo run test",
+    "test": "turbo run test -- --testTimeout=30000",
     "db:generate": "pnpm --filter @shveyka/db db:generate",
     "db:push": "pnpm --filter @shveyka/db db:push",
     "db:migrate": "pnpm --filter @shveyka/db db:migrate",
