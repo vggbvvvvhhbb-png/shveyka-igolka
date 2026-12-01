@@ -46,6 +46,13 @@
 | 41  | [Шкала градации Pivnick: сверка со сканом и отказ от неподтверждённых шагов](41-pivnick-grade-scale.md)    | §14.4 п.1   | `pattern/grading` + `pattern/data/grade-scales`                 |
 | 42  | [Канвас студии: захват ребра, рулетка и подсветка пары швов](42-canvas-picking-and-measure.md)             | §11         | `packages/pattern/interaction` + `apps/web/studio`              |
 | 43  | [Студия: хранение выкроек, правка параметров и выгрузка вектора](43-studio-persistence-and-export.md)      | §13         | `packages/db/queries/patterns` + `apps/web/api/studio`          |
+| 44  | [PDF студии переживает перезапуск](44-pdf-studio-persistence.md)                                           | A1          | `apps/web/lib/studioCache` + `packages/db/queries/patterns`     |
+| 45  | [Ссылочная целостность на выкройку](45-pattern-fk.md)                                                      | A2          | `packages/db/migrations` + `packages/db/schema`                 |
+| 46  | [Брейншторм: JSON → SSE](46-brainstorm-sse.md)                                                             | §13         | `pattern/brainstormTrace` + `apps/web/api/studio/brainstorm`    |
+| 47  | [Страховка решения 37: поиск по книгам на триграммах](47-book-chunks-trigram-guard.md)                     | §10.1       | `packages/db/queries/bookChunks`                                |
+| 48  | [OpenSloper как независимый второй контролёр качества](48-opensloper-second-opinion.md)                    | B1          | `packages/agents/qc` + `packages/db/queries/patterns`           |
+| 49  | [Основа лифа по Пивник: перед и спина с проверкой сходимости](49-bodice-sloper.md)                         | D4          | `packages/pattern/recipes/bodice-sloper` + `pattern/pivnick`    |
+| 50  | [Runbook: миграции базы данных](50-migrations-runbook.md)                                                  | §13         | `packages/db/migrations`                                        |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
@@ -111,8 +118,9 @@ UPSTASH_REDIS_REST_TOKEN=
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 ```
 
-Все четыре команды проходят. Тестов 500: 338 в ядре, 108 в базе (PGlite),
-15 в вебе, 39 в боте.
+Все четыре команды проходят. Тестов 1480: 737 в ядре, 304 в геометрии
+выкроек, 168 в базе (PGlite), 94 в вебе, 90 в боте, 73 в агентах, 14 в
+админ-боте.
 
 ## Отличия от первоначального плана
 
