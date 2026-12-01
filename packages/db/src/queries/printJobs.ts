@@ -14,6 +14,16 @@ export type PrintJobInput = {
   /** Кто заказал: `tg:<id>` для бота, `web:<id>` для сайта. */
   userKey: string;
   garment: string;
+  /**
+   * Выкройка, из которой вырос заказ.
+   *
+   * Ссылка добровольная: заказ может идти мимо студии (бот печатает по
+   * спецификации). Ссылка с `ON DELETE SET NULL` — выкройку можно удалить, а
+   * заказ на печать останется.
+   */
+  patternId?: string | null;
+  /** Формат печати: `a4-butt`, `a4-bleed`, `a0`, `projector`. */
+  format?: string | null;
   spec: Record<string, unknown>;
   measurements: Record<string, number>;
   pages?: number | null;
@@ -34,6 +44,8 @@ export async function createPrintJob(db: DatabaseClient, job: PrintJobInput): Pr
         id: job.id,
         user_key: job.userKey,
         garment: job.garment,
+        pattern_id: job.patternId ?? null,
+        format: job.format ?? null,
         spec: job.spec,
         measurements: job.measurements,
         pages: job.pages ?? null,

@@ -42,6 +42,14 @@ export type PatternInput = {
   measurementSetId?: string | null;
   /** Рецепт, которым построена выкройка. */
   recipe: string;
+  /**
+   * Версия рецепта (semver).
+   *
+   * Хранится рядом с рецептом, а не внутри: по любой сохранённой выкройке
+   * видно, каким кодом она построена. После правки рецепта старая выкройка
+   * не «поехала», а осталась такой, какой была сделана.
+   */
+  recipeVersion?: string | null;
   /** Номер версии. */
   version?: number;
   /** Отчёт контролёра. */
@@ -58,6 +66,21 @@ export type PatternVersionInput = {
   pieces: unknown[];
   /** Готовый SVG чертежа. */
   svg?: string | null;
+  /**
+   * Снимок спецификации, по которой собрана эта версия.
+   *
+   * Спецификация меняется по ходу работы, а версия выкройки должна оставаться
+   * воспроизводимой: без снимка нельзя понять, из чего собрана именно эта
+   * версия.
+   */
+  specSnapshot?: Record<string, unknown> | null;
+  /**
+   * Параметры печати версии: формат, отражение деталей, заголовок.
+   *
+   * Нужны, чтобы после перезапуска собрать тот же PDF: файл — производная от
+   * деталей и этих параметров, а не самостоятельный документ.
+   */
+  printParams?: Record<string, unknown> | null;
   /** Кто предложил версию: `agent` или `user`. */
   createdBy: string;
 };
@@ -111,6 +134,7 @@ export async function savePattern(db: DatabaseClient, input: PatternInput): Prom
         spec_id: input.specId,
         measurement_set_id: input.measurementSetId ?? null,
         recipe: input.recipe,
+        recipe_version: input.recipeVersion ?? null,
         version: input.version ?? 1,
         qc: input.qc ?? null,
       })
@@ -119,6 +143,7 @@ export async function savePattern(db: DatabaseClient, input: PatternInput): Prom
         set: {
           version: input.version ?? 1,
           qc: input.qc ?? null,
+          recipe_version: input.recipeVersion ?? null,
           measurement_set_id: input.measurementSetId ?? null,
         },
       })
@@ -149,6 +174,8 @@ export async function savePatternVersion(
         version: input.version,
         pieces: input.pieces,
         svg: input.svg ?? null,
+        spec_snapshot: input.specSnapshot ?? null,
+        print_params: input.printParams ?? null,
         created_by: input.createdBy,
       })
       .onConflictDoUpdate({
@@ -156,6 +183,8 @@ export async function savePatternVersion(
         set: {
           pieces: input.pieces,
           svg: input.svg ?? null,
+          spec_snapshot: input.specSnapshot ?? null,
+          print_params: input.printParams ?? null,
           created_by: input.createdBy,
         },
       })
@@ -185,4 +214,39 @@ export async function getLatestPatternVersion(
 ): Promise<PatternVersionRow | undefined> {
   const rows = await listPatternVersions(db, patternId);
   return rows[0];
+}
+
+/**
+ * Сохраняет отчёт независимого контролёра (OpenSloper) по выкройке.
+ *
+ * Наше построение — первый источник истины, движок — второе мнение, поэтому
+ * отчёт лежит рядом с нашим, но отдельной колонкой: их нельзя смешивать.
+ */
+export async function saveQcReportOpensloper(
+  db: DatabaseClient,
+  input: { patternId: string; report: Record<string, unknown> }
+): Promise<PatternRow | undefined> {
+  return withRetry(async () => {
+    const rows = await db
+      .update(patterns)
+      .set({ qc_report_opensloper: input.report })
+      .where(eq(patterns.id, input.patternId))
+      .returning();
+    return rows[0];
+  });
+}
+
+/** Отчёт независимого контролёра по выкройке, если он был сохранён. */
+export async function getQcReportOpensloper(
+  db: DatabaseClient,
+  patternId: string
+): Promise<Record<string, unknown> | undefined> {
+  const rows = await withRetry(() =>
+    db
+      .select({ report: patterns.qc_report_opensloper })
+      .from(patterns)
+      .where(eq(patterns.id, patternId))
+      .limit(1)
+  );
+  return rows[0]?.report ?? undefined;
 }

@@ -270,7 +270,7 @@ export const agentRuns = pgTable(
     /** Изделие, которое собирали. */
     garment: text("garment").notNull(),
     /** Идентификатор выкройки, если она уже сохранена. */
-    pattern_id: text("pattern_id"),
+    pattern_id: text("pattern_id").references(() => patterns.id, { onDelete: "set null" }),
     /** Как закончился запуск: done или failed. */
     status: text("status").notNull(),
     /** События трассы. */
@@ -285,7 +285,11 @@ export const agentRuns = pgTable(
     } | null>(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
-  (table) => [index("agent_runs_created_at_idx").on(table.created_at)]
+  (table) => [
+    index("agent_runs_created_at_idx").on(table.created_at),
+    // Ссылка на выкройку ищется часто: по ней открывают трассу и PDF.
+    index("agent_runs_pattern_id_idx").on(table.pattern_id),
+  ]
 );
 
 // ============================================================================
@@ -445,7 +449,7 @@ export const printJobs = pgTable(
     /** Изделие, которое напечатали. */
     garment: text("garment").notNull(),
     /** Выкройка, если заказ вырос из сохранённой. */
-    pattern_id: text("pattern_id"),
+    pattern_id: text("pattern_id").references(() => patterns.id, { onDelete: "set null" }),
     /** Формат печати: `a4-butt`, `a4-bleed`, `a0`, `projector`. */
     format: text("format"),
     /** Спецификация, по которой строили. */
@@ -466,6 +470,7 @@ export const printJobs = pgTable(
   (table) => [
     index("print_jobs_created_at_idx").on(table.created_at),
     index("print_jobs_user_key_idx").on(table.user_key),
+    index("print_jobs_pattern_id_idx").on(table.pattern_id),
   ]
 );
 
@@ -565,10 +570,26 @@ export const patterns = pgTable(
     measurement_set_id: text("measurement_set_id"),
     /** Рецепт, которым построена выкройка. */
     recipe: text("recipe").notNull(),
+    /**
+     * Версия рецепта (semver) на момент построения.
+     *
+     * Версия геометрии хранится рядом, но она не говорит, каким кодом
+     * построена: после правки рецепта старая выкройка выглядит иначе при той
+     * же версии. Версия рецепта делает расхождение объяснимым.
+     */
+    recipe_version: text("recipe_version"),
     /** Номер версии: каждая правка параметров — новая версия. */
     version: integer("version").notNull().default(1),
     /** Отчёт контролёра по этой версии. */
     qc: jsonb("qc").$type<Record<string, unknown>>(),
+    /**
+     * Отчёт независимого движка (OpenSloper) по этой версии.
+     *
+     * Наше построение — первый источник истины, внешний движок — второе
+     * мнение: он строит свою основу из тех же мерок, и здесь лежит разница
+     * чисел. Пусто, если движок недоступен или его не запускали.
+     */
+    qc_report_opensloper: jsonb("qc_report_opensloper").$type<Record<string, unknown>>(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -599,6 +620,22 @@ export const patternVersions = pgTable(
     pieces: jsonb("pieces").$type<unknown[]>().notNull(),
     /** Готовый SVG чертежа. */
     svg: text("svg"),
+    /**
+     * Снимок спецификации на момент этой версии.
+     *
+     * `design_specs.spec` хранит текущее состояние и перезаписывается, поэтому
+     * версию нельзя воспроизвести по нему: нужен снимок того, что именно
+     * строилось. С мерками из `design_specs.measurements` этого достаточно.
+     */
+    spec_snapshot: jsonb("spec_snapshot").$type<Record<string, unknown>>(),
+    /**
+     * Параметры печати версии: формат, отражение деталей, заголовок.
+     *
+     * PDF — производная: чтобы после перезапуска собрать тот же файл, нужно
+     * знать, как он печатался. Сами байты здесь не хранятся — только то, по чему
+     * экспортёр собирает файл заново.
+     */
+    print_params: jsonb("print_params").$type<Record<string, unknown>>(),
     /** Кто предложил версию: `agent` или `user`. */
     created_by: text("created_by").notNull(),
     created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),

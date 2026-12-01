@@ -7,10 +7,12 @@ import {
   getDesignSpec,
   getLatestPatternVersion,
   getPattern,
+  getQcReportOpensloper,
   listPatternVersions,
   saveDesignSpec,
   savePattern,
   savePatternVersion,
+  saveQcReportOpensloper,
 } from "./patterns";
 
 describe("выкройки студии в pglite", () => {
@@ -36,8 +38,10 @@ describe("выкройки студии в pglite", () => {
         spec_id TEXT NOT NULL,
         measurement_set_id TEXT,
         recipe TEXT NOT NULL,
+        recipe_version TEXT,
         version INTEGER DEFAULT 1 NOT NULL,
         qc JSONB,
+        qc_report_opensloper JSONB,
         created_at TIMESTAMPTZ DEFAULT NOW()
       )
     `);
@@ -49,6 +53,8 @@ describe("выкройки студии в pglite", () => {
         pieces JSONB NOT NULL,
         svg TEXT,
         created_by TEXT NOT NULL,
+        spec_snapshot JSONB,
+        print_params JSONB,
         created_at TIMESTAMPTZ DEFAULT NOW()
       )
     `);
@@ -126,5 +132,28 @@ describe("выкройки студии в pglite", () => {
   it("не находит несуществующую выкройку", async () => {
     expect(await getPattern(db, "нет-такой")).toBeUndefined();
     expect(await getLatestPatternVersion(db, "нет-такой")).toBeUndefined();
+  });
+
+  it("хранит отчёт независимого контролёра отдельно от нашего", async () => {
+    const report = {
+      engine: "opensloper",
+      version: "0.10.0",
+      verdict: "warn",
+      diffs: [{ metric: "waist", ours: 700, theirs: 704, deltaMm: -4 }],
+    };
+
+    await saveQcReportOpensloper(db, { patternId: "pattern-1", report });
+
+    const loaded = await getQcReportOpensloper(db, "pattern-1");
+    expect(loaded?.verdict).toBe("warn");
+    expect(loaded?.engine).toBe("opensloper");
+
+    // Наш собственный отчёт контролёра не должен пострадать.
+    const pattern = await getPattern(db, "pattern-1");
+    expect(pattern?.qc).toEqual({ issues: [], passed: true });
+  });
+
+  it("отчёта второго мнения может не быть", async () => {
+    expect(await getQcReportOpensloper(db, "нет-такой")).toBeUndefined();
   });
 });
