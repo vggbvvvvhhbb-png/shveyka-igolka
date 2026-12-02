@@ -12,10 +12,13 @@ import {
   type PatternFormat,
   type Trace,
 } from "@shveyka/core";
-import { buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import { RECIPES, buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
+import { type DimensionLevel } from "./canvas-legibility";
 import { IntentClient } from "./intent-client";
+import { MaterialsPanel } from "./materials-panel";
+import { MethodologyPanel } from "./methodology-panel";
 import { PatternCanvas, type CanvasMode } from "./PatternCanvas";
 import { SecondOpinionBadge } from "./SecondOpinionBadge";
 import {
@@ -26,7 +29,9 @@ import {
   SLIP_GARMENTS,
   SLOPER_GARMENTS,
   TORSO_GARMENTS,
+  TROUSERS_GARMENTS,
 } from "./studio-spec";
+import { SewingPanel, type SeamCatalogEntry } from "./sewing-panel";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -48,9 +53,9 @@ const READY = GARMENT_CATALOG.filter((item) => item.status === "ready");
  * Изделия, у которых длину задают мерки, а не человек.
  *
  * У лифа и жакета длина корпуса считается из мерок спины, поэтому вопрос про
- * длину в форме лишний.
+ * длину в форме лишний. У брюк длина — это длина переда: она и есть мерка.
  */
-const LENGTH_FROM_MEASURES = new Set<string>(["waist", "jacket"]);
+const LENGTH_FROM_MEASURES = new Set<string>(["waist", "jacket", "trousers"]);
 
 /**
  * Панталоны: у них своя вторая мерка — от талии через бедро до колена, —
@@ -85,6 +90,15 @@ const TORSO_DEFAULTS = {
 /** Формат выгрузки. */
 type ExportFormat = PatternFormat;
 
+/**
+ * Панели рядом с чертежом.
+ *
+ * Их три, и они отвечают на три разных вопроса: что и из чего резать
+ * (лекала по материалам), в каком порядке собирать (пошив) и по чему
+ * построено (методика построения).
+ */
+type StudioTab = "materials" | "sewing" | "methodology";
+
 /** Профиль мерок, сохранённый в базе. */
 type SavedProfile = {
   units: "mm" | "cm" | "inch";
@@ -118,6 +132,16 @@ export function StudioClient() {
   // 14 дюймов, поэтому мерку спрашивают отдельно.
   const [underarmToDartCm, setUnderarmToDartCm] = useState(36);
   /**
+   * Мерки брюк, сантиметры (Pivnick 1949, гл. XX, стр. 261–262).
+   *
+   * Брюкам нужен свой набор: длина переда, длина до колена, ширина низа и
+   * глубина сидения. Обхват груди брюкам не нужен, поэтому его и не спрашивают.
+   */
+  const [trouserFrontLengthCm, setTrouserFrontLengthCm] = useState(78);
+  const [trouserKneeLengthCm, setTrouserKneeLengthCm] = useState(50);
+  const [trouserBottomWidthCm, setTrouserBottomWidthCm] = useState(60);
+  const [trouserCrotchDepthCm, setTrouserCrotchDepthCm] = useState(27);
+  /**
    * Мерки основа лифа, дюймы.
    *
    * Так их снимает книга («1½ дюйма ниже проймы»), и шаг ¼″ совпадает с
@@ -130,13 +154,27 @@ export function StudioClient() {
   const [showAllowance, setShowAllowance] = useState(true);
   // Показывать размерные подписи: длины, ширины, радиусы дуг, углы.
   const [showDimensions, setShowDimensions] = useState(true);
+  // Уровень размерных подписей: габариты, рёбра или углы.
+  const [dimensionLevel, setDimensionLevel] = useState<DimensionLevel>("bounds");
+  // Деталь, которую человек открыл крупно: из списка лекал.
+  const [focusPieceId, setFocusPieceId] = useState<string | null>(null);
+  // Входы, по которым собран текущий чертёж: по ним видно, что форма ушла вперёд.
+  const [builtInputs, setBuiltInputs] = useState<{
+    measurements: Record<string, number>;
+    easeProfile: string;
+    lengthCm: number;
+  } | null>(null);
   // Границы листов печати поверх чертежа: видно, где чертёж уйдёт на другой лист.
   const [showTileOverlay, setShowTileOverlay] = useState(false);
   // Режим показа: детали по отдельности или собранное из листов полотно.
-  const [canvasMode, setCanvasMode] = useState<CanvasMode>("sheets");
+  // По умолчанию — детали: по листам чертёж читается плохо, а человек
+  // сначала хочет увидеть сами лекала.
+  const [canvasMode, setCanvasMode] = useState<CanvasMode>("pieces");
   // Проектор переворачивает изображение: без отражения деталь пришлось бы
   // вырезать зеркально.
   const [mirror, setMirror] = useState(false);
+  // Какая панель открыта рядом с чертежом: лекала, пошив или методика.
+  const [studioTab, setStudioTab] = useState<StudioTab>("materials");
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -193,6 +231,10 @@ export function StudioClient() {
             shoulderMm: Math.round(shoulderCm * 10),
             armholeMm: Math.round(armholeCm * 10),
             underarmToDartMm: Math.round(underarmToDartCm * 10),
+            trouserFrontLengthMm: Math.round(trouserFrontLengthCm * 10),
+            trouserKneeLengthMm: Math.round(trouserKneeLengthCm * 10),
+            trouserBottomWidthMm: Math.round(trouserBottomWidthCm * 10),
+            trouserCrotchDepthMm: Math.round(trouserCrotchDepthCm * 10),
           }),
     [
       garment,
@@ -207,6 +249,10 @@ export function StudioClient() {
       shoulderCm,
       armholeCm,
       underarmToDartCm,
+      trouserFrontLengthCm,
+      trouserKneeLengthCm,
+      trouserBottomWidthCm,
+      trouserCrotchDepthCm,
     ]
   );
 
@@ -223,6 +269,23 @@ export function StudioClient() {
 
   const issues = "qc" in pattern ? pattern.qc.issues : [];
   const pieces = "pieces" in pattern ? pattern.pieces : [];
+
+  /**
+   * Чертёж устарел: форма изменилась после сборки.
+   *
+   * Сравнение идёт по факту, а не по флажку: человек мог поменять мерку,
+   * посадку или длину — и в любом случае чертёж на экране уже не тот.
+   */
+  const dirty = useMemo(() => {
+    if (!builtInputs) return false;
+    if (builtInputs.easeProfile !== easeProfile) return true;
+    if (builtInputs.lengthCm !== lengthCm) return true;
+    const keys = new Set([...Object.keys(builtInputs.measurements), ...Object.keys(measurements)]);
+    for (const key of keys) {
+      if (builtInputs.measurements[key] !== measurements[key]) return true;
+    }
+    return false;
+  }, [builtInputs, easeProfile, lengthCm, measurements]);
   /**
    * Ошибка контролёра блокирует выгрузку.
    *
@@ -238,6 +301,44 @@ export function StudioClient() {
    */
   const isSloper = SLOPER_GARMENTS.has(garment);
   const needsLength = !isSloper && !DRAWERS.has(garment) && !LENGTH_FROM_MEASURES.has(garment);
+
+  /**
+   * Рецепт изделия: из него берутся шаги пошива и источник методики.
+   *
+   * Рецепт — это данные, а не текст: шаги сборки и книжный источник лежат
+   * в нём же, поэтому панели «Пошив» и «Методика построения» показывают
+   * ровно то, чем выкройка построена.
+   */
+  const recipe = RECIPES[garment];
+  const sewingSteps = recipe?.steps ?? [];
+
+  /**
+   * Названия швов каталога.
+   *
+   * Показывать название шва нужно настоящее — из каталога, а не придуманное:
+   * человек откроет страницу шва и сверяет. Каталог лежит в базе, поэтому
+   * названия приходят с сервера; если базы нет, панель скажет об этом.
+   */
+  const [seamCatalog, setSeamCatalog] = useState<SeamCatalogEntry[] | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    async function loadSeams() {
+      try {
+        const response = await fetch("/api/studio/pattern");
+        if (!response.ok) return;
+        const data = (await response.json()) as { seams?: SeamCatalogEntry[] };
+        if (!cancelled) setSeamCatalog(data.seams ?? []);
+      } catch {
+        // Каталог швов недоступен: панель «Пошив» покажет это честно.
+        if (!cancelled) setSeamCatalog(null);
+      }
+    }
+    void loadSeams();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   /**
    * «Ручки» — точки, за которые можно тянуть мышью.
@@ -376,6 +477,9 @@ export function StudioClient() {
 
       const failure = collected.find((event) => event.t === "error");
       if (failure && failure.t === "error") setError(failure.message);
+      // Запомнили, по чему собрали: дальше форма может уйти вперёд, и тогда
+      // чертёж честно покажет, что он устарел.
+      setBuiltInputs({ measurements, easeProfile, lengthCm });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Не удалось запустить студию.");
     } finally {
@@ -622,6 +726,46 @@ export function StudioClient() {
               />
             </>
           )}
+          {TROUSERS_GARMENTS.has(garment) && (
+            <>
+              <p className="text-xs text-ink-3 sm:col-span-2">
+                Брюки кроятся по Pivnick 1949, глава XX (печатные стр. 261–268): нужны четыре мерки
+                главы и две общие — талия и бёдра. Обхват груди брюкам не нужен.
+              </p>
+              <NumberField
+                label="Длина переда от талии до низа"
+                value={trouserFrontLengthCm}
+                onChange={setTrouserFrontLengthCm}
+                suffix="см"
+                step={1}
+                hint="От талии вниз по центру переда до низа штанины"
+              />
+              <NumberField
+                label="Длина от талии до колена"
+                value={trouserKneeLengthCm}
+                onChange={setTrouserKneeLengthCm}
+                suffix="см"
+                step={1}
+                hint="По той же траектории, что длина переда, — до середины колена"
+              />
+              <NumberField
+                label="Ширина низа брюк"
+                value={trouserBottomWidthCm}
+                onChange={setTrouserBottomWidthCm}
+                suffix="см"
+                step={1}
+                hint="В сложенном виде, обе ноги вместе"
+              />
+              <NumberField
+                label="Глубина сидения"
+                value={trouserCrotchDepthCm}
+                onChange={setTrouserCrotchDepthCm}
+                suffix="см"
+                step={1}
+                hint="Сидя: от талии через бедро до сиденья стула"
+              />
+            </>
+          )}
           {DRAWERS.has(garment) ? (
             <NumberField
               label="От талии до колена"
@@ -750,6 +894,9 @@ export function StudioClient() {
               highlightPieces={highlight}
               mode={canvasMode}
               showDimensions={showDimensions}
+              dimensionLevel={dimensionLevel}
+              onDimensionLevelChange={setDimensionLevel}
+              focusPieceId={focusPieceId ?? undefined}
               showTileOverlay={showTileOverlay}
               handles={handles}
               onHandleDrag={applyHandleDrag}
@@ -878,11 +1025,81 @@ export function StudioClient() {
         )}
       </Card>
 
+      {/*
+        Панели рядом с чертежом: что резать и из чего, в каком порядке
+        собирать и по чему построено. Отдельный чертёж отвечает на вопрос
+        «как это выглядит», а человек шьёт по этим трём спискам.
+      */}
+      <Card title="Лекала, пошив и методика">
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={studioTab === "materials" ? btnCls : btnGhostCls}
+            onClick={() => setStudioTab("materials")}
+          >
+            Лекала по материалам
+          </button>
+          <button
+            className={studioTab === "sewing" ? btnCls : btnGhostCls}
+            onClick={() => setStudioTab("sewing")}
+          >
+            Пошив
+          </button>
+          <button
+            className={studioTab === "methodology" ? btnCls : btnGhostCls}
+            onClick={() => setStudioTab("methodology")}
+          >
+            Методика построения
+          </button>
+        </div>
+
+        {studioTab === "materials" && (
+          <MaterialsPanel
+            pieces={pieces}
+            selectedPieceId={focusPieceId}
+            onSelectPiece={(pieceId) => setHighlight([pieceId])}
+            onFocusPiece={setFocusPieceId}
+          />
+        )}
+
+        {studioTab === "sewing" && (
+          <SewingPanel
+            steps={sewingSteps}
+            pieces={pieces}
+            seams={seamCatalog ?? undefined}
+            issues={issues}
+            onSelectPiece={(pieceId) => setHighlight([pieceId])}
+          />
+        )}
+
+        {studioTab === "methodology" && (
+          <MethodologyPanel pieces={pieces} garmentSource={recipe?.source ?? null} />
+        )}
+      </Card>
+
       <Card title="Студия: ход работы">
         <div className="flex flex-wrap items-center gap-3">
           <button className={btnCls} disabled={busy} onClick={runStudio}>
             {busy ? "Собираю…" : "Запустить студию"}
           </button>
+          {/*
+            Перестроение по новым меркам. Путь студии детерминированный: модель
+            в нём не участвует, поэтому пересборка — это пересчёт, а не новый
+            разговор с машиной.
+          */}
+          {pieces.length > 0 && (
+            <button
+              className={dirty ? btnCls : btnGhostCls}
+              disabled={busy || !dirty}
+              onClick={runStudio}
+            >
+              {busy ? "Перестраиваю…" : "Перестроить чертёж"}
+            </button>
+          )}
+          {dirty && pieces.length > 0 && (
+            <span className="text-sm text-thread">
+              Чертёж устарел: мерки изменились, а чертёж ещё старый.
+            </span>
+          )}
           {pdfUrl && (
             <a className={btnGhostCls} href={pdfUrl} download>
               Скачать PDF из запуска

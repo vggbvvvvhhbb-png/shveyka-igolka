@@ -54,6 +54,15 @@ export const SLIP_GARMENTS = new Set<string>(["slip"]);
 export const SLOPER_GARMENTS = new Set<string>(["bodice-sloper"]);
 
 /**
+ * Брюки: у них набор мерок главы XX (Pivnick 1949, стр. 261–262).
+ *
+ * Общий набор студии — талия, бёдра, талия–колено — для брюк неверен: длина
+ * шага, глубина сидения и ширина низа нужны обязательно, а обхват груди не
+ * нужен вовсе. Поэтому у брюк в форме свои поля.
+ */
+export const TROUSERS_GARMENTS = new Set<string>(["trousers"]);
+
+/**
  * Мерки основа лифа из формы студии, миллиметры.
  *
  * В форме мерки в дюймах — так их снимает книга («1½ дюйма ниже проймы»), и
@@ -131,6 +140,11 @@ export function studioMeasurements(input: {
   armholeMm?: number;
   /** Подмышечная мерка комбинации: от подмышки до линии вытачки (ICS 1926, стр. 4). */
   underarmToDartMm?: number;
+  /** Мерки брюк (глава XX): длина переда, до колена, ширина низа, глубина сидения. */
+  trouserFrontLengthMm?: number;
+  trouserKneeLengthMm?: number;
+  trouserBottomWidthMm?: number;
+  trouserCrotchDepthMm?: number;
 }): Record<string, number> {
   const result: Record<string, number> = {
     waist: input.waistMm,
@@ -145,6 +159,20 @@ export function studioMeasurements(input: {
   if (typeof input.armholeMm === "number") result.armholeDepth = input.armholeMm;
   if (typeof input.underarmToDartMm === "number") {
     result.underarmToDart = input.underarmToDartMm;
+  }
+  // Мерки брюк: без них крой невозможен, поэтому они идут теми же ключами,
+  // что и словарь (глава XX, Pivnick 1949, стр. 261–262).
+  if (typeof input.trouserFrontLengthMm === "number") {
+    result.trouserFrontLength = input.trouserFrontLengthMm;
+  }
+  if (typeof input.trouserKneeLengthMm === "number") {
+    result.trouserKneeLength = input.trouserKneeLengthMm;
+  }
+  if (typeof input.trouserBottomWidthMm === "number") {
+    result.trouserBottomWidth = input.trouserBottomWidthMm;
+  }
+  if (typeof input.trouserCrotchDepthMm === "number") {
+    result.trouserCrotchDepth = input.trouserCrotchDepthMm;
   }
   return result;
 }

@@ -6,7 +6,7 @@ import {
   type QcReport,
 } from "@shveyka/core/pattern/contracts";
 import { getDbSingleton, queries } from "@shveyka/db";
-import { buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import { RECIPES, buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { recipeVersionFor } from "@/lib/recipeVersion";
@@ -47,6 +47,39 @@ function readMeasurements(value: unknown): Record<string, number> | null {
     result[key] = item;
   }
   return result;
+}
+
+/**
+ * GET /api/studio/pattern — названия швов каталога.
+ *
+ * Панель «Пошив» показывает, каким швом сшивать ребро, и для этого нужны
+ * настоящие названия из каталога: выдуманное название человек не найдёт на
+ * странице шва. Каталог лежит в базе, поэтому названия приходят с сервера.
+ *
+ * Без параметра отдаются все швы каталога — их немного, а человек может
+ * открыть панель до того, как собрал выкройку.
+ */
+export async function GET(request: Request) {
+  const requestId = createRequestId();
+  const wanted = (new URL(request.url).searchParams.get("seams") ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+
+  try {
+    const db = getDbSingleton();
+    const names =
+      wanted.length > 0
+        ? await queries.getSeamNames(db, wanted)
+        : new Map(
+            (await queries.listSeams(db)).map((row) => [row.id, row.name] as [string, string])
+          );
+    const seams = [...names.entries()].map(([id, name]) => ({ id, name }));
+    return NextResponse.json({ seams });
+  } catch (cause) {
+    logFailure("studio/pattern", requestId, cause);
+    return errorResponse("Не удалось получить каталог швов.", 500, requestId);
+  }
 }
 
 /** POST /api/studio/pattern — собрать выкройку и сохранить её. */
@@ -98,12 +131,23 @@ export async function POST(request: Request) {
       version: 1,
     });
 
+    const recipe = RECIPES[spec.data.garment];
+
     return NextResponse.json({
       patternId,
       version: pattern.version,
       spec: pattern.spec,
       pieces: pattern.pieces,
       qc: pattern.qc,
+      /**
+       * Шаги пошива и источник методики — вместе с выкройкой.
+       *
+       * Без них интерфейс не может показать ни порядок сборки, ни то, по чему
+       * построена выкройка: детали хранят ссылку на книгу, а порядок сборки
+       * живёт в рецепте.
+       */
+      steps: recipe?.steps ?? [],
+      source: recipe?.source ?? null,
       handles: buildHandles({
         spec: spec.data,
         measurements,
