@@ -7,6 +7,7 @@
  */
 
 export * from "./orchestrator";
+export * from "./program-build";
 export * from "./red-thread";
 export * from "./red-thread-prompt";
 export * from "./teacher";

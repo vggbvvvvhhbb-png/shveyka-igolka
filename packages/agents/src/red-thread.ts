@@ -322,7 +322,19 @@ export async function runRedThread(
       t: "tool",
       agent: TEACHER_AGENT,
       name: "books/search",
-      args: { queries: bookQueries, found: citations.length },
+      // Цитаты едут в трассе сами, а не их количество: клик по событию
+      // открывает панель методики, где человек видит выдержку и страницу.
+      args: {
+        queries: bookQueries,
+        found: citations.length,
+        citations: citations.map((citation) => ({
+          book: citation.book,
+          title: citation.title,
+          chapter: citation.chapter ?? null,
+          page: citation.page,
+          text: citation.text,
+        })),
+      },
     });
 
     if (citations.length === 0) {
@@ -348,7 +360,16 @@ export async function runRedThread(
     t: "tool",
     agent: CONSTRUCTOR_AGENT,
     name: "pattern/plan",
-    args: { intent, sources: sources.length },
+    // Источники едут в трассе сами: человек должен видеть, на чём стоял
+    // чертёж, а не «найдено столько-то источников».
+    args: {
+      intent,
+      sources: sources.map((source) => ({
+        title: source.title,
+        url: source.url,
+        snippet: source.snippet,
+      })),
+    },
   });
 
   const messages = buildRedThreadMessages({ intent, measurements, sources, citations });
