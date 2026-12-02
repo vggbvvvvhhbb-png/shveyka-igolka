@@ -7,6 +7,7 @@ import { blairNightgownRecipe } from "./blair-nightgown";
 import { blairWaistRecipe } from "./blair-waist";
 import { goredSkirtRecipe } from "./gored-skirt";
 import { slipRecipe } from "./slip-ics";
+import { trousersPivnickRecipe } from "./trousers-pivnick";
 
 /**
  * Каталог рецептов.
@@ -78,6 +79,30 @@ export {
   SLIP_MAX_HIP_MM,
 } from "./slip-ics";
 export type { SlipDimensions } from "./slip-ics";
+export {
+  trousersPivnickRecipe,
+  buildTrousers,
+  trousersMeasures,
+  draftTrouserFront,
+  draftTrouserBack,
+  trouserFrontOutline,
+  trouserBackOutline,
+  trouserFrontCrotchLength,
+  trouserBackCrotchLength,
+  trouserFrontInseamLength,
+  trouserBackInseamLength,
+  trouserBackWaistLength,
+  TROUSERS_ALLOWANCE,
+  TROUSERS_EASE,
+  TROUSERS_BAND_WIDTH_MM,
+  TROUSERS_PLEAT_MM,
+  TROUSERS_FLY_GUARD_MM,
+  TROUSERS_POCKET_WELT_MM,
+  TROUSERS_POCKET_WELT_HEIGHT_MM,
+  TROUSERS_BAND_INTERFACING_MM,
+  TROUSERS_MATERIAL_LABELS,
+} from "./trousers-pivnick";
+export type { TrousersMeasures, TrouserFrontDraft, TrouserBackDraft } from "./trousers-pivnick";
 
 /** Все рецепты по ключу изделия. */
 export const RECIPES: Record<string, Recipe> = {
@@ -92,6 +117,7 @@ export const RECIPES: Record<string, Recipe> = {
   jacket: blairJacketRecipe,
   nightgown: blairNightgownRecipe,
   slip: slipRecipe,
+  trousers: trousersPivnickRecipe,
 };
 
 /**

@@ -11,6 +11,7 @@ import {
   PIVNICK_REQUIRED_MEASUREMENTS,
   pivnickMeasurement,
 } from "./pivnick";
+import { TROUSERS_MEASUREMENT_KEYS } from "./trousers";
 
 describe("Словарь мерок основа лифа (Пивник)", () => {
   it("каждая мерка имеет подпись и диапазон", () => {
@@ -25,7 +26,14 @@ describe("Словарь мерок основа лифа (Пивник)", () =>
     for (const key of PIVNICK_MEASUREMENT_KEYS) {
       expect(MEASUREMENT_KEYS).toContain(key);
     }
-    expect(MEASUREMENT_KEYS.length).toBe(14 + PIVNICK_MEASUREMENT_KEYS.length);
+    // В общий словарь входят ещё мерки брюк (глава XX) — они описаны
+    // отдельным словарём, но живут в том же перечне ключей.
+    for (const key of TROUSERS_MEASUREMENT_KEYS) {
+      expect(MEASUREMENT_KEYS).toContain(key);
+    }
+    expect(MEASUREMENT_KEYS.length).toBe(
+      14 + PIVNICK_MEASUREMENT_KEYS.length + TROUSERS_MEASUREMENT_KEYS.length
+    );
   });
 
   it("обязательные мерки описаны и помечены обязательными", () => {

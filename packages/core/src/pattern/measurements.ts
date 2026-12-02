@@ -5,6 +5,12 @@ import {
   pivnickRanges,
   type PivnickMeasurementKey,
 } from "./pivnick";
+import {
+  TROUSERS_MEASUREMENT_KEYS,
+  trousersLabels,
+  trousersRanges,
+  type TrousersMeasurementKey,
+} from "./trousers";
 
 /**
  * Мерки пользователя: канонические ключи, подписи и проверки.
@@ -38,6 +44,7 @@ export const MEASUREMENT_KEYS = [
   "waistToKnee",
   "waistToFloor",
   ...PIVNICK_MEASUREMENT_KEYS,
+  ...TROUSERS_MEASUREMENT_KEYS,
 ] as const;
 
 export type MeasurementKey = (typeof MEASUREMENT_KEYS)[number];
@@ -45,11 +52,12 @@ export type MeasurementKey = (typeof MEASUREMENT_KEYS)[number];
 /**
  * Подписи мерок для интерфейса.
  *
- * Словарь разделён на две части: обычные мерки и мерки основы лифа (Пивник).
- * Разделение нужно для проверки полноты: TypeScript требует подпись у
- * каждого ключа, и забыть про новую мерку невозможно.
+ * Словарь разделён на три части: обычные мерки, мерки основы лифа (Пивник) и
+ * мерки брюк (Пивник, глава XX). Разделение нужно для проверки полноты:
+ * TypeScript требует подпись у каждого ключа, и забыть про новую мерку
+ * невозможно.
  */
-type BaseMeasurementKey = Exclude<MeasurementKey, PivnickMeasurementKey>;
+type BaseMeasurementKey = Exclude<MeasurementKey, PivnickMeasurementKey | TrousersMeasurementKey>;
 
 const BASE_LABELS: Record<BaseMeasurementKey, string> = {
   height: "Рост",
@@ -72,6 +80,8 @@ export const MEASUREMENT_LABELS: Record<MeasurementKey, string> = {
   ...BASE_LABELS,
   // Мерки основы лифа (Пивник) — плоские ширины, не обхваты.
   ...pivnickLabels(),
+  // Мерки брюк (Пивник, глава XX).
+  ...trousersLabels(),
 };
 
 /**
@@ -103,6 +113,8 @@ export const MEASUREMENT_RANGES: Record<MeasurementKey, { min: number; max: numb
   ...BASE_RANGES,
   // Мерки основы лифа (Пивник): плоские ширины, границы правдоподобия.
   ...pivnickRanges(),
+  // Мерки брюк (Пивник, глава XX).
+  ...trousersRanges(),
 };
 
 /** Что не так с меркой: вне диапазона или мерка невозможна в сочетании с другой. */

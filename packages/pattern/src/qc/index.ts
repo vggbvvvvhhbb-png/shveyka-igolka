@@ -18,6 +18,7 @@ import {
 import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
 import { baseEdgeName } from "../geometry/split";
 import { buildPieceAllowance, hasAllowance } from "../export/svg";
+import { checkTrouserSeams } from "./trousers";
 
 /**
  * Контролёр: проверки выкройки кодом.
@@ -424,6 +425,10 @@ export function checkHemMin(
   // Комбинация — не юбка: её низ не размах, а обхват, и правило «бёдра плюс
   // 6 дюймов» к ней не относится.
   if (garment === "slip") return [];
+  // У брюк низ — измеренная ширина штанины, а не размах: по книге «Measure
+  // any desired width for the bottom of the trouser» (Pivnick 1949, стр. 261).
+  // Требование «бёдра плюс 6 дюймов» к ним не относится.
+  if (garment === "trousers") return [];
   const issues: QcIssue[] = [];
   const required = hipMm + HEM_MIN_EXTRA_MM;
 
@@ -695,6 +700,7 @@ export function runQc(
     ...checkSleeveEase(pieces, spec),
     ...checkPleatMath(pieces),
     ...checkHemMin(pieces, hipMm, spec.silhouette, spec.garment),
+    ...checkTrouserSeams(pieces),
     ...checkShrinkage(spec),
     ...checkSizeLimit(context?.measurements, context?.sizeLimits),
   ];

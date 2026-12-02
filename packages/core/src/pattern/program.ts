@@ -121,6 +121,14 @@ export const PartPlanSchema = z.object({
   cutCount: z.number().int().min(1).max(8).optional(),
   /** Кроится по сгибу. */
   onFold: z.boolean().optional(),
+  /**
+   * Из какой ткани кроить деталь.
+   *
+   * Без этого поля модель не может сказать «эта деталь — из подкладки», и
+   * подкладка снова оказывается «просто деталью с названием» (см. `D8`
+   * разбора сессии T). Поле необязательное: старые планы остаются валидными.
+   */
+  material: z.enum(["main", "lining", "interfacing"]).optional(),
 });
 
 export type PartPlan = z.infer<typeof PartPlanSchema>;
@@ -163,6 +171,8 @@ export const ResolvedPartSchema = z.object({
   seamAllowanceMm: z.number(),
   cutCount: z.number().int(),
   onFold: z.boolean(),
+  /** Материал детали: основная ткань, подкладка или прокладка. */
+  material: z.enum(["main", "lining", "interfacing"]).optional(),
 });
 
 export type ResolvedPart = z.infer<typeof ResolvedPartSchema>;
@@ -503,6 +513,7 @@ export function compilePlan(
       seamAllowanceMm: seamAllowanceMm,
       cutCount: part.cutCount ?? 1,
       onFold: part.onFold ?? false,
+      ...(part.material ? { material: part.material } : {}),
     });
   }
 

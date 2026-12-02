@@ -180,6 +180,17 @@ export const GARMENT_CATALOG = [
     difficulty: "простое",
     source: { book: "Blair 1897", chapter: "Night Gown", page: 37 },
   },
+  {
+    id: "trousers",
+    label: "Брюки классические (мужские)",
+    stage: 5,
+    // Перед и спинка построены по главе XX Пивник; пояс, гульфик, карман и
+    // подкладка в книжном корпусе отсутствуют и построены по классической
+    // технологии (Pivnick 1949, печатные стр. 261–268).
+    status: "ready",
+    difficulty: "сложное",
+    source: { book: "Pivnick 1949", chapter: "XX", page: 261 },
+  },
 ] as const;
 
 export type GarmentId = (typeof GARMENT_CATALOG)[number]["id"];
@@ -203,6 +214,7 @@ export const GARMENT_CUTTING_TYPE: Record<GarmentId, GarmentType> = {
   waist: "shirt",
   jacket: "jacket",
   nightgown: "dress",
+  trousers: "pants",
 };
 
 /** Изделия, для которых в ядре есть построение. */
@@ -419,6 +431,20 @@ export type Pleats = {
   widthMm: number;
 };
 
+/**
+ * Материал детали.
+ *
+ * Лекала одного изделия часто идут из разных тканей: основная, подкладка,
+ * прокладка. Без этого поля человек не может понять, что резать из чего, а
+ * раскладка не может положить подкладку на свой, более узкий рулон.
+ *
+ * Значение по умолчанию — «main»: старые записи остаются валидными, а
+ * деталь без пометки считается основной тканью.
+ */
+export const MaterialSchema = z.enum(["main", "lining", "interfacing"]);
+
+export type Material = z.infer<typeof MaterialSchema>;
+
 /** Деталь выкройки — главный артефакт системы. */
 export interface PatternPiece {
   id: string;
@@ -428,6 +454,15 @@ export interface PatternPiece {
   outline: Segment[];
   seamAllowance: SeamAllowance;
   grain: Grain;
+  /**
+   * Из какой ткани кроить деталь.
+   *
+   * Не задано — считаем основной тканью: разделять лекала по материалам
+   * можно не для всех изделий, и пустое поле не должно ломать старые записи.
+   */
+  material?: Material;
+  /** Как называть материал в подписи: «из подкладки». */
+  materialLabel?: string;
   /**
    * Ребро, относительно которого проверяется долевая.
    *
