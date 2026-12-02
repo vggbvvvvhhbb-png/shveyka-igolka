@@ -28,6 +28,17 @@ import {
   type PlacedPick,
 } from "@shveyka/pattern";
 import { btnGhostCls } from "@/components/ui";
+import {
+  DIMENSION_LEVEL_LABELS,
+  HANDLE_PX,
+  LABEL_PX,
+  STROKE_PX,
+  dimensionVisibleAtLevel,
+  fontSizeMm,
+  gridStepMm,
+  rulerLabelStepMm,
+  type DimensionLevel,
+} from "./canvas-legibility";
 import { SheetCanvas } from "./SheetCanvas";
 import { useZoomPan } from "./useZoomPan";
 
@@ -68,21 +79,12 @@ const PADDING_MM = 20;
 
 const RULER_MM = 10;
 
-const GRID_STEP_MM = 10;
-
 /**
  * Допуск захвата ребра курсором, экранные пиксели.
  *
  * Пять пикселей — как в промте: хватает, чтобы попасть в шов на глаз.
  */
 const PICK_TOLERANCE_PX = 5;
-
-/**
- * Радиус точки-ручки на чертеже, миллиметры.
- *
- * Точка должна быть заметной, но не мешать чтению чертежа.
- */
-const HANDLE_RADIUS_MM = 2.2;
 
 /** Режим работы с чертежом. */
 export type CanvasTool = "select" | "measure";
@@ -105,6 +107,27 @@ export type PatternCanvasProps = {
   mode?: CanvasMode;
   /** Показывать размерные подписи: длины, ширины, радиусы дуг. */
   showDimensions?: boolean;
+  /**
+   * Уровень размерных подписей: габариты, рёбра или углы.
+   *
+   * По умолчанию — габариты: на телефоне десятки подписей нечитаемы, а габариты
+   * отвечают на вопрос «какого размера это деталь» первыми.
+   */
+  dimensionLevel?: DimensionLevel;
+  /**
+   * Смена уровня размерных подписей.
+   *
+   * Если обработчик задан, канвас показывает переключатель уровней: без него
+   * человек не может увидеть углы вершин, даже если они нужны для раскроя.
+   */
+  onDimensionLevelChange?: (level: DimensionLevel) => void;
+  /**
+   * Деталь, которую нужно показать во весь экран.
+   *
+   * Приходит из списка лекал: человек выбирает деталь — и она открывается
+   * крупно, а не ищется глазами среди остальных на общем полотне.
+   */
+  focusPieceId?: string;
   /**
    * Показывать границы листов печати поверх чертежа.
    *
@@ -143,6 +166,9 @@ export function PatternCanvas({
   highlightPieces = [],
   mode = "pieces",
   showDimensions = true,
+  dimensionLevel = "bounds",
+  onDimensionLevelChange,
+  focusPieceId,
   showTileOverlay = false,
   fabricWidthMm = FABRIC_WIDTH_MM,
   onEdgeSelect,
@@ -199,19 +225,22 @@ export function PatternCanvas({
     });
 
     // Размерные подписи считаем по деталям, сдвинутым на своё место.
+    // Уровень отсекает лишние подписи: на телефоне десятки чисел нечитаемы.
     const dimensions = showDimensions
-      ? placed.flatMap((item) => {
-          const dx = item.offset.x + shiftX;
-          const dy = item.offset.y + shiftY;
-          return pieceDimensions({
-            ...item.piece,
-            outline: translatePath(item.piece.outline, dx, dy),
-            grain: {
-              from: { x: item.piece.grain.from.x + dx, y: item.piece.grain.from.y + dy },
-              to: { x: item.piece.grain.to.x + dx, y: item.piece.grain.to.y + dy },
-            },
-          });
-        })
+      ? placed
+          .flatMap((item) => {
+            const dx = item.offset.x + shiftX;
+            const dy = item.offset.y + shiftY;
+            return pieceDimensions({
+              ...item.piece,
+              outline: translatePath(item.piece.outline, dx, dy),
+              grain: {
+                from: { x: item.piece.grain.from.x + dx, y: item.piece.grain.from.y + dy },
+                to: { x: item.piece.grain.to.x + dx, y: item.piece.grain.to.y + dy },
+              },
+            });
+          })
+          .filter((dimension) => dimensionVisibleAtLevel(dimensionLevel, dimension.kind))
       : [];
 
     return {
@@ -225,7 +254,7 @@ export function PatternCanvas({
       dimensionPath: dimensionLinesPath(dimensions),
       dimensionArcs: dimensionArcsPath(dimensions),
     };
-  }, [pieces, showDimensions, fabricWidthMm]);
+  }, [pieces, showDimensions, dimensionLevel, fabricWidthMm]);
 
   // Размер собранного полотна приходит от самого холста: он считает сетку листов.
   const [sheetSize, setSheetSize] = useState<{ width: number; height: number } | null>(null);
@@ -245,6 +274,7 @@ export function PatternCanvas({
     zoomIn,
     zoomOut,
     fit,
+    focusOn,
     onPointerDown,
     onPointerMove,
     onPointerUp,
@@ -254,6 +284,20 @@ export function PatternCanvas({
   useEffect(() => {
     fit();
   }, [fit, mode]);
+
+  // Показать выбранную деталь: человек выбрал лекало в списке — оно открылось
+  // крупно. Слой перевёрнут, поэтому Y считается наоборот.
+  useEffect(() => {
+    if (!focusPieceId) return;
+    const item = view.items.find((entry) => entry.piece.id === focusPieceId);
+    if (!item) return;
+    const box = pathBBox(item.piece.outline);
+    const center = {
+      x: RULER_MM + item.offset.x + (box.minX + box.maxX) / 2,
+      y: RULER_MM + view.height - (item.offset.y + (box.minY + box.maxY) / 2),
+    };
+    focusOn(center, { width: box.width + 40, height: box.height + 40 });
+  }, [focusPieceId, focusOn, view.height, view.items]);
 
   // ======================================================================
   // РАБОТА С РЕБРОМ И РУЛЕТКА
@@ -477,41 +521,54 @@ export function PatternCanvas({
   // ОТРИСОВКА
   // ======================================================================
 
-  // Сетка: линии через весь холст с шагом 10 мм.
+  // Шаг сетки и подписей линейки зависят от масштаба: на телефоне шаг 10 мм
+  // сливается в серую пелену и заслоняет контур детали.
+  const gridStep = useMemo(() => gridStepMm(zoomView.scale), [zoomView.scale]);
+  const rulerStep = useMemo(() => rulerLabelStepMm(zoomView.scale), [zoomView.scale]);
+
+  // Размеры подписей в единицах чертежа: на экране они остаются постоянными.
+  const pieceFontMm = fontSizeMm(LABEL_PX.piece, zoomView.scale);
+  const dimensionFontMm = fontSizeMm(LABEL_PX.dimension, zoomView.scale);
+  const rulerFontMm = fontSizeMm(LABEL_PX.ruler, zoomView.scale);
+  const measureFontMm = fontSizeMm(LABEL_PX.measure, zoomView.scale);
+  // Точка-ручка: тоже экранный размер, иначе на уменьшенном чертеже её нет.
+  const handleRadiusMm = fontSizeMm(HANDLE_PX, zoomView.scale);
+
+  // Сетка: линии через весь холст с шагом, подходящим под масштаб.
   const gridLines = useMemo(() => {
     const lines: string[] = [];
-    for (let x = 0; x <= view.width; x += GRID_STEP_MM) {
+    for (let x = 0; x <= view.width; x += gridStep) {
       const px = (x + RULER_MM).toFixed(1);
       lines.push(`M ${px} ${RULER_MM} L ${px} ${(RULER_MM + view.height).toFixed(1)}`);
     }
-    for (let y = 0; y <= view.height; y += GRID_STEP_MM) {
+    for (let y = 0; y <= view.height; y += gridStep) {
       const py = (y + RULER_MM).toFixed(1);
       lines.push(`M ${RULER_MM} ${py} L ${(RULER_MM + view.width).toFixed(1)} ${py}`);
     }
     return lines.join(" ");
-  }, [view.width, view.height]);
+  }, [gridStep, view.width, view.height]);
 
-  // Линейки: деления каждые 10 мм, подпись каждые 50 мм.
+  // Линейки: деления по шагу сетки, подпись — заметно реже.
   const rulerTicks = useMemo(() => {
     const ticks: { x: number; y: number; label?: string; vertical: boolean }[] = [];
-    for (let x = 0; x <= view.width; x += GRID_STEP_MM) {
+    for (let x = 0; x <= view.width; x += gridStep) {
       ticks.push({
         x: x + RULER_MM,
         y: RULER_MM,
-        label: x % 50 === 0 ? String(x) : undefined,
+        label: x % rulerStep === 0 ? String(x) : undefined,
         vertical: false,
       });
     }
-    for (let y = 0; y <= view.height; y += GRID_STEP_MM) {
+    for (let y = 0; y <= view.height; y += gridStep) {
       ticks.push({
         x: RULER_MM,
         y: y + RULER_MM,
-        label: y % 50 === 0 ? String(y) : undefined,
+        label: y % rulerStep === 0 ? String(y) : undefined,
         vertical: true,
       });
     }
     return ticks;
-  }, [view.width, view.height]);
+  }, [gridStep, rulerStep, view.width, view.height]);
 
   // Границы листов печати поверх чертежа.
   const tileOverlay = useMemo(() => {
@@ -583,10 +640,27 @@ export function PatternCanvas({
         >
           {tool === "measure" ? "Рулетка: включена" : "Рулетка"}
         </button>
+        {showDimensions && onDimensionLevelChange && (
+          <span className="flex flex-wrap items-center gap-1 text-xs text-ink-3">
+            <span>Размеры:</span>
+            {(["bounds", "edges", "all"] as const).map((level) => (
+              <button
+                key={level}
+                type="button"
+                className={btnGhostCls}
+                aria-pressed={dimensionLevel === level}
+                onClick={() => onDimensionLevelChange(level)}
+              >
+                {DIMENSION_LEVEL_LABELS[level]}
+              </button>
+            ))}
+          </span>
+        )}
+        <span className="text-xs text-ink-3">{`Сетка ${gridStep} мм`}</span>
         <span className="text-xs text-ink-3">
           {tool === "measure"
             ? "Клик по двум точкам — расстояние между ними"
-            : "Колесо мыши — масштаб, тянутая кнопка — сдвиг, клик по шву — его пара"}
+            : "Колесо или два пальца — масштаб, тянутая кнопка — сдвиг, клик по шву — его пара"}
         </span>
       </div>
 
@@ -627,8 +701,8 @@ export function PatternCanvas({
             >
               <rect x="0" y="0" width={viewWidth} height={viewHeight} fill="var(--paper)" />
 
-              <g id="grid" stroke="var(--hair-2)" strokeWidth={0.15} fill="none">
-                <path d={gridLines} />
+              <g id="grid" stroke="var(--hair-2)" strokeWidth={STROKE_PX.grid} fill="none">
+                <path d={gridLines} vectorEffect="non-scaling-stroke" />
               </g>
 
               <g
@@ -644,8 +718,9 @@ export function PatternCanvas({
                           d={item.paths.allowance}
                           fill="none"
                           stroke="var(--ink-3)"
-                          strokeWidth={0.25}
+                          strokeWidth={STROKE_PX.allowance}
                           strokeDasharray="4 3"
+                          vectorEffect="non-scaling-stroke"
                         />
                       )}
                       {highlighted && (
@@ -653,36 +728,41 @@ export function PatternCanvas({
                           d={item.paths.outline}
                           fill="none"
                           stroke="var(--thread)"
-                          strokeWidth={1.2}
+                          strokeWidth={STROKE_PX.selected}
                           strokeLinejoin="round"
+                          vectorEffect="non-scaling-stroke"
                         />
                       )}
                       <path
                         d={item.paths.outline}
                         fill="none"
                         stroke="var(--ink)"
-                        strokeWidth={0.4}
+                        strokeWidth={STROKE_PX.outline}
+                        vectorEffect="non-scaling-stroke"
                       />
                       <path
                         d={item.paths.notches}
                         fill="none"
                         stroke="var(--ink)"
-                        strokeWidth={0.4}
+                        strokeWidth={STROKE_PX.notch}
+                        vectorEffect="non-scaling-stroke"
                       />
                       {item.paths.fold && (
                         <path
                           d={item.paths.fold}
                           fill="none"
                           stroke="var(--ink-2)"
-                          strokeWidth={0.3}
+                          strokeWidth={STROKE_PX.fold}
                           strokeDasharray="6 2 2 2"
+                          vectorEffect="non-scaling-stroke"
                         />
                       )}
                       <path
                         d={item.paths.grain}
                         fill="none"
                         stroke="var(--thread)"
-                        strokeWidth={0.4}
+                        strokeWidth={STROKE_PX.grain}
+                        vectorEffect="non-scaling-stroke"
                       />
                       {handles
                         .filter((handle) => handle.pieceId === item.piece.id)
@@ -707,20 +787,22 @@ export function PatternCanvas({
                             <circle
                               cx={handle.point.x}
                               cy={handle.point.y}
-                              r={HANDLE_RADIUS_MM}
+                              r={handleRadiusMm}
                               fill="var(--thread)"
                               stroke="var(--paper)"
-                              strokeWidth={0.3}
+                              strokeWidth={STROKE_PX.highlight}
+                              vectorEffect="non-scaling-stroke"
                             />
                             {drag?.id === handle.id && (
                               <circle
                                 cx={drag.point.x}
                                 cy={drag.point.y}
-                                r={HANDLE_RADIUS_MM}
+                                r={handleRadiusMm}
                                 fill="none"
                                 stroke="var(--thread)"
-                                strokeWidth={0.4}
+                                strokeWidth={STROKE_PX.grain}
                                 strokeDasharray="1.5 1"
+                                vectorEffect="non-scaling-stroke"
                               />
                             )}
                           </g>
@@ -735,14 +817,16 @@ export function PatternCanvas({
                       d={view.dimensionPath}
                       fill="none"
                       stroke="currentColor"
-                      strokeWidth={0.2}
+                      strokeWidth={STROKE_PX.dimension}
+                      vectorEffect="non-scaling-stroke"
                     />
                     {view.dimensionArcs && (
                       <path
                         d={view.dimensionArcs}
                         fill="none"
                         stroke="currentColor"
-                        strokeWidth={0.2}
+                        strokeWidth={STROKE_PX.dimensionArc}
+                        vectorEffect="non-scaling-stroke"
                       />
                     )}
                     {view.dimensions.map((dimension, index) => (
@@ -751,7 +835,7 @@ export function PatternCanvas({
                           textAnchor="middle"
                           dominantBaseline="middle"
                           fill="currentColor"
-                          fontSize={3.5}
+                          fontSize={dimensionFontMm}
                         >
                           {dimension.text}
                         </text>
@@ -761,8 +845,13 @@ export function PatternCanvas({
                 )}
 
                 {showTileOverlay && (
-                  <g id="tile-overlay" stroke="var(--thread)" strokeWidth={0.3} fill="none">
-                    <path d={tileOverlay} />
+                  <g
+                    id="tile-overlay"
+                    stroke="var(--thread)"
+                    strokeWidth={STROKE_PX.tile}
+                    fill="none"
+                  >
+                    <path d={tileOverlay} vectorEffect="non-scaling-stroke" />
                   </g>
                 )}
 
@@ -773,9 +862,12 @@ export function PatternCanvas({
                         key={`${path.pieceId}-${path.kind}-${index}`}
                         d={path.d}
                         stroke={path.kind === "partner" ? "var(--thread)" : "var(--ink)"}
-                        strokeWidth={path.kind === "selected" ? 1.4 : 1}
+                        strokeWidth={
+                          path.kind === "selected" ? STROKE_PX.selected : STROKE_PX.highlight
+                        }
                         strokeDasharray={path.kind === "partner" ? "6 2" : undefined}
                         opacity={path.kind === "hover" ? 0.6 : 1}
+                        vectorEffect="non-scaling-stroke"
                       />
                     ))}
                   </g>
@@ -785,7 +877,7 @@ export function PatternCanvas({
               <g
                 id="labels"
                 fill="var(--ink-2)"
-                fontSize={4}
+                fontSize={pieceFontMm}
                 fontFamily="var(--font-golos), sans-serif"
               >
                 {view.items.map((item) => (
@@ -800,17 +892,28 @@ export function PatternCanvas({
               </g>
 
               {measure && (
-                <g id="measure" fill="var(--ink)" stroke="var(--thread)" fontSize={4}>
+                <g id="measure" fill="var(--ink)" stroke="var(--thread)" fontSize={measureFontMm}>
                   <line
                     x1={measure.a.x}
                     y1={measure.a.y}
                     x2={measure.b.x}
                     y2={measure.b.y}
-                    strokeWidth={0.4}
+                    strokeWidth={STROKE_PX.measure}
                     strokeDasharray="4 2"
+                    vectorEffect="non-scaling-stroke"
                   />
-                  <circle cx={measure.a.x} cy={measure.a.y} r={1.6} stroke="none" />
-                  <circle cx={measure.b.x} cy={measure.b.y} r={1.6} stroke="none" />
+                  <circle
+                    cx={measure.a.x}
+                    cy={measure.a.y}
+                    r={fontSizeMm(5, zoomView.scale)}
+                    stroke="none"
+                  />
+                  <circle
+                    cx={measure.b.x}
+                    cy={measure.b.y}
+                    r={fontSizeMm(5, zoomView.scale)}
+                    stroke="none"
+                  />
                   <text
                     x={measure.mid.x}
                     y={measure.mid.y - 3}
@@ -823,7 +926,12 @@ export function PatternCanvas({
                 </g>
               )}
 
-              <g id="rulers" stroke="var(--ink-3)" strokeWidth={0.2} fill="var(--ink-3)">
+              <g
+                id="rulers"
+                stroke="var(--ink-3)"
+                strokeWidth={STROKE_PX.ruler}
+                fill="var(--ink-3)"
+              >
                 {rulerTicks.map((tick, index) =>
                   tick.vertical ? (
                     <g key={`v-${index}`}>
@@ -832,12 +940,13 @@ export function PatternCanvas({
                         y1={tick.y}
                         x2={tick.x + (tick.label ? 4 : 2)}
                         y2={tick.y}
+                        vectorEffect="non-scaling-stroke"
                       />
                       {tick.label && (
                         <text
                           x={tick.x + 5}
                           y={tick.y + 1.5}
-                          fontSize={3}
+                          fontSize={rulerFontMm}
                           stroke="none"
                           fill="var(--ink-3)"
                         >
@@ -852,12 +961,13 @@ export function PatternCanvas({
                         y1={tick.y}
                         x2={tick.x}
                         y2={tick.y + (tick.label ? 4 : 2)}
+                        vectorEffect="non-scaling-stroke"
                       />
                       {tick.label && (
                         <text
                           x={tick.x}
                           y={tick.y + 7.5}
-                          fontSize={3}
+                          fontSize={rulerFontMm}
                           stroke="none"
                           fill="var(--ink-3)"
                           textAnchor="middle"
