@@ -1,5 +1,12 @@
 import type { DesignSpec, PatternPiece, Point, Segment } from "@shveyka/core/pattern/contracts";
 import type { ResolvedPart } from "@shveyka/core/pattern/program";
+import { MissingMeasurementsError } from "../build";
+import {
+  buildTrousers,
+  missingTrouserMeasurements,
+  TROUSERS_ALLOWANCE,
+  TROUSERS_EASE,
+} from "../recipes/trousers-pivnick";
 
 /**
  * Построители архетипов: геометрия деталей.
@@ -480,6 +487,55 @@ function buildGorePanel(part: ResolvedPart): PatternPiece[] {
   ];
 }
 
+/**
+ * Брюки: архетип ведёт к геометрии рецепта.
+ *
+ * По книге половинки брюк строятся друг на друге (спинка — поверх чертежа
+ * переда, шаг 27), поэтому архетип не умеет построить половину сам: он берёт
+ * её из комплекта рецепта. Так архетип и рецепт дают один и тот же чертёж, а
+ * источник метода остаётся книжным.
+ */
+function buildTrouserPart(
+  part: ResolvedPart,
+  context: BuildContext,
+  pieceId: string
+): PatternPiece[] {
+  // Мерок не хватает — это ошибка данных, а не падение в середине расчёта.
+  const missing = missingTrouserMeasurements(context.measurements);
+  if (missing.length > 0) throw new MissingMeasurementsError(missing);
+  const pieces = buildTrousers(context.measurements, context.spec, {
+    modernEase: TROUSERS_EASE[context.spec.easeProfile] ?? TROUSERS_EASE.classic,
+    seamAllowanceMm: context.spec.seamAllowanceMm ?? TROUSERS_ALLOWANCE.default,
+  });
+  const piece = pieces.find((item) => item.id === pieceId);
+  return piece ? [piece] : [];
+}
+
+/** Передняя половинка брюк — по рецепту «Pivnick 1949, гл. XX». */
+function buildTrousersFront(part: ResolvedPart, context: BuildContext): PatternPiece[] {
+  return buildTrouserPart(part, context, "trousers-front");
+}
+
+/** Задняя половинка брюк — по рецепту «Pivnick 1949, гл. XX». */
+function buildTrousersBack(part: ResolvedPart, context: BuildContext): PatternPiece[] {
+  return buildTrouserPart(part, context, "trousers-back");
+}
+
+/** Пояс брюк — методика Швейки (в книге пояса нет). */
+function buildTrousersWaistband(part: ResolvedPart, context: BuildContext): PatternPiece[] {
+  return buildTrouserPart(part, context, "trousers-waistband");
+}
+
+/** Карман брюк — методика Швейки (в книге карманов нет). */
+function buildTrousersPocket(part: ResolvedPart, context: BuildContext): PatternPiece[] {
+  return buildTrouserPart(part, context, "trousers-pocket-welt");
+}
+
+/** Подкладка передней половинки брюк — методика Швейки. */
+function buildTrousersLining(part: ResolvedPart, context: BuildContext): PatternPiece[] {
+  return buildTrouserPart(part, context, "trousers-front-lining");
+}
+
 /** Построители по архетипам. */
 export const ARCHETYPE_BUILDERS: Record<string, ArchetypeBuilder> = {
   "flare-panel": buildFlarePanel,
@@ -491,4 +547,9 @@ export const ARCHETYPE_BUILDERS: Record<string, ArchetypeBuilder> = {
   placket: buildPlacket,
   pocket: buildPocket,
   "gore-panel": buildGorePanel,
+  "trousers-front": buildTrousersFront,
+  "trousers-back": buildTrousersBack,
+  "trousers-waistband": buildTrousersWaistband,
+  "trousers-pocket": buildTrousersPocket,
+  "trousers-lining": buildTrousersLining,
 };

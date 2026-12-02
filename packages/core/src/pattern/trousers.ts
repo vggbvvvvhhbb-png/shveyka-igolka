@@ -251,3 +251,29 @@ export function trouserFrontLengthMm(
   if (typeof inseam === "number" && Number.isFinite(inseam)) return inseam + crotchDepthMm;
   return undefined;
 }
+
+/**
+ * Мерки брюк с добавленными выводимыми длинами.
+ *
+ * Длина бока и длина центра спинки не снимаются с человека: их выводит код
+ * (по книге — длина переда плюс дюйм и полтора дюйма). Здесь они
+ * подставляются в набор мерок, чтобы программа могла сослаться на них тем же
+ * именем, что и словарь, — и чтобы человек видел в плане, откуда взялась
+ * цифра.
+ *
+ * Если мерок не хватает, набор возвращается без изменений: додумывать длины
+ * без длины переда нельзя.
+ */
+export function withDerivedTrouserMeasures(
+  measurements: Record<string, number>
+): Record<string, number> {
+  const result: Record<string, number> = { ...measurements };
+  const crotchDepth = measurements.trouserCrotchDepth;
+  if (typeof crotchDepth !== "number" || !Number.isFinite(crotchDepth)) return result;
+  const frontLength = trouserFrontLengthMm(measurements, crotchDepth);
+  if (frontLength === undefined) return result;
+  result.trouserFrontLength = frontLength;
+  result.trouserSideLength = trouserSideLengthMm(frontLength);
+  result.trouserBackLength = trouserBackLengthMm(frontLength);
+  return result;
+}

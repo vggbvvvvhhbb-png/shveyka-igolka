@@ -11,6 +11,7 @@ import {
   trouserFrontLengthMm,
   trouserSideLengthMm,
 } from "@shveyka/core/pattern/trousers";
+import { missingMeasurements } from "@shveyka/core/pattern/measurements";
 import { IN } from "@shveyka/core/pattern/units";
 
 /**
@@ -258,6 +259,28 @@ export type TrousersMeasures = {
   /** Длина центра спинки: длина переда + 1½″ (стр. 262). */
   backLength: number;
 };
+
+/**
+ * Мерки, без которых крой брюк невозможен.
+ *
+ * Длина переда — единственная мерка, у которой есть обходной путь: если её не
+ * дали, но дан внутренний шаг, длина переда считается как шаг плюс глубина
+ * сидения (см. `trouserFrontLengthMm`). Остальные мерки снимаются с человека.
+ */
+export function missingTrouserMeasurements(measurements: Record<string, number>): string[] {
+  const missing = missingMeasurements(measurements, [
+    "waist",
+    "hip",
+    "trouserKneeLength",
+    "trouserBottomWidth",
+    "trouserCrotchDepth",
+  ]);
+  const hasLength =
+    typeof measurements.trouserFrontLength === "number" ||
+    typeof measurements.trouserInseamLength === "number";
+  if (!hasLength) missing.push("trouserFrontLength");
+  return missing;
+}
 
 /**
  * Собирает мерки для построения из набора мерок человека и профиля свободы.
@@ -1019,7 +1042,7 @@ function perpendicularGrain(from: P, direction: P, length: number): { from: P; t
  */
 export function buildTrousers(
   measurements: Record<string, number>,
-  _spec: DesignSpec,
+  spec: DesignSpec,
   options: RecipeOptions
 ): PatternPiece[] {
   const m = trousersMeasures(measurements, options);
@@ -1032,7 +1055,9 @@ export function buildTrousers(
 
   const front = draftTrouserFront(m);
   const back = draftTrouserBack(front, m);
-  const pleat = TROUSERS_PLEAT_MM;
+  // Складка на талии: по книге линия талии продлевается за точку N на 1–1½″
+  // (рис. 11). Если человек сказал «брюки без складки», запас не оставляется.
+  const pleat = spec.crease ? (spec.crease.on ? spec.crease.pleatMm : 0) : TROUSERS_PLEAT_MM;
 
   // Ширина талии переда по контуру и ширина талии спинки после вытачки.
   const frontWaist =
@@ -1044,7 +1069,7 @@ export function buildTrousers(
 
   const frontPiece: PatternPiece = {
     id: "trousers-front",
-    name: "Перед брюк",
+    name: "Передняя половинка брюк",
     outline: trouserFrontOutline(front, pleat),
     seamAllowance: {
       mm: allowance,
@@ -1074,7 +1099,7 @@ export function buildTrousers(
       { edge: "crotch", t: 0.95, pair: "crotch" },
     ],
     darts: [],
-    pleats: { edge: "pleat", count: 1, widthMm: pleat },
+    ...(pleat > 0 ? { pleats: { edge: "pleat", count: 1, widthMm: pleat } } : {}),
     material: "main",
     materialLabel: TROUSERS_MATERIAL_LABELS.main,
     seamEdges: ["side-front-lower", "side-front-upper", "crotch", "inseam"],
@@ -1086,7 +1111,7 @@ export function buildTrousers(
 
   const backPiece: PatternPiece = {
     id: "trousers-back",
-    name: "Спинка брюк",
+    name: "Задняя половинка брюк",
     outline: trouserBackOutline(back),
     seamAllowance: {
       mm: allowance,
@@ -1152,7 +1177,7 @@ export function buildTrousers(
 
   const bandPiece: PatternPiece = {
     id: "trousers-waistband",
-    name: "Пояс",
+    name: "Пояс брюк",
     outline: rectangle(bandLength, bandWidth, ["band-top", "band-end", "band-bottom", "band-end"]),
     seamAllowance: {
       mm: TROUSERS_ALLOWANCE.waist,
@@ -1180,7 +1205,7 @@ export function buildTrousers(
 
   const bandLiningPiece: PatternPiece = {
     id: "trousers-waistband-lining",
-    name: "Подкладка пояса",
+    name: "Подкладка пояса брюк",
     outline: rectangle(bandLength, bandWidth, ["band-top", "band-end", "band-bottom", "band-end"]),
     seamAllowance: { mm: TROUSERS_ALLOWANCE.waist },
     grain: {
@@ -1200,7 +1225,7 @@ export function buildTrousers(
 
   const bandInterfacingPiece: PatternPiece = {
     id: "trousers-waistband-interfacing",
-    name: "Прокладка пояса",
+    name: "Прокладка пояса брюк",
     outline: rectangle(bandLength, TROUSERS_BAND_INTERFACING_MM, [
       "interfacing-top",
       "interfacing-end",
@@ -1226,7 +1251,7 @@ export function buildTrousers(
   const guardHeight = m.crotchDepth + 80;
   const flyGuardPiece: PatternPiece = {
     id: "trousers-fly-guard",
-    name: "Защитник гульфика",
+    name: "Гульфик (защитник)",
     outline: rectangle(TROUSERS_FLY_GUARD_MM, guardHeight, [
       "guard-top",
       "guard-side",
@@ -1251,7 +1276,7 @@ export function buildTrousers(
 
   const pocketPiece: PatternPiece = {
     id: "trousers-pocket-welt",
-    name: "Карман (полоса-отрезка)",
+    name: "Карман брюк (полоса-отрезка)",
     outline: rectangle(TROUSERS_POCKET_WELT_MM, TROUSERS_POCKET_WELT_HEIGHT_MM, [
       "welt-top",
       "welt-end",
@@ -1285,7 +1310,7 @@ export function buildTrousers(
   // по линии A–I (она же линия центра переда).
   const frontLiningPiece: PatternPiece = {
     id: "trousers-front-lining",
-    name: "Подкладка переда",
+    name: "Подкладка передней половинки",
     outline: [
       line(front.A, front.N, "lining-waist-front"),
       smoothCurve(front.N, front.F, CURVE_BULGE.side, "lining-side-front"),
@@ -1308,7 +1333,7 @@ export function buildTrousers(
   // Подкладка спинки (сиденье): от линии талии до линии бёдер.
   const backLiningPiece: PatternPiece = {
     id: "trousers-back-lining",
-    name: "Подкладка спинки",
+    name: "Подкладка задней половинки",
     outline: [
       line(back.p13, back.p17, "lining-waist-back"),
       line(back.p17, back.p10, "lining-side-back"),
@@ -1387,6 +1412,9 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 2,
+      // Вытачки по книге заутюживают, а не стачивают (стр. 268), поэтому
+      // шов каталога этому шагу не назначен: назначать было бы неправдой.
+      pieceRefs: ["trousers-front", "trousers-back"],
       title: "Перенесите вытачки и заутюжьте стрелки",
       description:
         "Вытачки по центру спинки и у бока отметьте по линиям на лекалах, " +
@@ -1398,6 +1426,8 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 3,
+      seam_ref: "straight-seam",
+      pieceRefs: ["trousers-front", "trousers-back"],
       title: "Стачайте шаговые швы",
       description:
         "Сшейте переднюю и заднюю половинки по шаговому шву: переднюю с задней, " +
@@ -1409,6 +1439,8 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 4,
+      seam_ref: "straight-seam",
+      pieceRefs: ["trousers-front", "trousers-back"],
       title: "Стачайте боковые швы",
       description:
         "Сшейте переднюю и заднюю половинки по боковому шву, совмещая надсечки " +
@@ -1417,6 +1449,8 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 5,
+      seam_ref: "straight-seam",
+      pieceRefs: ["trousers-front", "trousers-back"],
       title: "Соедините кривую сиденья и втачайте вытачки",
       description:
         "Стачайте кривую сиденья переда со спинкой, совмещая точки J и 23 — " +
@@ -1429,6 +1463,8 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 6,
+      seam_ref: "straight-seam",
+      pieceRefs: ["trousers-pocket-welt", "trousers-front", "trousers-front-lining"],
       title: "Сделайте карманы",
       description:
         "Притачайте полосу-отрезку кармана к боковому шву переда под углом, " +
@@ -1441,6 +1477,8 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 7,
+      seam_ref: "straight-seam",
+      pieceRefs: ["trousers-front", "trousers-fly-guard"],
       title: "Подготовьте гульфик",
       description:
         "Подогните переднюю половинку по линии центра переда с припуском на " +
@@ -1451,6 +1489,13 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 8,
+      seam_ref: "straight-seam",
+      pieceRefs: [
+        "trousers-front-lining",
+        "trousers-back-lining",
+        "trousers-front",
+        "trousers-back",
+      ],
       title: "Подшейте подкладку",
       description:
         "Подкладку переда выкроите по лекалу подкладки, притачайте её к " +
@@ -1461,6 +1506,14 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 9,
+      seam_ref: "straight-seam",
+      pieceRefs: [
+        "trousers-waistband",
+        "trousers-waistband-lining",
+        "trousers-waistband-interfacing",
+        "trousers-front",
+        "trousers-back",
+      ],
       title: "Притачайте пояс",
       description:
         "Притачайте пояс к талии: сначала к передним половинкам, с совмещением " +
@@ -1473,6 +1526,8 @@ export const trousersPivnickRecipe: Recipe = {
     },
     {
       order: 10,
+      seam_ref: "hem-double-fold",
+      pieceRefs: ["trousers-front", "trousers-back"],
       title: "Подшейте низ и отутюжьте",
       description:
         "Подогните низ штанины на подгибку 40 мм и закрепите вручную потайным " +

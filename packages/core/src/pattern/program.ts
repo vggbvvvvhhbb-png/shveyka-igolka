@@ -10,6 +10,7 @@ import {
   type ArchetypeSpec,
 } from "./archetypes";
 import type { EaseTable } from "./contracts";
+import { CreaseSpecSchema } from "./contracts";
 
 /**
  * Программа построения выкройки.
@@ -145,6 +146,21 @@ export const DraftingPlanSchema = z.object({
   garmentLabel: z.string().min(2).max(80),
   /** Исходный замысел: как человек это сформулировал. */
   intent: z.string().min(1).max(2000),
+  /**
+   * Ключ изделия каталога, если изделие каталожное: «trousers».
+   *
+   * Поле необязательное: старые планы остаются валидными. Но по нему видно,
+   * что человек просил каталожное изделие, — и тогда чертёж строится книжным
+   * рецептом, а не набором архетипов.
+   */
+  garmentKey: z.string().min(1).max(60).optional(),
+  /**
+   * Складка и стрелка — если изделие их знает.
+   *
+   * Необязательное поле: у юбки складки нет, и план без этого поля — обычный
+   * план.
+   */
+  crease: CreaseSpecSchema.optional(),
   /** Схема-основа, если план опирается на неё. */
   blueprintId: z.string().min(1).max(60).optional(),
   /** Детали изделия. */
@@ -556,6 +572,8 @@ export function planFromBlueprint(
     params: part.params as Record<string, ParamBinding>,
     ...(part.onFold === undefined ? {} : { onFold: part.onFold }),
     ...(part.cutCount === undefined ? {} : { cutCount: part.cutCount }),
+    ...(part.material === undefined ? {} : { material: part.material }),
+    ...(part.seamAllowanceMm === undefined ? {} : { seamAllowanceMm: part.seamAllowanceMm }),
   }));
   return {
     garmentLabel: options.garmentLabel ?? blueprint.label,

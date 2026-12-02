@@ -56,6 +56,12 @@ export const PRESETS: Record<string, number> = {
   "placket-width-standard": 40,
   /** Стандартная высота стойки воротника. */
   "collar-height-standard": 35,
+  /** Ширина пояса брюк: 35 мм (методика Швейки, пояса в книге нет). */
+  "trousers-band-width": 35,
+  /** Ширина полосы-отрезки кармана брюк: 35 мм. */
+  "trousers-pocket-welt-height": 35,
+  /** Длина полосы-отрезки кармана брюк: 140 мм. */
+  "trousers-pocket-welt-width": 140,
 };
 
 /** Описание одного параметра архетипа. */
@@ -103,6 +109,11 @@ export const ARCHETYPE_IDS = [
   "placket",
   "pocket",
   "gore-panel",
+  "trousers-front",
+  "trousers-back",
+  "trousers-waistband",
+  "trousers-pocket",
+  "trousers-lining",
 ] as const;
 
 export type ArchetypeId = (typeof ARCHETYPE_IDS)[number];
@@ -430,6 +441,173 @@ export const ARCHETYPES: Record<ArchetypeId, ArchetypeSpec> = {
       },
     ],
   },
+  // ── Брюки ────────────────────────────────────────────────────────────────
+  // Архетипы брюк нужны не для того, чтобы кроить штанину по частям, а чтобы
+  // модель знала: у брюк есть свои детали, и собирать их из юбочных
+  // архетипов нельзя. Геометрию этих деталей всегда даёт книжный рецепт
+  // «Pivnick 1949, глава XX» (см. `packages/pattern/src/recipes/trousers-pivnick.ts`),
+  // а параметры ниже — это мерки главы XX, по которым рецепт считает чертёж.
+  "trousers-front": {
+    id: "trousers-front",
+    label: "Передняя половинка брюк",
+    summary:
+      "Передняя половинка мужских брюк: подъём, кривая сиденья, шаговый шов и стрелка по долевой (Pivnick 1949, гл. XX).",
+    params: [
+      {
+        name: "frontLengthMm",
+        unit: "mm",
+        sources: ["measurement", "ratio"],
+        min: 300,
+        max: 2000,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Длина переда от талии до низа",
+      },
+      {
+        name: "kneeLengthMm",
+        unit: "mm",
+        sources: ["measurement", "ratio"],
+        min: 200,
+        max: 1200,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Длина от талии до колена",
+      },
+      {
+        name: "crotchDepthMm",
+        unit: "mm",
+        sources: ["measurement", "ratio"],
+        min: 100,
+        max: 600,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Глубина сидения",
+      },
+      {
+        name: "bottomWidthMm",
+        unit: "mm",
+        sources: ["measurement", "ratio"],
+        min: 100,
+        max: 2000,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Ширина низа брюк в сложенном виде",
+      },
+    ],
+  },
+  "trousers-back": {
+    id: "trousers-back",
+    label: "Задняя половинка брюк",
+    summary:
+      "Задняя половинка мужских брюк: две вытачки по талии, кривая сиденья и выровненный шаговый шов (Pivnick 1949, гл. XX).",
+    params: [
+      {
+        name: "backLengthMm",
+        unit: "mm",
+        sources: ["measurement", "ratio"],
+        min: 300,
+        max: 2000,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Длина центра спинки",
+      },
+      {
+        name: "waistMm",
+        unit: "mm",
+        sources: ["measurement", "profile", "ratio"],
+        min: 200,
+        max: 2000,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Обхват талии, по которому считается линия талии спинки",
+      },
+    ],
+  },
+  "trousers-waistband": {
+    id: "trousers-waistband",
+    label: "Пояс брюк",
+    summary:
+      "Пояс мужских брюк: полоса вокруг талии, кроится вдоль нити основы; в книге пояса нет — это методика Швейки.",
+    params: [
+      {
+        name: "waistMm",
+        unit: "mm",
+        sources: ["measurement", "profile", "ratio"],
+        min: 200,
+        max: 2000,
+        ratioMin: 0.2,
+        ratioMax: 3,
+        required: true,
+        description: "Обхват талии: по нему и по линии талии спинки считается длина пояса",
+      },
+      {
+        name: "widthMm",
+        unit: "mm",
+        sources: ["measurement", "profile", "ratio", "preset"],
+        min: 10,
+        max: 300,
+        ratioMin: 0.02,
+        ratioMax: 1,
+        required: true,
+        description: "Ширина пояса в сложенном виде",
+      },
+    ],
+  },
+  "trousers-pocket": {
+    id: "trousers-pocket",
+    label: "Карман брюк",
+    summary:
+      "Карман брюк: полоса-отрезка у бокового шва переда; в книге карманов нет — это методика Швейки.",
+    params: [
+      {
+        name: "widthMm",
+        unit: "mm",
+        sources: ["measurement", "profile", "ratio", "preset"],
+        min: 40,
+        max: 600,
+        ratioMin: 0.05,
+        ratioMax: 2,
+        required: true,
+        description: "Длина полосы-отрезки кармана",
+      },
+      {
+        name: "heightMm",
+        unit: "mm",
+        sources: ["measurement", "profile", "ratio", "preset"],
+        min: 10,
+        max: 200,
+        ratioMin: 0.02,
+        ratioMax: 1,
+        required: true,
+        description: "Ширина полосы-отрезки кармана",
+      },
+    ],
+  },
+  "trousers-lining": {
+    id: "trousers-lining",
+    label: "Подкладка брюк",
+    summary:
+      "Подкладка переда или спинки брюк: от линии талии вниз, до уровня сидения; в книге подкладки нет — это методика Швейки.",
+    params: [
+      {
+        name: "heightMm",
+        unit: "mm",
+        sources: ["measurement", "profile", "ratio"],
+        min: 100,
+        max: 600,
+        ratioMin: 0.2,
+        ratioMax: 2,
+        required: true,
+        description: "Высота подкладки: от талии до уровня сидения",
+      },
+    ],
+  },
 };
 
 /**
@@ -473,6 +651,14 @@ export type BlueprintPart = {
   onFold?: boolean;
   /** Сколько раз кроить. */
   cutCount?: number;
+  /**
+   * Из какой ткани кроить деталь.
+   *
+   * Поле необязательное: деталь без пометки считается основной тканью.
+   */
+  material?: "main" | "lining" | "interfacing";
+  /** Припуск на швы детали, миллиметры. */
+  seamAllowanceMm?: number;
 };
 
 /**
@@ -662,6 +848,65 @@ export const BLUEPRINTS: Record<string, Blueprint> = {
         params: {
           widthMm: { kind: "preset", name: "pocket-depth-standard" },
           heightMm: { kind: "ratio", of: "waistToKnee", value: 0.2 },
+        },
+      },
+    ],
+  },
+  trousers: {
+    id: "trousers",
+    label: "Брюки классические (мужские)",
+    summary:
+      "Мужские классические брюки по Pivnick 1949, глава XX: передняя и задняя половинки, " +
+      "пояс, карман и подкладка. Чертёж половинок — из книги; пояс, карман и подкладка — " +
+      "методика Швейки.",
+    parts: [
+      {
+        role: "Передняя половинка брюк",
+        archetype: "trousers-front",
+        cutCount: 2,
+        params: {
+          frontLengthMm: { kind: "measurement", of: "trouserFrontLength" },
+          kneeLengthMm: { kind: "measurement", of: "trouserKneeLength" },
+          crotchDepthMm: { kind: "measurement", of: "trouserCrotchDepth" },
+          bottomWidthMm: { kind: "measurement", of: "trouserBottomWidth" },
+        },
+      },
+      {
+        role: "Задняя половинка брюк",
+        archetype: "trousers-back",
+        cutCount: 2,
+        params: {
+          backLengthMm: { kind: "measurement", of: "trouserBackLength" },
+          waistMm: { kind: "measurement", of: "waist" },
+        },
+      },
+      {
+        role: "Пояс брюк",
+        archetype: "trousers-waistband",
+        cutCount: 1,
+        seamAllowanceMm: 15,
+        params: {
+          waistMm: { kind: "measurement", of: "waist" },
+          widthMm: { kind: "preset", name: "trousers-band-width" },
+        },
+      },
+      {
+        role: "Карман брюк",
+        archetype: "trousers-pocket",
+        cutCount: 2,
+        seamAllowanceMm: 15,
+        params: {
+          widthMm: { kind: "preset", name: "trousers-pocket-welt-width" },
+          heightMm: { kind: "preset", name: "trousers-pocket-welt-height" },
+        },
+      },
+      {
+        role: "Подкладка брюк",
+        archetype: "trousers-lining",
+        cutCount: 2,
+        material: "lining",
+        params: {
+          heightMm: { kind: "measurement", of: "trouserCrotchDepth" },
         },
       },
     ],
