@@ -184,3 +184,95 @@ function isBetterPrintLayout(candidate: PrintLayout, current: PrintLayout): bool
   }
   return candidate.bbox.width < current.bbox.width;
 }
+
+// ============================================================================
+// РАСКЛАДКА ПО МАТЕРИАЛАМ
+// ============================================================================
+
+/** Материал детали: основная ткань, подкладка или прокладка. */
+export type MaterialKey = NonNullable<PatternPiece["material"]>;
+
+/** Подписи материалов для человека. */
+export const MATERIAL_LABELS: Record<MaterialKey, string> = {
+  main: "Основная ткань",
+  lining: "Подкладка",
+  interfacing: "Прокладка",
+};
+
+/** Порядок материалов в раскладке: сначала основное, потом вспомогательные. */
+export const MATERIAL_ORDER: MaterialKey[] = ["main", "lining", "interfacing"];
+
+/** Раскладка одной ткани. */
+export type MaterialLayout = {
+  material: MaterialKey;
+  /** Подпись для человека: «Подкладка». */
+  label: string;
+  placed: PlacedPiece[];
+  bbox: BBox;
+  /** Ширина полотна, на котором лежат детали, миллиметры. */
+  fabricWidthMm: number;
+  /**
+   * Сколько полотна уходит, миллиметры.
+   *
+   * Это ширина раскладки, умноженная на ширину рулона: сколько метров ткани
+   * надо купить и отмерить. Для подкладки рулон уже, поэтому считается
+   * отдельно.
+   */
+  lengthMm: number;
+};
+
+/** Настройки раскладки по материалам. */
+export type MaterialLayoutOptions = {
+  /** Ширина рулона основной ткани, миллиметры. */
+  fabricWidthMm?: number;
+  /** Ширина рулона подкладки, миллиметры. */
+  liningWidthMm?: number;
+  /** Ширина рулона прокладки, миллиметры. */
+  interfacingWidthMm?: number;
+  /** Зазор между деталями, миллиметры. */
+  gapMm?: number;
+};
+
+/**
+ * Раскладывает детали по тканям.
+ *
+ * Лекала одного изделия идут из разных тканей: основная, подкладка,
+ * прокладка. Складывать их на одно полотно нельзя — подкладка обычно уже
+ * основной ткани, и расход считается по каждой ткани отдельно.
+ */
+export function layoutByMaterial(
+  pieces: PatternPiece[],
+  options: MaterialLayoutOptions = {}
+): MaterialLayout[] {
+  const gap = options.gapMm ?? 20;
+  const widths: Record<MaterialKey, number> = {
+    main: options.fabricWidthMm ?? DEFAULT_FABRIC_WIDTH_MM,
+    lining: options.liningWidthMm ?? DEFAULT_FABRIC_WIDTH_MM,
+    interfacing: options.interfacingWidthMm ?? DEFAULT_FABRIC_WIDTH_MM,
+  };
+
+  const groups = new Map<MaterialKey, PatternPiece[]>();
+  for (const piece of pieces) {
+    const material = piece.material ?? "main";
+    const list = groups.get(material) ?? [];
+    list.push(piece);
+    groups.set(material, list);
+  }
+
+  const layouts: MaterialLayout[] = [];
+  for (const material of MATERIAL_ORDER) {
+    const group = groups.get(material);
+    if (!group || group.length === 0) continue;
+    const width = widths[material];
+    const { placed, bbox } = layoutPieces(group, { fabricWidthMm: width, gapMm: gap });
+    layouts.push({
+      material,
+      label: MATERIAL_LABELS[material],
+      placed,
+      bbox,
+      fabricWidthMm: width,
+      lengthMm: bbox.height > 0 ? bbox.height : 0,
+    });
+  }
+  return layouts;
+}

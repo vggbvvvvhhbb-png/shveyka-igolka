@@ -29,8 +29,8 @@ describe("PDF выкройки", () => {
 
     const grid = tileGrid(pdf.sheet.width, pdf.sheet.height);
     expect(pdf.tilePages).toBe(grid.cols * grid.rows);
-    // Плюс схема раскроя, схема листов и калибровочный квадрат.
-    expect(pdf.pages).toBe(pdf.tilePages + 3);
+    // Плюс ведомость лекал по материалам, схема раскроя, схема листов и калибровочный квадрат.
+    expect(pdf.pages).toBe(pdf.tilePages + 4);
   });
 
   it("файл начинается с сигнатуры PDF", async () => {
@@ -50,7 +50,7 @@ describe("PDF выкройки", () => {
 
     const grid = tileGrid(pdf.sheet.width, pdf.sheet.height);
     expect(pdf.tilePages).toBe(grid.cols * grid.rows);
-    expect(pdf.pages).toBe(pdf.tilePages + 3);
+    expect(pdf.pages).toBe(pdf.tilePages + 4);
     // Шаг сетки листов равен размеру листа: нахлёста нет вовсе, а значит нет
     // и второго слоя бумаги на стыке.
     expect(TILE_MM.w).toBe(190);
@@ -81,7 +81,7 @@ describe("PDF выкройки", () => {
     expect(TILE_BLEED.h).toBe(297);
     expect(TILE_BLEED.margin).toEqual({ x: 0, y: 0 });
     expect(pdf.tilePages).toBe(grid.cols * grid.rows);
-    expect(pdf.pages).toBe(pdf.tilePages + 3);
+    expect(pdf.pages).toBe(pdf.tilePages + 4);
   });
 
   it("лист A0 собирается в один файл", async () => {
@@ -100,7 +100,7 @@ describe("PDF выкройки", () => {
       format: "projector",
     });
     expect(pdf.tilePages).toBe(1);
-    expect(pdf.pages).toBe(pdf.tilePages + 2);
+    expect(pdf.pages).toBe(pdf.tilePages + 3);
     expect(new TextDecoder().decode(pdf.bytes.slice(0, 5))).toBe("%PDF-");
   });
 

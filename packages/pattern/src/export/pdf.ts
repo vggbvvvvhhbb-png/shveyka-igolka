@@ -34,6 +34,7 @@ import { registerPdfFonts, type PdfFonts } from "./font";
 import { drawInstructionPages } from "./instruction";
 import { layoutForPrint, type PlacedPiece } from "./layout";
 import { pieceAllowance, pieceLabel } from "./svg";
+import { drawMaterialsPage } from "./materials";
 
 /**
  * Печать выкройки в PDF 1:1.
@@ -211,6 +212,20 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   // считаются в координатах полотна, и чертёж должен быть в тех же координатах.
   // Иначе детали уедут от своей сетки на величину сдвига.
   const sheetPieces = sheet.placed;
+
+  // Ведомость лекал по материалам — первая страница: сначала человек решает,
+  // что у него есть, и только потом смотрит, как детали лежат на полотне.
+  drawMaterialsPage(
+    pdf,
+    fonts,
+    pieces,
+    {
+      pageWidthPt: A4.w * PT_PER_MM,
+      pageHeightPt: A4.h * PT_PER_MM,
+      marginPt: PAGE_MARGIN_MM * PT_PER_MM,
+    },
+    input.fabricWidthMm ?? 1400
+  );
 
   // Схема сборки: как детали лежат на полотне.
   drawMapPage(pdf, fonts, sheetPieces, sheet, input.title, format);

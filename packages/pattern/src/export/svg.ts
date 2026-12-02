@@ -307,8 +307,14 @@ export function pieceSvgPaths(piece: PatternPiece): PieceSvgPaths {
   };
 }
 
-/** Подпись детали: имя и сколько вырезать. */
+/**
+ * Подпись детали: имя, сколько вырезать и из какой ткани.
+ *
+ * Материал в подписи обязателен: лекала одного изделия идут из разных тканей,
+ * и без пометки человек кроет подкладку из основной ткани.
+ */
 export function pieceLabel(piece: PatternPiece): string {
   const cut = piece.onFold ? `${piece.cutCount} по сгибу` : `${piece.cutCount}`;
-  return `Деталь ${piece.pieceNumber} — ${piece.name} (резать ${cut})`;
+  const material = piece.materialLabel ? `, ${piece.materialLabel}` : "";
+  return `Деталь ${piece.pieceNumber} — ${piece.name} (резать ${cut}${material})`;
 }
