@@ -8,6 +8,7 @@ import {
   type DesignSpec,
 } from "@shveyka/core/pattern/contracts";
 import { runRedThread } from "@shveyka/agents";
+import { exportBlockers } from "@shveyka/pattern";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { searchBooks } from "@/lib/bookSearch";
@@ -127,6 +128,12 @@ export async function POST(request: Request): Promise<Response> {
       { intent, measurements, ...(spec ? { spec } : {}), ...(easeProfile ? { easeProfile } : {}) },
       {
         publish: async (pieces, info) => {
+          // При ошибке контролёра файл не выдаём: крой по поперечной долевой
+          // убивает изделие. Чертёж остаётся на экране, чтобы человек увидел
+          // и исправил построение.
+          if (exportBlockers(info.qc).length > 0) {
+            return { pdfUrl: "", pages: 0 };
+          }
           try {
             const pdf = await buildPatternPdf({
               pieces,

@@ -239,6 +239,40 @@ function pieceWithGrain(grain: { from: Point; to: Point }): PatternPiece {
 }
 
 /**
+ * Деталь с наклонённой талией и вертикальной долевой.
+ *
+ * Нужна, чтобы отклонение считалось по талии, а не по «ближайшей точке
+ * контура»: при наклоне 10° правильный ответ — 10°, а не 80°.
+ */
+function tiltedWaistPiece(degrees: number): PatternPiece {
+  const radians = (degrees * Math.PI) / 180;
+  const dx = Math.cos(radians) * 200;
+  const dy = Math.sin(radians) * 200;
+  return {
+    ...pieceWithGrain({ from: { x: 0, y: 0 }, to: { x: 0, y: 300 } }),
+    outline: [
+      { kind: "line", a: { x: 0, y: 0 }, b: { x: dx, y: dy }, name: "waist" },
+      { kind: "line", a: { x: dx, y: dy }, b: { x: dx, y: dy + 300 }, name: "side" },
+      { kind: "line", a: { x: dx, y: dy + 300 }, b: { x: 0, y: 300 }, name: "hem" },
+      { kind: "line", a: { x: 0, y: 300 }, b: { x: 0, y: 0 }, name: "side" },
+    ],
+  };
+}
+
+/** Деталь, у которой на контуре нет ребра «талия». */
+function pieceWithoutWaist(): PatternPiece {
+  return {
+    ...pieceWithGrain({ from: { x: 100, y: 0 }, to: { x: 100, y: 300 } }),
+    outline: [
+      { kind: "line", a: { x: 0, y: 0 }, b: { x: 200, y: 0 }, name: "top" },
+      { kind: "line", a: { x: 200, y: 0 }, b: { x: 200, y: 300 }, name: "side" },
+      { kind: "line", a: { x: 200, y: 300 }, b: { x: 0, y: 300 }, name: "hem" },
+      { kind: "line", a: { x: 0, y: 300 }, b: { x: 0, y: 0 }, name: "side" },
+    ],
+  };
+}
+
+/**
  * Прямая юбка заданной ширины низа.
  *
  * Нужен размах низа: правило Pivnick — бёдра плюс 6 дюймов, иначе нужна шлица.
@@ -378,12 +412,47 @@ describe("контролёр: правила книг", () => {
     expect(issues).toHaveLength(0);
   });
 
-  it("ловит долевую, отклонённую от перпендикуляра к талии", () => {
-    // Кроить «по диагонали» — значит получить растянутое изделие.
+  it("ловит долевую, положенную поперёк талии, и называет настоящий угол", () => {
+    // Поперёк талии — это крой, который убивает изделие: ткань растянется.
+    // Раньше проверка сообщала об этой поломке 3,5°, потому что считала угол
+    // не по талии; теперь угол настоящий и замечание — ошибка.
     const issues = checkGrain([pieceWithGrain({ from: { x: 100, y: 0 }, to: { x: 200, y: 0 } })]);
     expect(issues.some((issue) => issue.code === "GRAIN")).toBe(true);
+    expect(issues[0].level).toBe("error");
+    expect(issues[0].human).toContain("90.0");
+    expect(issues[0].human).toContain("Кроить нельзя");
+  });
+
+  it("под 45° — предупреждение, после 45° — ошибка", () => {
+    // Долевая отклоняется от перпендикуляра к талии на угол: горизонтальный
+    // сдвиг при вертикальном ходе стрелки.
+    const tilt = (degrees: number) => ({
+      from: { x: 100, y: 0 },
+      to: { x: 100 + Math.tan((degrees * Math.PI) / 180) * 100, y: 100 },
+    });
+    expect(checkGrain([pieceWithGrain(tilt(45))])[0].level).toBe("warn");
+    expect(checkGrain([pieceWithGrain(tilt(46))])[0].level).toBe("error");
+  });
+  it("считает долевую, начатую в середине детали", () => {
+    // Долевая может начинаться где угодно: сравнение идёт с талией,
+    // а не с началом стрелки. Раньше такое построение ломалось.
+    const issues = checkGrain([
+      pieceWithGrain({ from: { x: 100, y: 150 }, to: { x: 100, y: 290 } }),
+    ]);
+    expect(issues).toHaveLength(0);
+  });
+
+  it("считает отклонение от наклонной талии", () => {
+    const issues = checkGrain([tiltedWaistPiece(10)]);
     expect(issues[0].level).toBe("warn");
-    expect(issues[0].human).toContain("талии");
+    expect(issues[0].human).toContain("10.0");
+  });
+
+  it("предупреждает, если у детали нет ребра талии", () => {
+    const issues = checkGrain([pieceWithoutWaist()]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0].level).toBe("warn");
+    expect(issues[0].human).toContain("нет ребра");
   });
 
   it("ловит деталь без долевой стрелки", () => {

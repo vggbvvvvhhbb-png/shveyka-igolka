@@ -342,6 +342,8 @@ function buildSlipPiece(
       from: { x: sideWidthMm / 2, y: 0 },
       to: { x: sideWidthMm / 2, y: lengthMm + hemDepthMm },
     },
+    // Тело комбинации кроится поперёк нити: верхний край поперёк долевой.
+    grainReference: { edge: "top", perpendicular: true },
     // Надсечки: пара у начала бокового шва сверху и пара у низа. Рот вытачки
     // швом не является — по нему ткань собирается, а не сшивается.
     notches: [
@@ -387,6 +389,8 @@ function buildStrapPiece(pieceNumber: number): PatternPiece {
       },
     },
     grain: { from: { x: 0, y: width / 2 }, to: { x: length, y: width / 2 } },
+    // Бретель кроится вдвое уже: полотно складывают вдоль и режут поперёк.
+    grainReference: { edge: "strap-fold", perpendicular: false },
     notches: [],
     darts: [],
     // Бретель кроится вдвое уже: полотно складывают вдоль и режут поперёк.

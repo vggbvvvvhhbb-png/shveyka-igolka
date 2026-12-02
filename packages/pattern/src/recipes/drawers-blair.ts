@@ -292,6 +292,8 @@ export function buildChildDrawers(
         from: { x: band * 0.12, y: length * 0.86 },
         to: { x: band * 0.42, y: length * 0.86 },
       },
+      // Низ лежит на нити основы, поэтому долевая идёт вдоль низа.
+      grainReference: { edge: "leg-hem", perpendicular: false },
       notches: [
         // Боковой шов с ластовицей: «Make an opening on each side and finish
         // with a gusset» (стр. 15).
@@ -391,6 +393,7 @@ export function buildAdultDrawers(
       from: { x: band * 0.12, y: length * 0.2 },
       to: { x: band * 0.12, y: length * 0.85 },
     },
+    grainReference: { edge: "waist-front", perpendicular: true },
     notches: [
       { edge: "waist-front", t: 0.5, pair: "waist" },
       { edge: "side-front", t: 0.5, pair: "gusset" },
@@ -430,6 +433,7 @@ export function buildAdultDrawers(
       from: { x: band * 0.12, y: length * 0.2 },
       to: { x: band * 0.12, y: length * 0.85 },
     },
+    grainReference: { edge: "waist-back", perpendicular: true },
     notches: [
       { edge: "waist-back", t: 0.5, pair: "waist" },
       { edge: "side-back", t: 0.5, pair: "gusset" },
@@ -477,6 +481,7 @@ export function buildAdultDrawers(
       from: { x: 0, y: (ADULT_BAND_WIDTH_IN * INCH) / 2 },
       to: { x: bandLengthMm(band), y: (ADULT_BAND_WIDTH_IN * INCH) / 2 },
     },
+    grainReference: { edge: "band-fold", perpendicular: false },
     notches: [],
     darts: [],
     foldLine: {

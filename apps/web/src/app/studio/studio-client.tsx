@@ -224,6 +224,15 @@ export function StudioClient() {
   const issues = "qc" in pattern ? pattern.qc.issues : [];
   const pieces = "pieces" in pattern ? pattern.pieces : [];
   /**
+   * Ошибка контролёра блокирует выгрузку.
+   *
+   * Крой по поперечной долевой убивает изделие, а несовпадающие швы не
+   * сойдутся: такой файл отдавать нельзя. Пока ошибка не исправлена,
+   * кнопки выгрузки неактивны, а человек видит, что именно чинить.
+   */
+  const exportBlocked = issues.some((issue) => issue.level === "error");
+  const exportBlockReason = issues.find((issue) => issue.level === "error")?.human ?? "";
+  /**
    * Основа лифа — отдельный случай: у неё свои мерки (плоские ширины по
    * Пивник), и общие поля формы ей не нужны.
    */
@@ -793,33 +802,55 @@ export function StudioClient() {
               </div>
             </div>
             <div className="flex flex-wrap gap-2">
-              <button className={btnCls} disabled={busy} onClick={() => download("a4-butt")}>
+              <button
+                className={btnCls}
+                disabled={busy || exportBlocked}
+                onClick={() => download("a4-butt")}
+              >
                 Скачать PDF (A4, листы встык)
               </button>
-              <button className={btnGhostCls} disabled={busy} onClick={() => download("a4-bleed")}>
+              <button
+                className={btnGhostCls}
+                disabled={busy || exportBlocked}
+                onClick={() => download("a4-bleed")}
+              >
                 Скачать PDF (A4, в обрез — лист не режем)
               </button>
-              <button className={btnGhostCls} disabled={busy} onClick={() => download("a0")}>
+              <button
+                className={btnGhostCls}
+                disabled={busy || exportBlocked}
+                onClick={() => download("a0")}
+              >
                 Скачать PDF (A0)
               </button>
-              <button className={btnGhostCls} disabled={busy} onClick={() => download("projector")}>
+              <button
+                className={btnGhostCls}
+                disabled={busy || exportBlocked}
+                onClick={() => download("projector")}
+              >
                 Скачать PDF (проектор)
               </button>
               <button
                 className={btnGhostCls}
-                disabled={busy}
+                disabled={busy || exportBlocked}
                 onClick={() => downloadFile("a4-butt", "svg")}
               >
                 Скачать SVG (для плоттера и редактора)
               </button>
               <button
                 className={btnGhostCls}
-                disabled={busy}
+                disabled={busy || exportBlocked}
                 onClick={() => downloadFile("a4-butt", "dxf")}
               >
                 Скачать DXF (для режущего плоттера)
               </button>
             </div>
+            {exportBlocked && (
+              <p className="text-sm text-thread">
+                Выгрузка заблокирована: {exportBlockReason} Исправьте построение — и файл снова
+                станет доступен.
+              </p>
+            )}
             <p className="text-xs text-ink-3">
               Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть
               калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.

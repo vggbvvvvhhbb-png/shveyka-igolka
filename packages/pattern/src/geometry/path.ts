@@ -581,7 +581,12 @@ export type ClosestPoint = {
  * Ближайшая точка на контуре.
  *
  * Нужна для «рулетки» на канвасе: расстояние между двумя точками измеряется
- * по контуру, а не по прямой.
+ * по контуру, а не по прямой. И для проверки долевой: касательная берётся
+ * у того ребра, к которому реально примыкает долевая.
+ *
+ * Прямые рёбра ищутся точно — проекцией на отрезок. Раньше для прямой
+ * проверялись только концы, и «ближайшей» оказывалась точка чужого ребра:
+ * касательная бралась оттуда, и проверка долевой ловила не то место.
  */
 export function closestPointOnPath(segments: Segment[], target: Point): ClosestPoint {
   let best: ClosestPoint = {
@@ -591,16 +596,72 @@ export function closestPointOnPath(segments: Segment[], target: Point): ClosestP
     t: 0,
   };
   segments.forEach((segment, index) => {
-    const steps = segment.kind === "line" ? 1 : 40;
-    for (let i = 0; i <= steps; i += 1) {
-      const t = i / steps;
-      const point = segmentPointAt(segment, t);
-      const distance = Math.hypot(point.x - target.x, point.y - target.y);
-      if (distance < best.distance) {
-        best = { point, distance, segmentIndex: index, t };
-      }
+    const candidate = closestPointOnSegment(segment, target);
+    if (candidate.distance < best.distance) {
+      best = { ...candidate, segmentIndex: index };
     }
   });
+  return best;
+}
+
+/**
+ * Ближайшая точка одного сегмента.
+ *
+ * Для прямой это честная проекция на отрезок; для дуги — радиальная точка
+ * дуги (если она попадает в прокрутку) или ближний конец; для кривой Безье —
+ * перебор по параметру.
+ */
+export function closestPointOnSegment(
+  segment: Segment,
+  target: Point
+): { point: Point; distance: number; t: number } {
+  if (segment.kind === "line") {
+    const dx = segment.b.x - segment.a.x;
+    const dy = segment.b.y - segment.a.y;
+    const lengthSq = dx * dx + dy * dy;
+    if (lengthSq === 0) {
+      const distance = Math.hypot(target.x - segment.a.x, target.y - segment.a.y);
+      return { point: segment.a, distance, t: 0 };
+    }
+    const raw = ((target.x - segment.a.x) * dx + (target.y - segment.a.y) * dy) / lengthSq;
+    const t = Math.min(1, Math.max(0, raw));
+    const point = { x: segment.a.x + dx * t, y: segment.a.y + dy * t };
+    return { point, distance: Math.hypot(point.x - target.x, point.y - target.y), t };
+  }
+
+  if (segment.kind === "arc") {
+    const sweep = arcSweep(segment);
+    const dx = target.x - segment.center.x;
+    const dy = target.y - segment.center.y;
+    if (dx === 0 && dy === 0) {
+      const start = segmentPointAt(segment, 0);
+      return { point: start, distance: segment.r, t: 0 };
+    }
+    // Угол радиальной точки: если она попадает в прокрутку дуги — берём её,
+    // иначе — ближний конец дуги.
+    let diff = Math.atan2(dy, dx) - segment.from;
+    if (sweep >= 0) {
+      while (diff < 0) diff += Math.PI * 2;
+      while (diff > Math.PI * 2) diff -= Math.PI * 2;
+    } else {
+      while (diff > 0) diff -= Math.PI * 2;
+      while (diff < -Math.PI * 2) diff += Math.PI * 2;
+    }
+    const t = sweep === 0 ? 0 : Math.min(1, Math.max(0, diff / sweep));
+    const point = segmentPointAt(segment, t);
+    return { point, distance: Math.hypot(point.x - target.x, point.y - target.y), t };
+  }
+
+  let best = { point: segment.a, distance: Number.POSITIVE_INFINITY, t: 0 };
+  const steps = 64;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const point = segmentPointAt(segment, t);
+    const distance = Math.hypot(point.x - target.x, point.y - target.y);
+    if (distance < best.distance) {
+      best = { point, distance, t };
+    }
+  }
   return best;
 }
 

@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
 import { DesignSpecSchema } from "@shveyka/core/pattern/contracts";
 import { parsePatternFormat } from "@shveyka/core/pattern/format";
-import { buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import {
+  buildPatternSet,
+  exportBlockers,
+  exportBlockMessage,
+  MissingMeasurementsError,
+} from "@shveyka/pattern";
 import { buildDxf } from "@shveyka/pattern/export/dxf";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
@@ -83,6 +88,24 @@ export async function POST(request: Request) {
 
   try {
     const pattern = buildPatternSet({ spec: spec.data, measurements, id: "studio" });
+
+    // Ошибка контролёра — это не «предупреждение»: крой по поперечной долевой
+    // убивает изделие, а несовпадающие швы не сойдутся. Файл с такой выкройкой
+    // отдавать нельзя.
+    const blockers = exportBlockers(pattern.qc);
+    if (blockers.length > 0) {
+      return NextResponse.json(
+        {
+          error: `Выкройку нельзя выгрузить: ${exportBlockMessage(pattern.qc)}`,
+          blockers: blockers.map((issue) => ({
+            code: issue.code,
+            human: issue.human,
+            pieces: issue.pieces,
+          })),
+        },
+        { status: 409 }
+      );
+    }
 
     if (target === "svg") {
       const svg = piecesToSvg(pattern.pieces, { title: title ?? "Выкройка" });

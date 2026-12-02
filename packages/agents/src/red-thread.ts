@@ -87,10 +87,13 @@ export type RedThreadDeps = {
    * Сам конвейер файл не собирает: PDF требует серверных шрифтов, и этим
    * занимается веб. Без этой зависимости событие «готово» всё равно будет в
    * трассе, но без адреса файла.
+   *
+   * В контексте — отчёт контролёра: при ошибке в нём файл выдавать нельзя,
+   * и веб решает это на своей стороне.
    */
   publish?: (
     pieces: PatternPiece[],
-    context: { garmentLabel: string }
+    context: { garmentLabel: string; qc: QcReport }
   ) => Promise<{ pdfUrl: string; pages: number }>;
   /**
    * Поиск по историческим книгам: агент-«Учитель».
@@ -502,7 +505,7 @@ export async function runRedThread(
   let pdfUrl = "";
   let pages = 0;
   if (deps.publish) {
-    const published = await deps.publish(pieces, { garmentLabel: plan.garmentLabel });
+    const published = await deps.publish(pieces, { garmentLabel: plan.garmentLabel, qc });
     pdfUrl = published.pdfUrl;
     pages = published.pages;
   }

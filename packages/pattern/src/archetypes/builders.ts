@@ -94,6 +94,8 @@ function buildFlarePanel(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: verticalGrain(-length * 0.12, -length * 0.88),
+      // У панели нет ребра «талия» — верхнее ребро и есть талия.
+      grainReference: { edge: "top", perpendicular: true },
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -151,6 +153,7 @@ function buildTaperedPanel(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: verticalGrain(-length * 0.12, -length * 0.88),
+      // Талия у этой панели названа прямо «waist» — эталон и так понятен.
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -249,6 +252,8 @@ function buildBand(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: { from: { x: 0, y: width / 2 }, to: { x: length, y: width / 2 } },
+      // Пояс кроится вдоль нити: сгиб параллелен долевой.
+      grainReference: { edge: "band-fold", perpendicular: false },
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -312,6 +317,8 @@ function buildSleeve(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: verticalGrain(-length * 0.12, -length * 0.88),
+      // Рукав кроится вдоль нити: окат поперёк долевой.
+      grainReference: { edge: "cap", perpendicular: true },
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -352,6 +359,8 @@ function buildCollar(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: { from: { x: 0, y: height / 2 }, to: { x: width, y: height / 2 } },
+      // Воротник кроится вдоль нити: сгиб параллелен долевой.
+      grainReference: { edge: "collar-fold", perpendicular: false },
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -382,6 +391,8 @@ function buildPlacket(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: { from: { x: 0, y: width / 2 }, to: { x: length, y: width / 2 } },
+      // Планка кроится вдоль нити: сгиб параллелен долевой.
+      grainReference: { edge: "placket-fold", perpendicular: false },
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -417,6 +428,8 @@ function buildPocket(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: { from: { x: 0, y: height / 2 }, to: { x: width, y: height / 2 } },
+      // Карман кроится вдоль нити: верхний край параллелен долевой.
+      grainReference: { edge: "pocket-top", perpendicular: false },
       notches: [],
       darts: [],
       cutCount: part.cutCount,
@@ -456,6 +469,7 @@ function buildGorePanel(part: ResolvedPart): PatternPiece[] {
       outline,
       seamAllowance: { mm: part.seamAllowanceMm },
       grain: verticalGrain(-length * 0.12, -length * 0.88),
+      // Талия у клина названа прямо «waist» — эталон и так понятен.
       notches: [],
       darts: [],
       cutCount: part.cutCount,

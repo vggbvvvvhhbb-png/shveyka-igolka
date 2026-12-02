@@ -3,6 +3,7 @@ import type {
   PatternPiece,
   QcIssue,
   QcReport,
+  Segment,
   SizeLimits,
 } from "@shveyka/core/pattern/contracts";
 import {
@@ -42,6 +43,26 @@ export const CLOSURE_TOLERANCE_MM = 0.01;
 
 /** Допуск отклонения долевой от перпендикуляра к талии, градусы. */
 export const GRAIN_ANGLE_TOLERANCE_DEG = 1;
+
+/**
+ * Порог, после которого долевую считают положенной поперёк, градусы.
+ *
+ * Крой поперёк долевой убивает изделие: ткань растягивается по длине, и
+ * готовое платье (брюки) теряет форму. При превышении порога проверка
+ * поднимается до `error`, и выгрузка выкройки блокируется.
+ *
+ * Порог не 90°, а 45°: 45° — это уже половина прямого угла, на которой
+ * изделие заметно теряет посадку, а дальше крой бессмыслен.
+ */
+export const GRAIN_CROSS_THRESHOLD_DEG = 45;
+
+/**
+ * Запас на погрешность сравнения углов, градусы.
+ *
+ * Угол в 45° считается с ошибкой в десятые доли градуса, и без запаса ровно
+ * поперечная долевая попадала бы в «ошибку» из-за округления.
+ */
+export const GRAIN_EPSILON_DEG = 1e-6;
 
 /** Минимальная ширина низа сверх обхвата бёдер, миллиметры (6″ по Pivnick). */
 export const HEM_MIN_EXTRA_MM = 152;
@@ -228,8 +249,16 @@ export function checkWaistSum(pieces: PatternPiece[], expectedWaistMm: number): 
 /**
  * Проверка долевой.
  *
- * Долевая обязана быть у каждой детали, и она должна идти поперёк линии талии:
- * кроить «по диагонали» — значит получить растянутое изделие.
+ * Долевая обязана быть у каждой детали, и она должна идти перпендикулярно
+ * линии талии: кроить «по диагонали» — значит получить растянутое изделие.
+ *
+ * Эталон — ребро талии, а не «ближайшая к долевой точка контура»: раньше
+ * касательная бралась от того ребра, чья точка случайно оказалась ближе
+ * всего, и проверка была инвертирована (правильную деталь ругало на 84°,
+ * а поперёк талии проходило с отклонением 3°).
+ *
+ * Долевая может начинаться в любой точке детали — сравнение идёт с талией,
+ * а не с началом стрелки.
  */
 export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
   const issues: QcIssue[] = [];
@@ -246,26 +275,70 @@ export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
       });
       continue;
     }
-    const waistIndex = piece.outline.findIndex((segment) => segment.name === "waist");
-    if (waistIndex < 0) continue;
-    const closest = closestPointOnPath(piece.outline, from);
-    const tangent = segmentTangentAt(piece.outline[closest.segmentIndex], closest.t);
-    // Долевая должна быть перпендикулярна линии талии в той точке, откуда
-    // она проведена: отклонение считаем от 90°.
-    const deviation = Math.abs(90 - angleBetween({ x: to.x - from.x, y: to.y - from.y }, tangent));
-    if (deviation > GRAIN_ANGLE_TOLERANCE_DEG) {
+    const reference = grainReferenceEdge(piece);
+    if (!reference) {
+      // Молчать здесь нельзя: деталь без ребра талии — это слепая зона
+      // проверки, и человек должен знать, что долевую никто не сверял.
       issues.push({
         level: "warn",
         code: "GRAIN",
         human:
-          `Долевая детали «${piece.name}» отклонена от перпендикуляра к талии ` +
-          `на ${deviation.toFixed(1)}° (допуск ${GRAIN_ANGLE_TOLERANCE_DEG}°).`,
+          `У детали «${piece.name}» нет ребра «талия» — долевую не с чем сравнить. ` +
+          `Добавьте талию на контур детали или укажите, относительно чего её проверять.`,
         pieces: [piece.id],
         source: { book: "Pivnick 1949", page: 1 },
       });
+      continue;
     }
+    const tangent = segmentTangentAt(reference.segment, reference.t);
+    const angle = angleBetween({ x: to.x - from.x, y: to.y - from.y }, tangent);
+    // Отклонение от нужного направления: от перпендикуляра или от параллели.
+    const deviation = reference.perpendicular ? Math.abs(90 - angle) : Math.min(angle, 180 - angle);
+    if (deviation <= GRAIN_ANGLE_TOLERANCE_DEG) continue;
+    const level = deviation > GRAIN_CROSS_THRESHOLD_DEG + GRAIN_EPSILON_DEG ? "error" : "warn";
+    issues.push({
+      level,
+      code: "GRAIN",
+      human:
+        level === "error"
+          ? `Долевая детали «${piece.name}» лежит поперёк талии ` +
+            `(отклонение ${deviation.toFixed(1)}°). Кроить нельзя: ткань растянется. ` +
+            `Исправьте построение детали.`
+          : `Долевая детали «${piece.name}» отклонена от перпендикуляра к талии ` +
+            `на ${deviation.toFixed(1)}° (допуск ${GRAIN_ANGLE_TOLERANCE_DEG}°).`,
+      pieces: [piece.id],
+      source: { book: "Pivnick 1949", page: 1 },
+    });
   }
   return issues;
+}
+
+/**
+ * Ребро-эталон долевой и точка, в которой берётся касательная.
+ *
+ * По умолчанию эталон — ребро «талия», и долевая должна идти перпендикулярно
+ * ему. Деталь может объявить другое ребро (`grainReference`): пояс и тесьма
+ * кроятся вдоль нити, и для них эталон параллельный.
+ */
+function grainReferenceEdge(
+  piece: PatternPiece
+): { segment: Segment; t: number; perpendicular: boolean } | null {
+  const wanted = piece.grainReference?.edge ?? "waist";
+  const perpendicular = piece.grainReference?.perpendicular ?? true;
+  const candidates = piece.outline.filter(
+    (segment) => segment.name && baseEdgeName(segment.name) === wanted
+  );
+  if (candidates.length === 0) return null;
+  // Касательная берётся у того куска ребра, откуда проведена долевая.
+  let best: { segment: Segment; t: number; distance: number } | null = null;
+  for (const segment of candidates) {
+    const closest = closestPointOnPath([segment], piece.grain.from);
+    if (!best || closest.distance < best.distance) {
+      best = { segment, t: closest.t, distance: closest.distance };
+    }
+  }
+  if (!best) return null;
+  return { segment: best.segment, t: best.t, perpendicular };
 }
 
 /**
@@ -635,6 +708,31 @@ export function runQc(
 /** Длина всего контура детали. */
 export function pieceOutlineLength(piece: PatternPiece): number {
   return pathLength(piece.outline);
+}
+
+/**
+ * Замечания, из-за которых выгрузку выдавать нельзя.
+ *
+ * Ошибка контролёра — не «предупреждение»: крой по поперечной долевой убивает
+ * изделие, а несовпадающие швы не сойдутся. Поэтому при ошибке выкройка
+ * остаётся на экране, но файл не отдаётся.
+ */
+export function exportBlockers(qc: QcReport): QcIssue[] {
+  return qc.issues.filter((issue) => issue.level === "error");
+}
+
+/**
+ * Человеческое объяснение, почему выгрузка заблокирована.
+ *
+ * Берётся первое замечание — обычно оно и есть причина, остальные перечисляются
+ * счётом.
+ */
+export function exportBlockMessage(qc: QcReport): string {
+  const blockers = exportBlockers(qc);
+  const first = blockers[0];
+  if (!first) return "";
+  const rest = blockers.length - 1;
+  return rest > 0 ? `${first.human} И ещё замечаний: ${rest}.` : first.human;
 }
 
 /** Угол между двумя векторами в градусах. */

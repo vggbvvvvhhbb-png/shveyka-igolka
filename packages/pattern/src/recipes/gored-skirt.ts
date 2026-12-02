@@ -464,6 +464,8 @@ function buildGoredWaistband(
       },
     },
     grain: { from: { x: 0, y: bandWidth / 2 }, to: { x: bandLength, y: bandWidth / 2 } },
+    // Пояс кроится вдоль нити: сгиб параллелен долевой.
+    grainReference: { edge: "band-fold", perpendicular: false },
     notches: [],
     darts: [],
     foldLine: { from: { x: 0, y: 0 }, to: { x: bandLength, y: 0 } },
