@@ -18,6 +18,17 @@ type OffsetPrimitive =
   | { kind: "line"; a: Point; b: Point }
   | { kind: "arc"; center: Point; r: number; from: number; to: number };
 
+/**
+ * Способ соединения двух смещённых рёбер.
+ *
+ * `point` — пересечение смещённых прямых (митер), `arc` — дуга вокруг угла,
+ * `bevel` — короткий срез угла.
+ */
+type Joint =
+  | { kind: "point"; point: Point }
+  | { kind: "arc"; center: Point; r: number; from: number; to: number }
+  | { kind: "bevel" };
+
 export type OffsetOptions = {
   /**
    * Предел митрового соединения во сколько раз больше припуска.
@@ -259,52 +270,85 @@ function buildOffset(
   }
 
   const count = primitives.length;
+  const result: Segment[] = [];
+  // Индекс результата, с которого начинается каждое ребро: нужен, чтобы
+  // откатиться назад, когда отложенный путь пришлось обрезать.
+  const starts: number[] = new Array(count).fill(0);
+  // Начало первого ребра задаёт стык с последним ребром, а он считается
+  // последним по кругу — когда первое ребро уже собрано. Поэтому начало
+  // первого ребра уточняем в конце.
+  let wrapStart: Point | undefined;
 
-  type Joint = { kind: "point"; point: Point } | { kind: "bevel" };
-  const joints: Joint[] = [];
-
-  for (let i = 0; i < count; i += 1) {
-    const current = primitives[i];
-    const next = primitives[(i + 1) % count];
+  let index = 0;
+  let alive = count;
+  while (index < alive) {
+    const current = primitives[index];
+    const nextIndex = (index + 1) % alive;
+    const next = primitives[nextIndex];
     const corner = primitivePointAt(current, 1);
-    const t1 = primitiveTangentAt(current, 1);
-    const t2 = primitiveTangentAt(next, 0);
-    const turn = cross(t1, t2);
+    const turn = cross(primitiveTangentAt(current, 1), primitiveTangentAt(next, 0));
 
     // Совпадающие направления — гладкий стык, соединение не нужно.
     if (Math.abs(turn) < 1e-9) {
-      joints.push({ kind: "bevel" });
+      starts[index] = result.length;
+      result.push(primitiveToSegment(current, primitiveNames[index]));
+      const endPoint = primitivePointAt(current, 1);
+      const startPoint = primitivePointAt(next, 0);
+      if (Math.hypot(endPoint.x - startPoint.x, endPoint.y - startPoint.y) > 1e-6) {
+        result.push({ kind: "line", a: endPoint, b: startPoint });
+      }
+      index += 1;
       continue;
     }
 
     const joint =
       turn < 0
-        ? joinConcave(current, next)
+        ? joinConcave(
+            current,
+            next,
+            corner,
+            primitiveDistances[index],
+            primitiveDistances[(index + 1) % alive]
+          )
         : joinConvex(
             current,
             next,
             corner,
             miterLimit,
-            primitiveDistances[i],
-            primitiveDistances[(i + 1) % count]
+            primitiveDistances[index],
+            primitiveDistances[(index + 1) % alive]
           );
 
     if (joint.kind === "point") {
+      const along = alongFromStart(current, joint.point);
+      if (along < 0 && index < alive - 1) {
+        // Точка соединения оказалась раньше начала ребра: обрезать по ней
+        // ребро нельзя, оно развернулось бы назад. Значит, отложенный путь
+        // надо обрезать по этой точке, а рёбра между ней и концом отбросить.
+        const back = findPrimitiveWithPoint(primitives, index, joint.point);
+        if (back > 0 && back < index) {
+          result.length = starts[back];
+          primitives.splice(back + 1, index - back);
+          alive = primitives.length;
+          if (primitives[back].kind === "line") primitives[back].b = joint.point;
+          index = back;
+          continue;
+        }
+      }
       if (current.kind === "line") current.b = joint.point;
-      if (next.kind === "line") next.a = joint.point;
-      joints.push(joint);
-    } else {
-      joints.push({ kind: "bevel" });
+      if (next.kind === "line") {
+        if (nextIndex === 0) {
+          // Первое ребро уже собрано: его начало уточняем в конце.
+          wrapStart = joint.point;
+        } else {
+          next.a = joint.point;
+        }
+      }
     }
-  }
 
-  const result: Segment[] = [];
-  for (let i = 0; i < count; i += 1) {
-    const current = primitives[i];
-    const next = primitives[(i + 1) % count];
-    result.push(primitiveToSegment(current, primitiveNames[i]));
+    starts[index] = result.length;
+    result.push(primitiveToSegment(current, primitiveNames[index]));
 
-    const joint = joints[i];
     if (joint.kind === "bevel") {
       // Срезанный угол: короткая прямая между концами смещённых кривых.
       const endPoint = primitivePointAt(current, 1);
@@ -313,23 +357,144 @@ function buildOffset(
         result.push({ kind: "line", a: endPoint, b: startPoint });
       }
     }
+    if (joint.kind === "arc") {
+      // Скруглённый стык: дуга вокруг угла. Она остаётся верной, когда
+      // пересечение смещённых прямых уходит за пределы рёбер.
+      result.push({
+        kind: "arc",
+        center: joint.center,
+        r: joint.r,
+        from: joint.from,
+        to: joint.to,
+        name: primitiveNames[index],
+      });
+    }
+    index += 1;
+  }
+
+  // Начало первого ребра уточняем последним: стык с последним ребром
+  // считается по кругу и приходит, когда первое ребро уже собрано.
+  if (wrapStart) {
+    const first = result[starts[0]];
+    if (first && first.kind === "line") {
+      result[starts[0]] = { ...first, a: wrapStart };
+    }
   }
 
   return result;
 }
 
+/**
+ * Насколько точка лежит вдоль ребра от его начала.
+ *
+ * Отрицательное значение — точка оказалась позади начала ребра.
+ */
+function alongFromStart(primitive: OffsetPrimitive, point: Point): number {
+  if (primitive.kind !== "line") return 0;
+  const dx = primitive.b.x - primitive.a.x;
+  const dy = primitive.b.y - primitive.a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared < 1e-9) return 0;
+  return ((point.x - primitive.a.x) * dx + (point.y - primitive.a.y) * dy) / lengthSquared;
+}
+
+/**
+ * Ребро, на котором лежит точка.
+ *
+ * Ищется с конца: точка соединения обычно лежит на одном из последних рёбер
+ * отложенного пути, и отбросить надо только их.
+ */
+function findPrimitiveWithPoint(primitives: OffsetPrimitive[], from: number, point: Point): number {
+  for (let i = from; i >= 0; i -= 1) {
+    const primitive = primitives[i];
+    if (primitive.kind !== "line") continue;
+    const dx = primitive.b.x - primitive.a.x;
+    const dy = primitive.b.y - primitive.a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared < 1e-9) continue;
+    const t = ((point.x - primitive.a.x) * dx + (point.y - primitive.a.y) * dy) / lengthSquared;
+    if (t < -0.01 || t > 1.01) continue;
+    const onX = primitive.a.x + dx * t;
+    const onY = primitive.a.y + dy * t;
+    if (Math.hypot(point.x - onX, point.y - onY) > 0.5) continue;
+    return i;
+  }
+  return -1;
+}
+
+/**
+ * Скругление стыка: дуга вокруг угла.
+ *
+ * Пересечение смещённых прямых годится не всегда: на остром углу оно
+ * уходит за конец ребра, и ребро пришлось бы развернуть назад — тогда линия
+ * припуска пересекает сама себя. Дуга вокруг угла остаётся верной всегда.
+ */
+function roundJoin(
+  current: OffsetPrimitive,
+  next: OffsetPrimitive,
+  corner: Point,
+  radius: number
+): Joint {
+  const end = primitivePointAt(current, 1);
+  const start = primitivePointAt(next, 0);
+  const a = { x: end.x - corner.x, y: end.y - corner.y };
+  const b = { x: start.x - corner.x, y: start.y - corner.y };
+  const from = Math.atan2(a.y, a.x);
+  // Дуга идёт в ту же сторону, в которую поворачивает контур.
+  const sweep = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
+  return { kind: "arc", center: corner, r: radius, from, to: from + sweep };
+}
+
+/**
+ * Соединение, когда пересечение смещённых прямых не годится.
+ *
+ * Дуга возможна только если припуски по обе стороны стыка равны: иначе
+ * концы дуги не совпадут с концами рёбер.
+ */
+function fallbackJoin(
+  current: OffsetPrimitive,
+  next: OffsetPrimitive,
+  corner: Point,
+  distanceCurrent: number,
+  distanceNext: number
+): Joint {
+  if (Math.abs(distanceCurrent - distanceNext) < 0.01 && distanceCurrent > 0) {
+    return roundJoin(current, next, corner, distanceCurrent);
+  }
+  return { kind: "bevel" };
+}
+
+/**
+ * Годится ли точка соединения: обрезка по ней не должна развернуть следующее
+ * ребро.
+ *
+ * Если точка лежит за концом следующего ребра, ребро пришлось бы развернуть
+ * назад. Точка раньше начала текущего ребра — другой случай: там путь
+ * обрезается по точке (см. `findPrimitiveWithPoint`).
+ */
+function isUsableJoint(current: OffsetPrimitive, next: OffsetPrimitive, point: Point): boolean {
+  if (current.kind !== "line" || next.kind !== "line") return false;
+  const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
+  const alongNext = (point.x - next.a.x) * d2.x + (point.y - next.a.y) * d2.y;
+  const nextLength = d2.x * d2.x + d2.y * d2.y;
+  return alongNext <= nextLength + 1e-6;
+}
+
 /** Соединение на вогнутом угле. */
 function joinConcave(
   current: OffsetPrimitive,
-  next: OffsetPrimitive
-): { kind: "point"; point: Point } | { kind: "bevel" } {
+  next: OffsetPrimitive,
+  corner: Point,
+  distanceCurrent: number,
+  distanceNext: number
+): Joint {
   if (current.kind === "line" && next.kind === "line") {
     const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
     const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
     const point = intersectLines(current.a, d1, next.a, d2);
-    if (point) return { kind: "point", point };
+    if (point && isUsableJoint(current, next, point)) return { kind: "point", point };
   }
-  return { kind: "bevel" };
+  return fallbackJoin(current, next, corner, distanceCurrent, distanceNext);
 }
 
 /**
@@ -338,6 +503,11 @@ function joinConcave(
  * `distanceCurrent` и `distanceNext` — припуски двух рёбер: длина митера
  * зависит от них, поэтому предел митера считается по припуску, а не по длине
  * ребра.
+ *
+ * Митер годится не всегда. На остром выпуклом угле (например в плече, где
+ * горловина переда встречается с горловиной спинки) пересечение смещённых
+ * прямых уходит за начало текущего ребра: ребро пришлось бы развернуть назад.
+ * Тогда стык скругляется дугой вокруг вершины.
  */
 function joinConvex(
   current: OffsetPrimitive,
@@ -346,7 +516,7 @@ function joinConvex(
   miterLimit: number,
   distanceCurrent: number,
   distanceNext: number
-): { kind: "point"; point: Point } | { kind: "bevel" } {
+): Joint {
   if (current.kind === "line" && next.kind === "line") {
     const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
     const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
@@ -357,9 +527,11 @@ function joinConvex(
       // припусков, а не от длины ребра: иначе на длинном ребре «нос» проходит
       // любой предел и линия припуска уезжает за деталь.
       const limit = miterLimit * Math.max(distanceCurrent, distanceNext);
-      if (miter <= limit + 1e-6) return { kind: "point", point };
+      if (miter <= limit + 1e-6 && isUsableJoint(current, next, point)) {
+        return { kind: "point", point };
+      }
     }
-    return { kind: "bevel" };
+    return fallbackJoin(current, next, corner, distanceCurrent, distanceNext);
   }
   if (current.kind === "line" && next.kind === "arc") {
     const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
