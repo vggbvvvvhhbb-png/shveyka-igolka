@@ -1,4 +1,5 @@
 import type { Recipe } from "@shveyka/core/pattern/contracts";
+import { baseJacketRecipe, baseNightgownRecipe, baseTrousersRecipe } from "../base/garments";
 import { bodiceSloperRecipe } from "./bodice-sloper";
 import { circleSkirtRecipe } from "./circle-skirt";
 import { adultDrawersRecipe, childDrawersRecipe } from "./drawers-blair";
@@ -104,7 +105,14 @@ export {
 } from "./trousers-pivnick";
 export type { TrousersMeasures, TrouserFrontDraft, TrouserBackDraft } from "./trousers-pivnick";
 
-/** Все рецепты по ключу изделия. */
+/**
+ * Все рецепты по ключу изделия.
+ *
+ * Жакет, ночная рубашка и брюки строит **новая база**: closed-form чертежи
+ * от мерок, без дюймов и книжных долей. Книжные рецепты (Blair, Pivnick)
+ * остаются в проекте как «методика и история» и как эталон для сравнения —
+ * их видно под именами `jacket-blair`, `nightgown-blair`, `trousers-pivnick`.
+ */
 export const RECIPES: Record<string, Recipe> = {
   "bodice-sloper": bodiceSloperRecipe(),
   "circle-skirt": circleSkirtRecipe("circle", "circle-skirt"),
@@ -114,10 +122,14 @@ export const RECIPES: Record<string, Recipe> = {
   "drawers-child": childDrawersRecipe(),
   "drawers-adult": adultDrawersRecipe(),
   waist: blairWaistRecipe,
-  jacket: blairJacketRecipe,
-  nightgown: blairNightgownRecipe,
+  jacket: baseJacketRecipe,
+  nightgown: baseNightgownRecipe,
   slip: slipRecipe,
-  trousers: trousersPivnickRecipe,
+  trousers: baseTrousersRecipe,
+  // Книжные крои — для сравнения и для «методики», не для выдачи.
+  "jacket-blair": blairJacketRecipe,
+  "nightgown-blair": blairNightgownRecipe,
+  "trousers-pivnick": trousersPivnickRecipe,
 };
 
 /**

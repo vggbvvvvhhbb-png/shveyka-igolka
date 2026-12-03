@@ -29,13 +29,19 @@ export const TROUSERS_INSEAM_TOLERANCE_MM = 2;
 /** Допуск равенства боковых швов, миллиметры. */
 export const TROUSERS_SIDE_TOLERANCE_MM = 6;
 
-/** Имена рёбер, по которым сравниваются швы брюк. */
+/**
+ * Имена рёбер, по которым сравниваются швы брюк.
+ *
+ * Имена перечислены и для книжного кроя (Pivnick), и для новой базы: у
+ * половины новой базы свои имена рёбер, потому что боковой шов у неё общий
+ * для переда и спинки, а не раздельный.
+ */
 const EDGES = {
-  frontSide: ["side-front-lower", "side-front-upper"],
-  backSide: ["side-back-lower", "side-back-hip", "side-back-upper"],
+  frontSide: ["side-front-lower", "side-front-upper", "side-trousers"],
+  backSide: ["side-back-lower", "side-back-hip", "side-back-upper", "side-trousers"],
   frontInseam: ["inseam"],
-  backInseam: ["inseam-back"],
-  frontCrotch: ["crotch"],
+  backInseam: ["inseam-back", "inseam"],
+  frontCrotch: ["crotch", "crotch-front"],
   backCrotch: ["crotch-back"],
 } as const;
 
@@ -104,23 +110,29 @@ export function checkTrouserSeams(pieces: PatternPiece[]): QcIssue[] {
     });
   }
 
-  // Кривая сиденья: расхождение в самой книге, показываем честно.
+  // Кривая сиденья: переда и спинки сшиваются друг с другом, поэтому длины
+  // у них должны совпадать. В книге Пивник они построены от разных точек и
+  // расходятся на десятки миллиметров — это ошибка построения, а не
+  // особенность кроя.
   const frontCrotch = edgeTotal(front, EDGES.frontCrotch);
   const backCrotch = edgeTotal(back, EDGES.backCrotch);
   const crotchDiff = Math.abs(frontCrotch - backCrotch);
   if (crotchDiff > TROUSERS_SIDE_TOLERANCE_MM) {
+    // Книжный крой построен от разных точек, и разбор расхождения лежит в
+    // docs/solutions/53. Новая база строит обе кривые одной длины, поэтому
+    // ссылка на книгу у неё лишняя.
+    const fromBook = front.recipeRef?.book === "Pivnick 1949";
     issues.push({
       level: "warn",
       code: "TROUSERS_CROTCH",
       human:
         `Кривые сиденья переда и спинки разной длины: ` +
         `${frontCrotch.toFixed(1)} мм и ${backCrotch.toFixed(1)} мм ` +
-        `(разница ${crotchDiff.toFixed(1)} мм). В книге Пивник они построены ` +
-        `от разных точек и не совпадают: передняя кривая идёт от центра ` +
-        `переда (шаг 25), задняя — от линии бёдер (шаг 46). Сшивать их надо ` +
-        `с лёгкой посадкой; подробности — в docs/solutions/53.`,
+        `(разница ${crotchDiff.toFixed(1)} мм). Эти кривые сшиваются друг с ` +
+        `другом, поэтому разница уйдёт в складку на промежности.` +
+        (fromBook ? ` Подробности разбора — в docs/solutions/53.` : ""),
       pieces: [front.id, back.id],
-      source: { book: "Pivnick 1949", page: 266 },
+      ...(fromBook ? { source: { book: "Pivnick 1949", page: 266 } } : {}),
     });
   }
 

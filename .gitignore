@@ -36,6 +36,9 @@ apps/bot/data/
 # scripts/build-font.mjs. В репозитории лежит только готовый font-data.ts.
 packages/pattern/assets/fonts/*.ttf
 
+# Предпросмотр выкройки: картинки, которые собирает scripts/preview.ts.
+tmp-preview/
+
 # Навыки, установленные агентами: локальные служебные файлы,
 # к проекту они отношения не имеют.
 .agents/

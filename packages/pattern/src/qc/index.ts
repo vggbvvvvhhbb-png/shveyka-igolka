@@ -227,7 +227,10 @@ export function checkWaistSum(pieces: PatternPiece[], expectedWaistMm: number): 
   for (const piece of pieces) {
     const factor = cutTotal(piece);
     for (const segment of piece.outline) {
-      if (!segment.name || baseEdgeName(segment.name) !== "waist") continue;
+      // Имя ребра талии может быть уточнённым («waist-front», «waist-back»):
+      // полочка и спинка не сшиваются друг с другом по талии, поэтому имена
+      // у них разные, а талия у них одна и та же.
+      if (!segment.name || !baseEdgeName(segment.name).startsWith("waist")) continue;
       sum += segmentLength(segment) * factor;
       used.push(piece.name);
     }
@@ -544,7 +547,9 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
     for (const segment of piece.outline) {
       if (segment.name === "sleeveCap") {
         capLengths.push({ piece, length: segmentLength(segment) });
-      } else if (segment.name === "armhole") {
+      } else if (segment.name && segment.name.startsWith("armhole")) {
+        // Пройма полочки и пройма спинки сшиты окатом рукава, поэтому
+        // сравнивать надо их сумму, а не каждую по отдельности.
         armholeLengths.push({ piece, length: segmentLength(segment) });
       }
     }
@@ -556,9 +561,13 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
   const rigid = spec.fabric?.stretch === "none";
   const minEase = rigid ? SLEEVE_EASE_MIN_RIGID_MM : SLEEVE_EASE_MIN_MM;
 
-  const cap = capLengths[0];
-  const armhole = armholeLengths[0];
-  const ease = cap.length - armhole.length;
+  // Окат может состоять из нескольких кусков (прямая пройма переда, посадка
+  // на плече, пройма спинки) — считаем всю длину шва.
+  const cap = capLengths.reduce((sum, item) => sum + item.length, 0);
+  const armhole = armholeLengths.reduce((sum, item) => sum + item.length, 0);
+  const ease = cap - armhole;
+  const capPieces = capLengths.map((item) => item.piece.id);
+  const armholePieces = armholeLengths.map((item) => item.piece.id);
 
   if (ease < minEase) {
     issues.push({
@@ -568,7 +577,7 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
         `Посадка оката — ${ease.toFixed(0)} мм, а нужно от ${minEase} мм ` +
         `(${rigid ? "жёсткая ткань" : "обычная ткань"}). Рукав не влезет в пройму: ` +
         `либо увеличьте высоту оката, либо возьмите другую ткань.`,
-      pieces: [cap.piece.id, armhole.piece.id],
+      pieces: [...capPieces, ...armholePieces],
       source: { book: "Pivnick 1949", page: 115 },
     });
   } else if (ease > SLEEVE_EASE_MAX_MM) {
@@ -578,7 +587,7 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
       human:
         `Посадка оката — ${ease.toFixed(0)} мм, а больше ${SLEEVE_EASE_MAX_MM} мм уже не посадка, ` +
         `а запас: у проймы соберётся складка.`,
-      pieces: [cap.piece.id, armhole.piece.id],
+      pieces: [...capPieces, ...armholePieces],
       source: { book: "Pivnick 1949", page: 115 },
     });
   }
@@ -668,15 +677,25 @@ export function checkSizeLimit(
 }
 
 /**
+ * Изделия, у которых линия талии изделия не равна обхвату талии.
+ *
+ * - `bodice-sloper`: талия лифа — плоская ширина «от бока до бока», взятая с
+ *   фигуры по Пивник, а не обхват; сходимость половины талии с меркой
+ *   проверяет сам рецепт (см. `recipes/bodice-sloper.ts`).
+ * - `drawers-child` и `drawers-adult`: по Блер верх ноги отрезается от 4/7
+ *   мерки пояса, а пояс кроится отдельной деталью (Blair 1897, стр. 14–15
+ *   и 30–32). Линия талии панталонов потому и не равна обхвату талии.
+ */
+const WAIST_IS_NOT_GIRTH = new Set(["bodice-sloper", "drawers-child", "drawers-adult"]);
+
+/**
  * Полная проверка выкройки.
  *
  * `expectedWaistMm` — талия изделия с прибавкой: именно та сумма, которую
  * должна дать выкройка.
  *
- * Исключение — основа лифа (`bodice-sloper`): её талия не обхват, а плоская
- * ширина «от бока до бока», взятая с фигуры по Пивник. Сравнивать её с
- * обхватом бессмысленно; сходимость половины талии с меркой проверяет сам
- * рецепт (см. `recipes/bodice-sloper.ts`).
+ * Исключения перечислены в `WAIST_IS_NOT_GIRTH`: у части изделий линия талии
+ * по построению не равна обхвату, и сравнивать её с обхватом бессмысленно.
  */
 export function runQc(
   pieces: PatternPiece[],
@@ -704,7 +723,7 @@ export function runQc(
     ...checkShrinkage(spec),
     ...checkSizeLimit(context?.measurements, context?.sizeLimits),
   ];
-  if (expectedWaistMm !== undefined && spec.garment !== "bodice-sloper") {
+  if (expectedWaistMm !== undefined && !WAIST_IS_NOT_GIRTH.has(spec.garment)) {
     issues.push(...checkWaistSum(pieces, expectedWaistMm));
   }
   const passed = !issues.some((issue) => issue.level === "error");

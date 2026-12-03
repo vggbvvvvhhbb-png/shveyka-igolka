@@ -1,0 +1,50 @@
+/**
+ * Новая база построения: closed-form чертежи от мерок.
+ *
+ * Старые рецепты (Blair, Zeisler, ICS, Pivnick) не выброшены: они остаются
+ * как «методика и история» и как эталон для сравнения. Но геометрию изделий
+ * теперь строит эта база.
+ *
+ * Главное отличие от старого подхода: ни одной дюймовой константы и ни
+ * одной «доли от книги». Все размеры выводятся из мерок по формулам, а
+ * оставшиеся пропорции (наклон плеча, глубина горловины) собраны в
+ * версионируемых таблицах `tables.ts`.
+ */
+
+export {
+  BASE_TABLES_VERSION,
+  COLLAR_TABLE,
+  SLEEVE_TABLE,
+  SKIRT_TABLE,
+  TORSO_TABLE,
+  TROUSERS_TABLE,
+} from "./tables";
+export { curveThrough, distance, line, polylineLength, type P } from "./curves";
+export {
+  draftTorso,
+  type DraftPiece,
+  type InternalLine,
+  type TorsoDraft,
+  type TorsoLandmarks,
+  type TorsoMeasures,
+  type TorsoOptions,
+} from "./torso";
+export { draftSleeve, type SleeveDraft, type SleeveOptions } from "./sleeve";
+export { draftCollar, type CollarOptions } from "./collar";
+export { draftGatheredSkirt, type SkirtOptions } from "./skirt";
+export {
+  draftTrousers,
+  type TrousersDraft,
+  type TrousersMeasures,
+  type TrousersOptions,
+} from "./trousers";
+export { toPatternPiece, type PieceMeta } from "./piece";
+export {
+  BASE_EASE,
+  baseJacketRecipe,
+  baseNightgownRecipe,
+  baseTrousersRecipe,
+  buildBaseJacket,
+  buildBaseNightgown,
+  buildBaseTrousers,
+} from "./garments";
