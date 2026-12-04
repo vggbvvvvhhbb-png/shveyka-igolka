@@ -1,9 +1,15 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../build";
-import { tileGrid, TILE_BLEED, TILE_MM } from "../print/tiles";
+import { tileFrames, tileGrid, TILE_BLEED, TILE_MM } from "../print/tiles";
 import { layoutPieces } from "./layout";
-import { buildPatternPdf, normalizeSheet, tilePrintFor } from "./pdf";
+import {
+  bleedSheetExtras,
+  buildPatternPdf,
+  CALIBRATION_MM,
+  normalizeSheet,
+  tilePrintFor,
+} from "./pdf";
 
 const spec: DesignSpec = {
   garment: "circle-skirt",
@@ -115,6 +121,65 @@ describe("PDF выкройки", () => {
     expect(butt.bleed).toBe(false);
     expect(butt.labelInset).toBe(0);
     expect(butt.spec.margin).toEqual({ x: 10, y: 11 });
+  });
+
+  it("в режиме «в обрез» на каждом листе есть калибровка и предупреждение (C2)", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      format: "a4-bleed",
+      fabricWidthMm: 1400,
+    });
+    const grid = tileGrid(pdf.sheet.width, pdf.sheet.height, TILE_BLEED);
+    const frames = tileFrames(grid);
+    expect(frames.length).toBe(pdf.tilePages);
+
+    for (const frame of frames) {
+      const extras = bleedSheetExtras(frame, []);
+
+      // Квадрат ровно 100 мм: столько человек и проверяет линейкой.
+      expect(extras.calibration.x1 - extras.calibration.x0).toBe(CALIBRATION_MM);
+      expect(extras.calibration.y1 - extras.calibration.y0).toBe(CALIBRATION_MM);
+
+      // Квадрат целиком внутри листа: за край бумаги принтер не печатает.
+      expect(extras.calibration.x0).toBeGreaterThanOrEqual(frame.box.x0);
+      expect(extras.calibration.x1).toBeLessThanOrEqual(frame.box.x1);
+      expect(extras.calibration.y0).toBeGreaterThanOrEqual(frame.box.y0);
+      expect(extras.calibration.y1).toBeLessThanOrEqual(frame.box.y1);
+
+      // Предупреждение не наезжает на калибровку.
+      const overlapWidth =
+        Math.min(extras.warning.x1, extras.calibration.x1) -
+        Math.max(extras.warning.x0, extras.calibration.x0);
+      const overlapHeight =
+        Math.min(extras.warning.y1, extras.calibration.y1) -
+        Math.max(extras.warning.y0, extras.calibration.y0);
+      expect(overlapWidth > 0 && overlapHeight > 0).toBe(false);
+    }
+  });
+
+  it("калибровка не ложится на деталь: выбирается свободный угол", () => {
+    const frame = {
+      row: 0,
+      col: 0,
+      index: 0,
+      code: "A01",
+      box: { x0: 0, y0: 0, x1: 210, y1: 297 },
+      corners: [
+        { x: 0, y: 0 },
+        { x: 210, y: 0 },
+        { x: 210, y: 297 },
+        { x: 0, y: 297 },
+      ],
+    };
+    // Деталь лежит в левом нижнем углу листа.
+    const extras = bleedSheetExtras(frame, [{ x0: 0, y0: 0, x1: 120, y1: 120 }]);
+    const overlaps =
+      extras.calibration.x0 < 120 &&
+      extras.calibration.x1 > 0 &&
+      extras.calibration.y0 < 120 &&
+      extras.calibration.y1 > 0;
+    expect(overlaps).toBe(false);
   });
 
   it("отражение не ломает сборку и не меняет размер раскладки", async () => {

@@ -16,6 +16,7 @@ import {
 } from "pdf-lib";
 import { arcSweep, type BBox, type Point, type Segment } from "../geometry/path";
 import { mirrorPiece } from "../geometry/mirror";
+import printFidelityJson from "../../../../registry/print-fidelity.json";
 import {
   TILE_BLEED,
   TILE_BUTT,
@@ -52,7 +53,9 @@ import { drawMaterialsPage } from "./materials";
  * - **в обрез** (`a4-bleed`) — печатное поле равно всему листу, 210×297 мм.
  *   Чертёж доходит до самого края бумаги, пунктирная линия идёт ровно по
  *   краю листа, и лист обрезать не нужно: стопка стыкуется физическими
- *   краями. Такой режим требует печати без полей (borderless).
+ *   краями. Такой режим требует печати без полей (borderless), и принтер
+ *   расширяет лист на 1–3% — поэтому на **каждом** листе печатается
+ *   калибровочный квадрат 100 мм и крупное предупреждение (C2).
  *
  * Печать всегда в миллиметрах: PDF считает в пунктах, `pt = mm × 72 / 25.4`.
  */
@@ -75,8 +78,20 @@ export const PRINTABLE_MM = {
   h: A4.h - PAGE_MARGIN_MM * 2,
 };
 
+/**
+ * Физика печати из реестра (приложение Г).
+ *
+ * Размеры страниц, сторона калибровочного квадрата и параметры bleed-режима
+ * лежат в `registry/print-fidelity.json`: это физика принтера, а не решение
+ * экспортёра, и меняться она должна не здесь.
+ */
+const PRINT_FIDELITY = printFidelityJson;
+
 /** Сторона калибровочного квадрата, миллиметры. */
-export const CALIBRATION_MM = 100;
+export const CALIBRATION_MM = PRINT_FIDELITY.calibration.squareMm;
+
+/** Допуск печати 1:1, миллиметры. */
+export const CALIBRATION_TOLERANCE_MM = PRINT_FIDELITY.calibration.toleranceMm;
 
 /** Цвета линий. */
 const COLOR_CUT = rgb(0.05, 0.05, 0.05);
@@ -906,6 +921,15 @@ function drawTiles(
       print
     );
 
+    // Физика bleed-режима (C2): калибровочный квадрат на каждом листе и
+    // крупное предупреждение о печати без полей. В режиме «встык» квадрат
+    // остаётся отдельной страницей — там печать не расширяется.
+    if (print.bleed) {
+      const extras = bleedSheetExtras(frame, rects);
+      drawSheetCalibration(page, fonts, map, extras.calibration);
+      drawBleedWarning(page, fonts, map, extras.warning);
+    }
+
     pageIndex += 1;
   }
 
@@ -981,6 +1005,204 @@ function drawTrimLine(page: PDFPage, map: Mapper, frame: TileFrame): void {
       dashArray: [8 * PT_PER_MM, 2.5 * PT_PER_MM, 1.5 * PT_PER_MM, 2.5 * PT_PER_MM],
     });
   }
+}
+
+/* ── Физика bleed-режима (C2) ──────────────────────────────────────────────── */
+
+/** Угол листа. */
+type SheetCorner = "bottom-left" | "bottom-right" | "top-left" | "top-right";
+
+/** Углы листа в порядке обхода: по умолчанию берётся первый свободный. */
+const SHEET_CORNERS: SheetCorner[] = ["bottom-left", "bottom-right", "top-left", "top-right"];
+
+/** Отступ калибровочного квадрата от края листа, миллиметры. */
+const CALIBRATION_INSET_MM = 5;
+
+/** Отступ предупреждения от края листа, миллиметры: в обрез край режут. */
+const BLEED_WARNING_INSET_MM = 12;
+
+/** Размер блока предупреждения на листе, миллиметры. */
+const BLEED_WARNING_SIZE_MM = { width: 60, height: 14 };
+
+/** Прямоугольник в углу листа. */
+function cornerRect(
+  frame: TileFrame,
+  corner: SheetCorner,
+  width: number,
+  height: number,
+  inset: number
+): SheetRect {
+  const { x0, y0, x1, y1 } = frame.box;
+  const left = corner.endsWith("left") ? x0 + inset : x1 - inset - width;
+  const bottom = corner.startsWith("bottom") ? y0 + inset : y1 - inset - height;
+  return { x0: left, y0: bottom, x1: left + width, y1: bottom + height };
+}
+
+/** Площадь перекрытия прямоугольника с деталями листа. */
+function overlapArea(rect: SheetRect, boxes: SheetRect[]): number {
+  return boxes.reduce((sum, box) => {
+    const width = Math.min(rect.x1, box.x1) - Math.max(rect.x0, box.x0);
+    const height = Math.min(rect.y1, box.y1) - Math.max(rect.y0, box.y0);
+    return sum + (width > 0 && height > 0 ? width * height : 0);
+  }, 0);
+}
+
+/**
+ * Угол, где меньше всего чертежа.
+ *
+ * Подсказку, предупреждение и калибровочный квадрат туда и кладут: закрывать
+ * линию детали нельзя — человек увидит мусор вместо выкройки.
+ */
+function freestCorner(
+  frame: TileFrame,
+  boxes: SheetRect[],
+  size: { width: number; height: number },
+  inset: number,
+  taken: SheetCorner[] = []
+): SheetCorner {
+  let best: SheetCorner = "bottom-left";
+  let bestArea = Number.POSITIVE_INFINITY;
+  for (const corner of SHEET_CORNERS) {
+    if (taken.includes(corner)) continue;
+    const area = overlapArea(cornerRect(frame, corner, size.width, size.height, inset), boxes);
+    if (area < bestArea) {
+      bestArea = area;
+      best = corner;
+    }
+  }
+  return best;
+}
+
+/**
+ * Что печатается на листе сверх чертежа в режиме «в обрез» (C2).
+ *
+ * Прямоугольники даны в координатах полотна, как и всё остальное на листе.
+ */
+export type BleedSheetExtras = {
+  /** Прямоугольник калибровочного квадрата. */
+  calibration: SheetRect;
+  /** Прямоугольник предупреждения о печати без полей. */
+  warning: SheetRect;
+};
+
+/**
+ * Раскладка калибровки и предупреждения на листе.
+ *
+ * Обе вещи кладутся в те углы, где меньше всего чертежа: закрывать линию
+ * детали нельзя — человек увидит мусор вместо выкройки.
+ */
+export function bleedSheetExtras(frame: TileFrame, boxes: SheetRect[]): BleedSheetExtras {
+  const size = CALIBRATION_MM;
+  const squareCorner = freestCorner(
+    frame,
+    boxes,
+    { width: size, height: size },
+    CALIBRATION_INSET_MM
+  );
+  const calibration = cornerRect(frame, squareCorner, size, size, CALIBRATION_INSET_MM);
+  const warningCorner = freestCorner(frame, boxes, BLEED_WARNING_SIZE_MM, BLEED_WARNING_INSET_MM, [
+    squareCorner,
+  ]);
+  const warning = cornerRect(
+    frame,
+    warningCorner,
+    BLEED_WARNING_SIZE_MM.width,
+    BLEED_WARNING_SIZE_MM.height,
+    BLEED_WARNING_INSET_MM
+  );
+  return { calibration, warning };
+}
+
+/**
+ * Калибровочный квадрат на листе в режиме «в обрез» (C2).
+ *
+ * В bleed-режиме принтер расширяет изображение на 1–3%: квадрат 100 мм после
+ * печати оказывается 102–103 мм, а вместе с ним масштабируется весь чертёж.
+ * Поэтому квадрат печатается **на каждом листе**: он показывает, что именно
+ * этот лист вышел в допуск, а не соседний.
+ */
+function drawSheetCalibration(page: PDFPage, fonts: PdfFonts, map: Mapper, rect: SheetRect): void {
+  const size = CALIBRATION_MM;
+  const a = map({ x: rect.x0, y: rect.y0 });
+  const b = map({ x: rect.x1, y: rect.y1 });
+
+  page.drawRectangle({
+    x: a.x,
+    y: a.y,
+    width: b.x - a.x,
+    height: b.y - a.y,
+    borderColor: COLOR_CUT,
+    borderWidth: THICKNESS.cut * PT_PER_MM,
+  });
+
+  // Сетка 10 мм: видно, куда именно поехала печать.
+  for (let i = 1; i < 10; i += 1) {
+    const step = (size / 10) * i;
+    page.drawLine({
+      start: { x: a.x + step * PT_PER_MM, y: a.y },
+      end: { x: a.x + step * PT_PER_MM, y: b.y },
+      thickness: THICKNESS.grid * PT_PER_MM,
+      color: COLOR_ALLOWANCE,
+    });
+    page.drawLine({
+      start: { x: a.x, y: a.y + step * PT_PER_MM },
+      end: { x: b.x, y: a.y + step * PT_PER_MM },
+      thickness: THICKNESS.grid * PT_PER_MM,
+      color: COLOR_ALLOWANCE,
+    });
+  }
+
+  page.drawText(`${size} мм`, {
+    x: a.x + 2 * PT_PER_MM,
+    y: b.y - 7 * PT_PER_MM,
+    size: 10,
+    font: fonts.bold,
+    color: COLOR_TEXT,
+  });
+  page.drawText(`проверьте линейкой (допуск ${CALIBRATION_TOLERANCE_MM} мм)`, {
+    x: a.x + 2 * PT_PER_MM,
+    y: b.y - 11 * PT_PER_MM,
+    size: 7,
+    font: fonts.regular,
+    color: COLOR_TEXT,
+  });
+}
+
+/**
+ * Крупное предупреждение в режиме «в обрез» (C2).
+ *
+ * Без полей печатать обязаны: иначе принтер срежет последние миллиметры
+ * чертежа. Expansion при этом расширяет лист на 1–3% — это уже за допуском
+ * печати 1:1, поэтому расширение надо выключить в минимум.
+ *
+ * Предупреждение печатается на каждом листе: человек может начать печать с
+ * любого листа стопки.
+ */
+function drawBleedWarning(page: PDFPage, fonts: PdfFonts, map: Mapper, rect: SheetRect): void {
+  const lines = ["БЕЗ ПОЛЕЙ (BORDERLESS)", "EXPANSION — В МИНИМУМ"];
+  const size = 11;
+  const lineHeight = 4.5;
+  const padding = 2;
+  const a = map({ x: rect.x0, y: rect.y0 });
+  const b = map({ x: rect.x1, y: rect.y1 });
+
+  page.drawRectangle({
+    x: a.x,
+    y: a.y,
+    width: b.x - a.x,
+    height: b.y - a.y,
+    color: rgb(1, 1, 1),
+  });
+
+  lines.forEach((line, index) => {
+    page.drawText(line, {
+      x: a.x + padding * PT_PER_MM,
+      y: b.y - (padding + lineHeight * (index + 1) + 1) * PT_PER_MM,
+      size,
+      font: fonts.bold,
+      color: COLOR_TEXT,
+    });
+  });
 }
 
 /**
