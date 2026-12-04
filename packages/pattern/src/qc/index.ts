@@ -21,6 +21,7 @@ import { buildPieceAllowance, hasAllowance } from "../export/svg";
 import { checkCurves, checkLapelNotch, checkNeckAngle } from "./geometry";
 import { checkProportionStatuses } from "./proportions";
 import { checkTrouserSeams } from "./trousers";
+import { checkCompleteness } from "./completeness";
 
 /**
  * Контролёр: проверки выкройки кодом.
@@ -721,6 +722,7 @@ export function runQc(
 ): QcReport {
   const issues: QcIssue[] = [
     ...checkClosed(pieces),
+    ...checkCompleteness(pieces, spec.garment),
     ...walkSeams(pieces),
     ...checkGrain(pieces),
     ...checkNotches(pieces),

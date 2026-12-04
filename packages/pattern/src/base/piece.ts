@@ -7,7 +7,7 @@
  * трогая печать.
  */
 
-import type { Material, PatternPiece } from "@shveyka/core/pattern/contracts";
+import type { Material, PatternPiece, PieceClass } from "@shveyka/core/pattern/contracts";
 import type { DraftPiece } from "./torso";
 
 /** Что лекало знает о себе помимо геометрии. */
@@ -26,6 +26,8 @@ export type PieceMeta = {
   recipeRef?: { book: string; chapter: string; page: number } | null;
   /** Свой припуск на швы; если не задан — общий. */
   seamAllowanceMm?: number;
+  /** Класс детали: полочка, подборт, подкладка. */
+  pieceClass?: PieceClass;
 };
 
 /** Собирает лекало из черновика. */
@@ -58,6 +60,7 @@ export function toPatternPiece(
     recipeRef: meta.recipeRef ?? null,
     material: meta.material,
     materialLabel: meta.materialLabel,
+    pieceClass: meta.pieceClass,
     lapelNotch: draft.lapelNotch,
   };
 }

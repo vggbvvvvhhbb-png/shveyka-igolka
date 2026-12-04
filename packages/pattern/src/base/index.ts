@@ -14,6 +14,9 @@
 export {
   BASE_TABLES_VERSION,
   COLLAR_TABLE,
+  FACING_TABLE,
+  LINING_TABLE,
+  POCKET_TABLE,
   SLEEVE_TABLE,
   SKIRT_TABLE,
   TORSO_TABLE,
@@ -51,6 +54,10 @@ export {
 export { draftSleeve, type SleeveDraft, type SleeveOptions } from "./sleeve";
 export { draftCollar, type CollarOptions } from "./collar";
 export { draftGatheredSkirt, type SkirtOptions } from "./skirt";
+export { draftFacing, type FacingOptions } from "./facing";
+export { draftLining, type LiningDraft, type LiningOptions } from "./lining";
+export { draftPatchPocket, draftPocketFlap, type PocketAnchor } from "./pocket";
+export { chainPoints, offsetChainToRight, resamplePolyline, segmentPoints } from "./chain";
 export {
   draftTrousers,
   type TrousersDraft,

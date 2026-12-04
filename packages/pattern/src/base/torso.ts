@@ -61,6 +61,13 @@ export type TorsoOptions = {
   lapel: boolean;
   /** Форма горловины переда. */
   neckline: "round" | "scoop" | "v";
+  /**
+   * На сколько подмышка поднята, мм.
+   *
+   * Подкладка кроится с поднятой подмышкой: её пройма меньше проймы изделия,
+   * и подкладка не тянет рукав. Для самого изделия это значение — ноль.
+   */
+  armholeRiseMm?: number;
 };
 
 /** Внутренняя линия детали: талия, линия переката лацкана. */
@@ -110,6 +117,13 @@ export type DraftPiece = {
    * там, где получилось.
    */
   lapelNotch?: { point: P; share: number };
+  /**
+   * Край детали, вдоль которого строится подборт.
+   *
+   * Обход идёт в том же направлении, что и контур детали, поэтому подборот
+   * смещается вправо от обхода — внутрь детали.
+   */
+  facingEdge?: Segment[];
 };
 
 /** Опорные точки построения: к ним привязываются остальные детали. */
@@ -230,6 +244,9 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
 
   // Линия проймы: глубина проймы отсчитывается от линии плеча.
   const underarmY = shoulderLineY - measures.armholeDepthMm;
+  // Подмышка может быть поднята (подкладка): тогда пройма короче, и подкладка
+  // не тянет рукав.
+  const frontUnderarmY = underarmY + (options.armholeRiseMm ?? 0);
 
   const frontFlare = frontSuppression * t.hemFlareShare;
   const backFlare = backSuppression * t.hemFlareShare;
@@ -244,7 +261,7 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
   // У лифа бок идёт от проймы до талии, у жакета — от проймы до низа, и
   // подгонять надо одно и то же.
   const frontSideUpper = distance(
-    { x: frontBustWidth, y: underarmY },
+    { x: frontBustWidth, y: frontUnderarmY },
     { x: frontWaistWidth, y: 0 }
   );
   const frontSideLower = isBodice ? 0 : distance({ x: frontWaistWidth, y: 0 }, frontHem);
@@ -252,7 +269,7 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
   const backSideUpper = Math.max(1, frontSideUpper + frontSideLower - backSideLower);
   const backUnderarmY = Math.sqrt(Math.max(1, backSideUpper ** 2 - backSlant ** 2));
 
-  const frontUnderarm: P = { x: frontBustWidth, y: underarmY };
+  const frontUnderarm: P = { x: frontBustWidth, y: frontUnderarmY };
   const backUnderarm: P = { x: backBustWidth, y: backUnderarmY };
   const frontWaist: P = { x: frontWaistWidth, y: 0 };
   const backWaist: P = { x: backWaistWidth, y: 0 };
@@ -447,17 +464,31 @@ function buildFrontPiece(
 
   const outline: Segment[] = [];
   const internalLines: InternalLine[] = [];
+  // Край подборта: передний край, лацкан, горловина и плечо. Подборт идёт
+  // по этому краю от низа переда до конца плеча.
+  const facingEdge: Segment[] = [];
 
-  if (isBodice) {
-    outline.push(line({ x: 0, y: 0 }, breakPoint, "cf-front"));
-  } else {
-    outline.push(line({ x: 0, y: landmarks.hemY }, breakPoint, "cf-front"));
-  }
+  const cfFront = isBodice
+    ? line({ x: 0, y: 0 }, breakPoint, "cf-front")
+    : line({ x: 0, y: landmarks.hemY }, breakPoint, "cf-front");
+  outline.push(cfFront);
+  facingEdge.push(cfFront);
   if (options.lapel) {
-    outline.push(line(breakPoint, notchPoint, "lapel-front"));
+    const lapelFront = line(breakPoint, notchPoint, "lapel-front");
+    outline.push(lapelFront);
+    facingEdge.push(lapelFront);
   }
-  outline.push(...neckPath);
-  outline.push(line(landmarks.frontNeckShoulder, landmarks.frontShoulderTip, "shoulder-front"));
+  for (const segment of neckPath) {
+    outline.push(segment);
+    facingEdge.push(segment);
+  }
+  const shoulderFront = line(
+    landmarks.frontNeckShoulder,
+    landmarks.frontShoulderTip,
+    "shoulder-front"
+  );
+  outline.push(shoulderFront);
+  facingEdge.push(shoulderFront);
   // Пройма идёт от плеча вниз, к подмышке: в этом направлении контур идёт
   // по часовой стрелке и замыкается.
   outline.push(...reverseSegments(armhole));
@@ -507,6 +538,7 @@ function buildFrontPiece(
     waistSegments,
     allowanceOverrides: dartAllowance(darts),
     lapelNotch: options.lapel ? { point: notchPoint, share: notchShare } : undefined,
+    facingEdge,
   };
 }
 
@@ -523,14 +555,22 @@ function buildBackPiece(
 
   const outline: Segment[] = [];
   const internalLines: InternalLine[] = [];
+  // Край подборта: задний край, горловина спинки и плечо. Подборт идёт по
+  // этому краю от низа спинки до конца плеча.
+  const facingEdge: Segment[] = [];
 
-  if (isBodice) {
-    outline.push(line({ x: 0, y: 0 }, landmarks.backNeckCenter, "cb-back"));
-  } else {
-    outline.push(line({ x: 0, y: landmarks.hemY }, landmarks.backNeckCenter, "cb-back"));
+  const cbBack = isBodice
+    ? line({ x: 0, y: 0 }, landmarks.backNeckCenter, "cb-back")
+    : line({ x: 0, y: landmarks.hemY }, landmarks.backNeckCenter, "cb-back");
+  outline.push(cbBack);
+  facingEdge.push(cbBack);
+  for (const segment of reverseSegments([neckCurve])) {
+    outline.push(segment);
+    facingEdge.push(segment);
   }
-  outline.push(...reverseSegments([neckCurve]));
-  outline.push(line(landmarks.backNeckShoulder, landmarks.backShoulderTip, "shoulder-back"));
+  const shoulderBack = line(landmarks.backNeckShoulder, landmarks.backShoulderTip, "shoulder-back");
+  outline.push(shoulderBack);
+  facingEdge.push(shoulderBack);
   outline.push(...reverseSegments(armhole));
   outline.push(line(landmarks.backUnderarm, landmarks.backWaist, "side"));
 
@@ -566,6 +606,7 @@ function buildBackPiece(
     neckline: [neckCurve],
     waistSegments,
     allowanceOverrides: dartAllowance(darts),
+    facingEdge,
   };
 }
 

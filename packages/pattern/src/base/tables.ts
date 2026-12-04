@@ -16,10 +16,10 @@
 /**
  * Версия таблиц. Меняется вместе с числами: версия попадает в отчёт.
  *
- * 1.3.0 — у каждой пропорции появился статус сверки (гейт 21 V4.3): сверена
- * она с референсом или макетом или пока нет. Числа не менялись.
+ * 1.4.0 — добавлены таблицы подборта, подкладки и кармана: жакет собирается
+ * комплектом, а не четырьмя деталями. Числа базы не менялись.
  */
-export const BASE_TABLES_VERSION = "1.3.0";
+export const BASE_TABLES_VERSION = "1.4.0";
 
 /**
  * Статус сверки пропорции.
@@ -662,8 +662,188 @@ export const SKIRT_PROPORTIONS: ProportionStatusMap<typeof SKIRT_TABLE> = {
   },
 };
 
+/**
+ * Пропорции подборта.
+ */
+export const FACING_TABLE = {
+  /**
+   * Ширина подборта переда, мм.
+   *
+   * Подборот — это полоса вдоль переднего края, лацкана и горловины. Ширина
+   * полосы задаёт, сколько ткани уходит в подгибку изделия: подборот
+   * шире 40 мм уже не подшивается, а становится отвороткой.
+   */
+  frontWidthMm: 40,
+
+  /**
+   * Ширина подборта горловины спинки, мм.
+   *
+   * У спинки подборот уже: он держит форму горловины, но его не видно, и
+   * широкий подборот тянет плечи внутрь.
+   */
+  backWidthMm: 25,
+
+  /**
+   * Шаг точек вдоль края, мм.
+   *
+   * Технический шаг расчёта (дискретизация края), к форме изделия не
+   * относится.
+   */
+  stepMm: 10,
+} as const;
+
+/** Статусы пропорций подборта. */
+export const FACING_PROPORTIONS: ProportionStatusMap<typeof FACING_TABLE> = {
+  frontWidthMm: {
+    status: "provisional",
+    title: "ширина подборта переда",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  backWidthMm: {
+    status: "provisional",
+    title: "ширина подборта горловины спинки",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  stepMm: {
+    status: "provisional",
+    title: "шаг точек вдоль края",
+    note: "Технический шаг расчёта (дискретизация края), к форме изделия не относится. С референсом не сверено.",
+  },
+};
+
+/**
+ * Пропорции подкладки.
+ */
+export const LINING_TABLE = {
+  /**
+   * Насколько подкладка меньше основной детали, мм.
+   *
+   * Подкладку кроят меньше основной ткани, иначе она тянет изделие и
+   * «оттягивает» пройму. Разница небольшая: 10 мм — это как раз запас на
+   * то, чтобы подкладка не натягивалась, но ещё держала форму.
+   */
+  easeDeltaMm: 10,
+} as const;
+
+/** Статусы пропорций подкладки. */
+export const LINING_PROPORTIONS: ProportionStatusMap<typeof LINING_TABLE> = {
+  easeDeltaMm: {
+    status: "provisional",
+    title: "запас подкладки по размеру",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+};
+
+/**
+ * Пропорции кармана.
+ */
+export const POCKET_TABLE = {
+  /**
+   * Ширина накладного кармана, мм.
+   *
+   * Классическая ширина кармана на груди: 140 мм — это примерно ширина
+   * лацкана у кармана. Уже — карман выглядит «заложенным», шире — уходит
+   * в боковой шов.
+   */
+  widthMm: 140,
+
+  /**
+   * Высота накладного кармана, мм.
+   *
+   * Карман на груди выше талии: 170 мм — это примерно от линии груди до
+   * середины бедра. Низ кармана не должен доходить до линии талии, иначе
+   * он ломается при надевании.
+   */
+  heightMm: 170,
+
+  /**
+   * Радиус скругления нижних углов кармана, мм.
+   *
+   * Острый угол внизу кармана — это место, где ткань собирается в складку
+   * и рвётся первым. Скругление снимает угол.
+   */
+  cornerRadiusMm: 25,
+
+  /**
+   * Высота клапана кармана, мм.
+   *
+   * Клапан закрывает верх кармана и держит его от отворачивания.
+   */
+  flapHeightMm: 60,
+
+  /**
+   * Насколько клапан шире кармана, мм.
+   *
+   * Клапан должен перекрывать карман, иначе между ними видна щель.
+   */
+  flapOverlapMm: 15,
+
+  /**
+   * Доля ширины полочки, на которой стоит карман, мм.
+   *
+   * Карман стоит не у самого бока: он смещён к центру, чтобы на него не
+   * попадал шов проймы и чтобы до него можно было дотянуться.
+   */
+  atShareOfFrontWidth: 0.42,
+
+  /**
+   * Насколько верх кармана ниже точки груди, мм.
+   *
+   * Карман на груди ставится чуть ниже точки груди: выше он попадает на
+   * вытачку, а ниже — уходит в талию.
+   */
+  topBelowBustMm: 60,
+} as const;
+
+/** Статусы пропорций кармана. */
+export const POCKET_PROPORTIONS: ProportionStatusMap<typeof POCKET_TABLE> = {
+  widthMm: {
+    status: "provisional",
+    title: "ширина накладного кармана",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  heightMm: {
+    status: "provisional",
+    title: "высота накладного кармана",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  cornerRadiusMm: {
+    status: "provisional",
+    title: "скругление нижних углов кармана",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  flapHeightMm: {
+    status: "provisional",
+    title: "высота клапана кармана",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  flapOverlapMm: {
+    status: "provisional",
+    title: "перекрытие клапана над карманом",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  atShareOfFrontWidth: {
+    status: "provisional",
+    title: "положение кармана по ширине полочки",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+  topBelowBustMm: {
+    status: "provisional",
+    title: "положение верха кармана относительно точки груди",
+    note: "Сверено с построением. С референсом выкройки и макетом не сверено.",
+  },
+};
+
 /** Группа таблиц пропорций. */
-export type ProportionGroupId = "torso" | "sleeve" | "collar" | "trousers" | "skirt";
+export type ProportionGroupId =
+  | "torso"
+  | "sleeve"
+  | "collar"
+  | "trousers"
+  | "skirt"
+  | "facing"
+  | "lining"
+  | "pocket";
 
 /** Группа пропорций: имя таблицы, название для человека и статусы. */
 export type ProportionGroup = {
@@ -686,6 +866,9 @@ export const PROPORTION_GROUPS: Record<ProportionGroupId, ProportionGroup> = {
   collar: { table: "COLLAR_TABLE", title: "воротник", proportions: COLLAR_PROPORTIONS },
   trousers: { table: "TROUSERS_TABLE", title: "брюки", proportions: TROUSERS_PROPORTIONS },
   skirt: { table: "SKIRT_TABLE", title: "юбка", proportions: SKIRT_PROPORTIONS },
+  facing: { table: "FACING_TABLE", title: "подборт", proportions: FACING_PROPORTIONS },
+  lining: { table: "LINING_TABLE", title: "подкладка", proportions: LINING_PROPORTIONS },
+  pocket: { table: "POCKET_TABLE", title: "карман", proportions: POCKET_PROPORTIONS },
 };
 
 /**
@@ -695,7 +878,7 @@ export const PROPORTION_GROUPS: Record<ProportionGroupId, ProportionGroup> = {
  * нет, и статусы пропорций к ним не относятся.
  */
 export const GARMENT_PROPORTION_GROUPS: Record<string, ProportionGroupId[]> = {
-  jacket: ["torso", "sleeve", "collar"],
+  jacket: ["torso", "sleeve", "collar", "facing", "lining", "pocket"],
   nightgown: ["torso", "skirt"],
   trousers: ["trousers"],
 };

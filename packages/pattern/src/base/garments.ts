@@ -9,10 +9,13 @@
  */
 
 import type { DesignSpec, PatternPiece, Recipe } from "@shveyka/core/pattern/contracts";
-import { COLLAR_TABLE, SLEEVE_TABLE, TORSO_TABLE } from "./tables";
+import { COLLAR_TABLE, FACING_TABLE, POCKET_TABLE, SLEEVE_TABLE, TORSO_TABLE } from "./tables";
 import { draftCollar } from "./collar";
 import { draftSleeve } from "./sleeve";
 import { draftGatheredSkirt } from "./skirt";
+import { draftFacing } from "./facing";
+import { draftLining } from "./lining";
+import { draftPatchPocket, draftPocketFlap } from "./pocket";
 import { toPatternPiece } from "./piece";
 import { draftTorso, type TorsoMeasures, type TorsoOptions } from "./torso";
 import { draftTrousers, type TrousersDraft, type TrousersMeasures } from "./trousers";
@@ -67,7 +70,14 @@ const JACKET_STEPS = [
 ];
 
 /**
- * Жакет: полочка с лацканом, спинка, рукав, воротник.
+ * Жакет: полочка с лацканом, спинка, рукав, воротник, подборты, подкладка
+ * и карман с клапаном.
+ *
+ * Жакет собирается **комплектом**: каждая деталь, без которой изделие не
+ * сшить, объявлена в манифесте комплекта (`qc/completeness.ts`). Подборты и
+ * подкладка — не украшение: без подборта край не держит форму, без
+ * подкладки изделие шьётся «наизнанку», а карман без клапана отворачивается
+ * на ходу.
  */
 export function buildBaseJacket(
   measurements: Record<string, number>,
@@ -107,27 +117,156 @@ export function buildBaseJacket(
     standMm: COLLAR_TABLE.standMm,
   });
 
+  // Подборты идут по краю детали: переднему краю, лацкану, горловине и
+  // плечу. Передний и задний подборты сходятся на плечевом шве.
+  const frontFacing = draftFacing({
+    id: "front-facing",
+    name: "Подборт переда",
+    edge: torso.front.facingEdge ?? [],
+    widthMm: FACING_TABLE.frontWidthMm,
+    seamName: "facing-front-seam",
+    hemName: "facing-front-hem",
+  });
+  const backFacing = draftFacing({
+    id: "back-facing",
+    name: "Подборт горловины спинки",
+    edge: torso.back.facingEdge ?? [],
+    widthMm: FACING_TABLE.backWidthMm,
+    seamName: "facing-back-seam",
+    hemName: "facing-back-hem",
+  });
+
+  // Подкладка строится той же базой с меньшей прибавкой: её пройма меньше
+  // проймы изделия, и подкладка не тянет рукав.
+  const lining = draftLining(measures, {
+    lengthMm: spec.lengthMm,
+    ease: { bustMm: options.ease.bustMm, waistMm: options.ease.waistMm },
+    lapel: true,
+    neckline: "v",
+  });
+
+  // Карман стоит на груди: по точке груди и ширине полочки.
+  const pocketAnchor = {
+    centerX: torso.landmarks.frontBustWidth * POCKET_TABLE.atShareOfFrontWidth,
+    topY: torso.landmarks.bustPoint.y - POCKET_TABLE.topBelowBustMm,
+  };
+  const pocket = draftPatchPocket(pocketAnchor);
+  const pocketFlap = draftPocketFlap(pocketAnchor);
+
   return [
     toPatternPiece(
       { ...torso.front, name: "Полочка жакета" },
-      { pieceNumber: 1, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 1,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "body-front", key: "front" },
+      },
       options.seamAllowanceMm
     ),
     toPatternPiece(
       { ...torso.back, name: "Спинка жакета" },
-      { pieceNumber: 2, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 2,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "body-back", key: "back" },
+      },
       options.seamAllowanceMm
     ),
     toPatternPiece(
       sleeve.piece,
       // Рукав кроится одной деталью из двух слоёв ткани: подмышечный шов
       // проходит по краям самой детали, зеркалить её не нужно.
-      { pieceNumber: 3, cutCount: 1, recipeRef: null },
+      {
+        pieceNumber: 3,
+        cutCount: 1,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "sleeve", key: "sleeve" },
+      },
       options.seamAllowanceMm
     ),
     toPatternPiece(
       collar,
-      { pieceNumber: 4, cutCount: 2, recipeRef: null, seamAllowanceMm: 6 },
+      {
+        pieceNumber: 4,
+        cutCount: 2,
+        recipeRef: null,
+        seamAllowanceMm: 6,
+        material: "main",
+        pieceClass: { klass: "collar", key: "collar" },
+      },
+      options.seamAllowanceMm
+    ),
+    toPatternPiece(
+      frontFacing,
+      {
+        pieceNumber: 5,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "facing", key: "front-facing" },
+      },
+      options.seamAllowanceMm
+    ),
+    toPatternPiece(
+      backFacing,
+      {
+        pieceNumber: 6,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "facing", key: "back-facing" },
+      },
+      options.seamAllowanceMm
+    ),
+    toPatternPiece(
+      pocket,
+      {
+        pieceNumber: 7,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "pocket", key: "pocket" },
+      },
+      options.seamAllowanceMm
+    ),
+    toPatternPiece(
+      pocketFlap,
+      {
+        pieceNumber: 8,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "pocket", key: "pocket-flap" },
+      },
+      options.seamAllowanceMm
+    ),
+    toPatternPiece(
+      { ...lining.front, name: "Подкладка переда" },
+      {
+        pieceNumber: 9,
+        cutCount: 2,
+        recipeRef: null,
+        material: "lining",
+        materialLabel: "из подкладки",
+        pieceClass: { klass: "lining", key: "front-lining" },
+      },
+      options.seamAllowanceMm
+    ),
+    toPatternPiece(
+      { ...lining.back, name: "Подкладка спинки" },
+      {
+        pieceNumber: 10,
+        cutCount: 2,
+        recipeRef: null,
+        material: "lining",
+        materialLabel: "из подкладки",
+        pieceClass: { klass: "lining", key: "back-lining" },
+      },
       options.seamAllowanceMm
     ),
   ];
@@ -164,18 +303,39 @@ export function buildBaseNightgown(
   return [
     toPatternPiece(
       { ...torso.front, name: "Полочка рубашки" },
-      { pieceNumber: 1, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 1,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "body-front", key: "front" },
+      },
       options.seamAllowanceMm
     ),
     toPatternPiece(
       { ...torso.back, name: "Спинка рубашки" },
-      { pieceNumber: 2, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 2,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "body-back", key: "back" },
+      },
       options.seamAllowanceMm
     ),
     ...skirt.map((piece, index) =>
       toPatternPiece(
         piece,
-        { pieceNumber: 3 + index, cutCount: 1, recipeRef: null },
+        {
+          pieceNumber: 3 + index,
+          cutCount: 1,
+          recipeRef: null,
+          material: "main",
+          pieceClass: {
+            klass: index === 0 ? "body-front" : "body-back",
+            key: index === 0 ? "skirt-front" : "skirt-back",
+          },
+        },
         options.seamAllowanceMm
       )
     ),
@@ -208,17 +368,35 @@ export function buildBaseTrousers(
   return [
     toPatternPiece(
       draft.front,
-      { pieceNumber: 1, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 1,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "body-front", key: "front" },
+      },
       options.seamAllowanceMm
     ),
     toPatternPiece(
       draft.back,
-      { pieceNumber: 2, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 2,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "body-back", key: "back" },
+      },
       options.seamAllowanceMm
     ),
     toPatternPiece(
       draft.band,
-      { pieceNumber: 3, cutCount: 2, recipeRef: null },
+      {
+        pieceNumber: 3,
+        cutCount: 2,
+        recipeRef: null,
+        material: "main",
+        pieceClass: { klass: "waistband", key: "waistband" },
+      },
       options.seamAllowanceMm
     ),
   ];

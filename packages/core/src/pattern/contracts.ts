@@ -490,6 +490,44 @@ export const MaterialSchema = z.enum(["main", "lining", "interfacing"]);
 
 export type Material = z.infer<typeof MaterialSchema>;
 
+/**
+ * Класс детали: что это за деталь и какая она половина.
+ *
+ * Класс нужен не для красоты, а для комплектности: архетип объявляет
+ * обязательные классы («у жакета есть полочка, спинка, рукав, воротник,
+ * подборт»), и если какая-то деталь не выведена — это брак комплекта, а не
+ * «мелочь».
+ *
+ * `part` отличает две детали одного класса: два рукава — это класс `sleeve`
+ * с частями `upper` и `under`, а не один класс. Поэтому словарь замкнут,
+ * но версионируем: новое значение — это поднятие версии архетипа и тест
+ * комплектности.
+ */
+export const PieceClassSchema = z.object({
+  klass: z.enum([
+    "body-front",
+    "body-back",
+    "side-panel",
+    "sleeve",
+    "collar",
+    "collar-stand",
+    "facing",
+    "lining",
+    "interfacing",
+    "waistband",
+    "yoke",
+    "pocket",
+    "cuff",
+    "placket",
+  ]),
+  /** Половина детали: верх и низ, левая и правая, стойка и отложная часть. */
+  part: z.enum(["upper", "under", "left", "right", "stand", "fall"]).optional(),
+  /** Ключ детали внутри класса: «front», «back», «stand». */
+  key: z.string().regex(/^[a-z0-9-]+$/),
+});
+
+export type PieceClass = z.infer<typeof PieceClassSchema>;
+
 /** Деталь выкройки — главный артефакт системы. */
 export interface PatternPiece {
   id: string;
@@ -508,6 +546,13 @@ export interface PatternPiece {
   material?: Material;
   /** Как называть материал в подписи: «из подкладки». */
   materialLabel?: string;
+  /**
+   * Класс детали: полочка, спинка, рукав, подборт, подкладка.
+   *
+   * Не задано у книжных кроев и у старых записей: комплектность проверяется
+   * только у изделий новой базы, где класс объявляет сам архетип.
+   */
+  pieceClass?: PieceClass;
   /**
    * Ребро, относительно которого проверяется долевая.
    *
