@@ -24,3 +24,10 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
       - run: pnpm build
+      # Реестры в CI (§16.1). Проверки путей, норм, версий, расхождения прозы и
+      # кода и границ пакетов живут в тестах @shveyka/core; здесь — два гейта,
+      # которым нужен собственный запуск: размер прозы и лицензии.
+      - name: размер прозы не больше бюджета
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/doc-tokens.ts
+      - name: скан лицензий
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/license-scan.ts

@@ -27,3 +27,4 @@ catalog:
   '@types/qrcode': ^1.5.6
   dotenv: ^16.4.0
   tsx: ^4.23.15
+  js-tiktoken: ^1.0.21

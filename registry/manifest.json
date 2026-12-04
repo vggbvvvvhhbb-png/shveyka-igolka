@@ -157,21 +157,21 @@
       "id": 10,
       "name": "grading",
       "level": "error",
-      "bearing": true,
+      "bearing": false,
       "budgetRef": null,
       "status": "partial",
       "implementedBy": "packages/pattern/src/grading/grading.ts",
-      "note": "Градация есть, монотонность обхватов не проверяется."
+      "note": "Градация есть, монотонность обхватов не проверяется. Несущий список §8.1 гейт 10 к несущим не относит."
     },
     {
       "id": 11,
       "name": "lipschitz",
       "level": "error",
-      "bearing": true,
+      "bearing": false,
       "budgetRef": "lipschitz",
       "status": "planned",
       "implementedBy": null,
-      "note": "Кусочный Lipschitz и реестр ветвлений (§5.8)."
+      "note": "Кусочный Lipschitz и реестр ветвлений (§5.8). Несущий список §8.1 гейт 11 к несущим не относит."
     },
     {
       "id": 12,
@@ -238,10 +238,10 @@
       "name": "allowance-viable",
       "level": "error",
       "bearing": true,
-      "budgetRef": "allowance",
+      "budgetRef": null,
       "status": "planned",
       "implementedBy": null,
-      "note": "planned@итерация-2 — решение 68 живёт в ветке feat/stage-N-integer-grid (§5.1)."
+      "note": "planned@итерация-2 — решение 68 живёт в ветке feat/stage-N-integer-grid (§5.1). Норма площади припуска появится вместе с гейтом: числового значения в прозе нет."
     },
     {
       "id": 19,
@@ -255,11 +255,12 @@
     {
       "id": 20,
       "name": "collar-cut-on-curve",
-      "level": "warn",
+      "level": "error",
       "bearing": false,
       "budgetRef": "collarCut",
       "status": "planned",
-      "implementedBy": null
+      "implementedBy": null,
+      "note": "Уровень взят по таблице-каталогу §8.1 («error»); в списке метрических гейтов той же главы гейт 20 числится — противоречие прозы, реестр следует за каталогом."
     },
     {
       "id": 21,
@@ -323,18 +324,20 @@
       "name": "wearable",
       "level": "error",
       "bearing": true,
-      "budgetRef": "wearable",
+      "budgetRef": null,
       "status": "planned",
-      "implementedBy": null
+      "implementedBy": null,
+      "note": "Норма обхвата головы и кисти появится вместе с гейтом: числового значения в прозе нет."
     },
     {
       "id": 28,
       "name": "grain-x-stretch",
       "level": "error",
       "bearing": true,
-      "budgetRef": "fabricStretch",
+      "budgetRef": null,
       "status": "planned",
-      "implementedBy": null
+      "implementedBy": null,
+      "note": "Знак прибавки задаёт таблица растяжимости FabricSchema — числового значения в прозе нет."
     },
     {
       "id": 29,
@@ -350,9 +353,10 @@
       "name": "cap-ease-distribution",
       "level": "warn",
       "bearing": false,
-      "budgetRef": "capEaseDistribution",
+      "budgetRef": null,
       "status": "planned",
-      "implementedBy": null
+      "implementedBy": null,
+      "note": "Доля посадки в средней трети оката задаётся таблицей по классам ткани — числового значения в прозе нет."
     },
     {
       "id": 31,
@@ -362,6 +366,108 @@
       "budgetRef": null,
       "status": "planned",
       "implementedBy": null
+    }
+  ],
+  "watchers": [
+    {
+      "id": 1,
+      "title": "Убийца воркера: задача возвращается, дубль PDF не создаётся",
+      "status": "planned",
+      "note": "Очереди в БД нет (§10.9) — переживать перезапуск пока нечему."
+    },
+    {
+      "id": 2,
+      "title": "Двойной ретрай доставки даёт один PDF",
+      "status": "planned",
+      "note": "Идемпотентный ключ (generationHash, jobKind, paramsHash) не заведён."
+    },
+    {
+      "id": 3,
+      "title": "Reconnect SSE не теряет хвост трассы",
+      "status": "planned",
+      "note": "У SSE нет id, heartbeat и продолжения (A11)."
+    },
+    {
+      "id": 4,
+      "title": "Poison-pill уходит в DLQ с первой попытки",
+      "status": "planned",
+      "note": "DLQ и outbox не построены."
+    },
+    {
+      "id": 5,
+      "title": "Отмена доходит до воркера: процесс реально убит",
+      "status": "planned",
+      "note": "Отмены в рантайме нет."
+    },
+    {
+      "id": 6,
+      "title": "Контрактный тест поставщика падает при бампе версии",
+      "status": "planned",
+      "note": "Поставщиков в main нет — карточки заведены, интеграция — итерация 2."
+    },
+    {
+      "id": 7,
+      "title": "Бамп dataVersions меняет validationHash, но не generationHash",
+      "status": "partial",
+      "note": "dataVersions в манифесте есть; манифеста артефактов с хэшами нет (Б.4)."
+    },
+    {
+      "id": 8,
+      "title": "Историческая выкройка открывается из сохранённых байтов",
+      "status": "implemented",
+      "guard": "apps/web/src/app/api/studio/runs/[id]/pdf/route.test.ts",
+      "note": "Детали и параметры печати лежат в pattern_versions; файл собирается из них, а не пересчитывается по замыслу."
+    },
+    {
+      "id": 9,
+      "title": "Fairness: 200 задач одного человека не кладут студию остальным",
+      "status": "planned",
+      "note": "Лимит по IP есть, лимита по субъекту и очереди нет."
+    },
+    {
+      "id": 10,
+      "title": "PGlite ≠ Postgres: боевые механики на testcontainers-Postgres",
+      "status": "partial",
+      "note": "Тесты идут на PGlite; testcontainers в проекте нет."
+    },
+    {
+      "id": 11,
+      "title": "EXIF-GPS стрипается при загрузке фото",
+      "status": "planned",
+      "note": "Загрузки фото в main нет."
+    },
+    {
+      "id": 12,
+      "title": "Скан лицензий: GPL/AGPL/NVSCL-кода в продуктовом бандле нет",
+      "status": "implemented",
+      "guard": "packages/core/src/registry/licenses.test.ts",
+      "note": "Скан закрывает карточки поставщиков, замыкание зависимостей времени выполнения и запрещённые имена пакетов."
+    },
+    {
+      "id": 13,
+      "title": "Калибровка печати: 100 мм ±0.2 мм в каждом формате",
+      "status": "implemented",
+      "guard": "packages/pattern/src/export/pdf.test.ts",
+      "note": "Квадрат печатается отдельной страницей, а в режиме «в обрез» — на каждом листе (C2)."
+    },
+    {
+      "id": 14,
+      "title": "Poison capability: заявка без измеренной matrix не проходит в UI",
+      "status": "planned",
+      "note": "capabilities.json в статусе unprobed, UI матрицу не читает."
+    },
+    {
+      "id": 15,
+      "title": "Раунд-трип мерок и кламп-детектор на каждом прогоне адаптера",
+      "status": "planned",
+      "note": "Адаптера в main нет."
+    },
+    {
+      "id": 16,
+      "title": "doc_tokens: размер прозы не больше бюджета",
+      "status": "implemented",
+      "guard": "packages/core/src/registry/doc-tokens.test.ts",
+      "note": "Baseline измерен в итерации 0; лимит не поднимается автоматически."
     }
   ],
   "paths": {
