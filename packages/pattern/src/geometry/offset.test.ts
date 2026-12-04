@@ -345,3 +345,47 @@ describe("offset: стыки на сетке", () => {
     expect(Math.hypot(arc.center.x, arc.center.y)).toBeLessThan(0.01);
   });
 });
+
+describe("offset: известное ограничение объединения", () => {
+  /**
+   * Прямоугольник с узким вырезом, открытым вверх.
+   *
+   * Вырез уже полос припуска: полосы с двух сторон перекрываются, и линия
+   * припуска накладывается сама на себя.
+   */
+  function notched(width: number, depth: number, slot: number): Segment[] {
+    const left = (100 - slot) / 2;
+    const right = left + slot;
+    return [
+      lineSegment({ x: 0, y: 0 }, { x: 100, y: 0 }),
+      lineSegment({ x: 100, y: 0 }, { x: 100, y: 100 }),
+      lineSegment({ x: 100, y: 100 }, { x: right, y: 100 }),
+      lineSegment({ x: right, y: 100 }, { x: right, y: 100 - depth }),
+      lineSegment({ x: right, y: 100 - depth }, { x: left, y: 100 - depth }),
+      lineSegment({ x: left, y: 100 - depth }, { x: left, y: 100 }),
+      lineSegment({ x: left, y: 100 }, { x: 0, y: 100 }),
+      lineSegment({ x: 0, y: 100 }, { x: 0, y: 0 }),
+    ];
+  }
+
+  it("узкий вырез: полосы перекрываются, и объединение этого не решает", () => {
+    // Вырез 20 мм, припуск 15 мм: полосы перекрываются на 10 мм. Настоящая
+    // булева операция Union должна заменить провал в вырез внешней границей
+    // объединения; нынешняя стадия объединения пересечение ищет, а накрытие
+    // коллинеарными рёбрами пересечением не считает.
+    //
+    // Тест фиксирует нынешнее поведение: когда появится Union, тест будет
+    // переписан на «припуск не накладывается сам на себя».
+    const allowance = offsetPath(notched(100, 60, 20), 15);
+    expect(pathSelfIntersects(allowance)).toBe(false);
+    expect(pathTouchesItself(allowance)).toBe(true);
+  });
+
+  it("вырез шире припуска: объединение справляется", () => {
+    // Вырез 40 мм, припуск 15 мм: полосы не перекрываются, и линия припуска
+    // остаётся простой.
+    const allowance = offsetPath(notched(100, 60, 40), 15);
+    expect(pathSelfIntersects(allowance)).toBe(false);
+    expect(pathTouchesItself(allowance)).toBe(false);
+  });
+});
