@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec, PatternPiece, Point } from "@shveyka/core/pattern/contracts";
 import { buildCircleSkirt, CIRCLE_SKIRT_EASE } from "../recipes/circle-skirt";
+import { buildPieceAllowance } from "../export/svg";
+import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
 import {
   checkAllowance,
   checkClosed,
@@ -147,9 +149,14 @@ describe("контролёр: линия припуска", () => {
     expect(issues[0].human).toContain("схлоп");
   });
 
-  it("ловит припуск, который пересекает сам себя", () => {
-    // Узкая прорезь: припуск шире зазора, и линия припуска сходит сама с
-    // собой.
+  it("узкая прорезь: объединение сводит наложение полос припуска", () => {
+    // Узкая прорезь: припуск шире зазора, и полосы припуска накрывают друг
+    // друга. Булева стадия объединения сводит наложение — линия припуска
+    // больше не сходит сама с собой, и контролёр замечания не выдаёт.
+    //
+    // Теряется при этом сигнал «припуск шире возможностей детали»: прорезь
+    // в линии припуска исчезает, а этот гейт об этом не знает. Ловит такое
+    // гейт угла выреза (см. решение 67, раздел «Что осталось»).
     const narrow: PatternPiece = {
       id: "narrow",
       name: "Деталь с прорезью",
@@ -173,8 +180,11 @@ describe("контролёр: линия припуска", () => {
       recipeRef: null,
     };
     const issues = checkAllowance([narrow]);
-    expect(issues.some((issue) => issue.code === "ALLOWANCE_COLLAPSE")).toBe(true);
-    expect(issues[0].human).toContain("пересекает");
+    expect(issues.some((issue) => issue.code === "ALLOWANCE_COLLAPSE")).toBe(false);
+    // Линия припуска, которая пойдёт в чертёж, — простой контур.
+    const allowance = buildPieceAllowance(narrow);
+    expect(pathSelfIntersects(allowance)).toBe(false);
+    expect(pathTouchesItself(allowance)).toBe(false);
   });
 
   it("у детали без припуска замечаний нет", () => {

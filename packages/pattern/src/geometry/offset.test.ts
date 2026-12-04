@@ -346,7 +346,7 @@ describe("offset: стыки на сетке", () => {
   });
 });
 
-describe("offset: известное ограничение объединения", () => {
+describe("offset: объединение полос припуска", () => {
   /**
    * Прямоугольник с узким вырезом, открытым вверх.
    *
@@ -368,17 +368,21 @@ describe("offset: известное ограничение объединени
     ];
   }
 
-  it("узкий вырез: полосы перекрываются, и объединение этого не решает", () => {
+  it("узкий вырез: полосы перекрываются, и объединение сводит наложение", () => {
     // Вырез 20 мм, припуск 15 мм: полосы перекрываются на 10 мм. Настоящая
-    // булева операция Union должна заменить провал в вырез внешней границей
-    // объединения; нынешняя стадия объединения пересечение ищет, а накрытие
-    // коллинеарными рёбрами пересечением не считает.
-    //
-    // Тест фиксирует нынешнее поведение: когда появится Union, тест будет
-    // переписан на «припуск не накладывается сам на себя».
+    // булева операция Union заменяет провал в вырез внешней границей
+    // объединения: покрытая область — прямоугольник, и выреза в припуске
+    // нет.
+    const raw = offsetPath(notched(100, 60, 20), 15, { union: false });
+    // Наложение есть: отложенный путь идёт сам по себе.
+    expect(pathTouchesItself(raw)).toBe(true);
+
     const allowance = offsetPath(notched(100, 60, 20), 15);
     expect(pathSelfIntersects(allowance)).toBe(false);
-    expect(pathTouchesItself(allowance)).toBe(true);
+    expect(pathTouchesItself(allowance)).toBe(false);
+    expect(pathIsClosed(allowance)).toBe(true);
+    // Припуск 15 мм вокруг квадрата 100×100 — прямоугольник 130×130.
+    expect(pathArea(allowance)).toBeCloseTo(130 * 130, 6);
   });
 
   it("вырез шире припуска: объединение справляется", () => {
@@ -387,5 +391,7 @@ describe("offset: известное ограничение объединени
     const allowance = offsetPath(notched(100, 60, 40), 15);
     expect(pathSelfIntersects(allowance)).toBe(false);
     expect(pathTouchesItself(allowance)).toBe(false);
+    // Вырез в припуске остаётся: покрытая область меньше прямоугольника.
+    expect(pathArea(allowance)).toBeLessThan(130 * 130);
   });
 });

@@ -19,7 +19,7 @@
 
 import { describe, expect, it } from "vitest";
 import { lineSegment, pathArea, type Point, type Segment } from "./path";
-import { offsetPath, offsetPathPerEdge } from "./offset";
+import { offsetPath, offsetPathPerEdge, pathSelfIntersects, pathTouchesItself } from "./offset";
 
 /**
  * Равнобедренный треугольник с вершиной в начале координат.
@@ -135,14 +135,37 @@ describe("offset: стыки по эталону Clipper2", () => {
       lineSegment({ x: 40, y: 100 }, { x: 0, y: 100 }),
       lineSegment({ x: 0, y: 100 }, { x: 0, y: 0 }),
     ];
-    const allowance = offsetPath(notched, 10);
-    // У вогнутого угла (60; 60) митер: точка стыка — пересечение прямых.
-    // Смещённые прямые: x = 50 (у правой стороны выреза) и y = 70 (у нижней).
-    const joint = allowance
+    // Стык считается на отложенном пути: у вогнутого угла (60; 60) митер,
+    // точка стыка — пересечение смещённых прямых x = 50 (у правой стороны
+    // выреза) и y = 70 (у нижней).
+    const raw = offsetPath(notched, 10, { union: false });
+    const joint = raw
       .flatMap((segment) => (segment.kind === "line" ? [segment.a, segment.b] : []))
       .find((point) => Math.hypot(point.x - 50, point.y - 70) < 0.01);
     expect(joint).toBeDefined();
-    expect(hasArc(allowance)).toBe(false);
+    expect(hasArc(raw)).toBe(false);
+  });
+
+  it("вырожденное острие от вогнутого стыка объединение убирает", () => {
+    // Тот же вырез, но полосы припуска с двух его сторон сходятся ровно в
+    // одну прямую (вырез 20 мм, припуск по 10 мм). Отложенный путь идёт по
+    // этой прямой туда и обратно — острие без ширины. Объединение острие
+    // убирает: покрытая область — прямоугольник, и выреза в припуске нет.
+    const notched: Segment[] = [
+      lineSegment({ x: 0, y: 0 }, { x: 100, y: 0 }),
+      lineSegment({ x: 100, y: 0 }, { x: 100, y: 100 }),
+      lineSegment({ x: 100, y: 100 }, { x: 60, y: 100 }),
+      lineSegment({ x: 60, y: 100 }, { x: 60, y: 60 }),
+      lineSegment({ x: 60, y: 60 }, { x: 40, y: 60 }),
+      lineSegment({ x: 40, y: 60 }, { x: 40, y: 100 }),
+      lineSegment({ x: 40, y: 100 }, { x: 0, y: 100 }),
+      lineSegment({ x: 0, y: 100 }, { x: 0, y: 0 }),
+    ];
+    const allowance = offsetPath(notched, 10);
+    expect(pathTouchesItself(allowance)).toBe(false);
+    expect(pathSelfIntersects(allowance)).toBe(false);
+    // Припуск 10 мм вокруг квадрата 100×100 — прямоугольник 120×120.
+    expect(pathArea(allowance)).toBeCloseTo(120 * 120, 6);
   });
 });
 

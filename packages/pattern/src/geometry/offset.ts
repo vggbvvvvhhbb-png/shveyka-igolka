@@ -1,5 +1,6 @@
 import { pathSignedArea, type Point, type Segment } from "./path";
 import { cross, intersectCircles, intersectLineCircle } from "./drafting";
+import { unionSelfGrid } from "./boolean";
 import {
   fromGridSegment,
   gridAlong,
@@ -9,7 +10,6 @@ import {
   gridIntersectLines,
   gridPointOnSegment,
   gridSegmentsProperlyCross,
-  gridSignedArea,
   gridSnap,
   toGrid,
   toGridSegment,
@@ -58,6 +58,15 @@ export type OffsetOptions = {
    * угол срезается (bevel) — так делает любой нормальный инструмент.
    */
   miterLimit?: number;
+  /**
+   * Провести булеву стадию: внешняя граница объединения полос с деталью.
+   *
+   * По умолчанию стадия идёт всегда: настоящий припуск — это объединение
+   * (Minkowski sum), а не «полоска вокруг детали». Отключать её нужно там,
+   * где важно увидеть отложенный путь как есть: при разборе дефекта, чтобы
+   * было с чем сравнивать.
+   */
+  union?: boolean;
 };
 
 /**
@@ -324,23 +333,11 @@ export function offsetPathPerEdge(
   const gridSegments = segments.map(toGridSegment);
   const gridDistances = distances.map(toGridUnits);
   const offset = buildOffset(gridSegments, gridDistances, area > 0, options.miterLimit ?? 4);
-  return cutSelfOverlapsGrid(offset).map(fromGridSegment);
-}
-
-/**
- * Убрать рёбра без геометрии.
- *
- * Прямая нулевой длины не несёт формы: в развёртке она схлопывается в точку.
- * Но она ломает соседство рёбер — пустое ребро стоит между двумя настоящими, и
- * те перестают быть соседями, а проверка «припуск не накладывается сам на
- * себя» считает их общую вершину касанием. Геометрии пустое ребро не
- * добавляет, а ложных касаний убирает, поэтому уходит.
- */
-function dropEmptyEdges(segments: GridSegment[]): GridSegment[] {
-  return segments.filter((segment) => {
-    if (segment.kind !== "line") return true;
-    return segment.a.x !== segment.b.x || segment.a.y !== segment.b.y;
-  });
+  if (options.union === false) return offset.map(fromGridSegment);
+  // Булева стадия: настоящий припуск — внешняя граница объединения полосы с
+  // деталью. Там, где полосы накрывают друг друга (узкий вырез, острый угол),
+  // объединение убирает лишнюю петлю и ведёт контур по внешнему краю.
+  return unionSelfGrid(offset).map(fromGridSegment);
 }
 
 /**
@@ -499,6 +496,11 @@ function buildOffset(
         if (back > 0 && back < index) {
           result.length = starts[back];
           primitives.splice(back + 1, index - back);
+          // Имена, припуски и исходные вершины хранятся параллельными списками:
+          // если убрать примитив, надо убрать и его запись, иначе списки
+          // разъедутся и стыки будут считаться по чужим числам.
+          primitiveNames.splice(back + 1, index - back);
+          primitiveDistances.splice(back + 1, index - back);
           primitiveOrigins.splice(back + 1, index - back);
           alive = primitives.length;
           if (primitives[back].kind === "line") primitives[back].b = joint.point;
@@ -929,157 +931,4 @@ export function pathTouchesItself(segments: Segment[]): boolean {
     }
   }
   return false;
-}
-
-// ---------------------------------------------------------------------------
-// ПЕТЛИ В ОТЛОЖЕННОМ ПУТИ (ОБЪЕДИНЕНИЕ)
-// ---------------------------------------------------------------------------
-
-/**
- * Пересечение двух отложенных рёбер: номера рёбер и точка пересечения.
- */
-type OffsetCrossing = { first: number; second: number; point: GridPoint };
-
-/**
- * Найти первое настоящее пересечение отложенного пути.
- *
- * Пересечение ищется по развёрнутым в ломаную дугам: точность до сотых долей
- * миллиметра здесь достаточна, а код остаётся простым.
- */
-function findFirstCrossing(segments: GridSegment[]): OffsetCrossing | null {
-  const edges = polygonEdges(segments);
-  for (let i = 0; i < edges.length; i += 1) {
-    for (let j = i + 1; j < edges.length; j += 1) {
-      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
-      if (!gridSegmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) continue;
-      const point = gridIntersectLines(edges[i].a, edges[i].b, edges[j].a, edges[j].b);
-      if (!point) continue;
-      return { first: edges[i].owner, second: edges[j].owner, point };
-    }
-  }
-  return null;
-}
-
-/**
- * Разделить ребро точкой, лежащей на нём.
- *
- * Прямая делится на две прямые, дуга — на две дуги. Кривые Безье в
- * отложенном пути не встречаются: они разворачиваются в ломаную при
- * построении припуска.
- */
-function splitSegmentAt(segment: GridSegment, point: GridPoint): [GridSegment, GridSegment] | null {
-  if (segment.kind === "line") {
-    return [
-      { ...segment, b: point },
-      { ...segment, a: point },
-    ];
-  }
-  if (segment.kind === "arc") {
-    const sweep = gridArcSweep(segment);
-    // Угол точки приводится к диапазону дуги: иначе разрез попадёт в другую
-    // половину оборота.
-    let angle = angleAround(segment.center, point);
-    let t = (angle - segment.from) / sweep;
-    while (t < 0) {
-      angle += Math.PI * 2;
-      t = (angle - segment.from) / sweep;
-    }
-    while (t > 1) {
-      angle -= Math.PI * 2;
-      t = (angle - segment.from) / sweep;
-    }
-    // Разрез у самого края дуги ничего не меняет, но оставляет кусок без
-    // размаха — такой кусок в развёртке схлопывается в точку.
-    if (t <= 1e-9 || t >= 1 - 1e-9) return null;
-    return [
-      { ...segment, to: angle },
-      { ...segment, from: angle },
-    ];
-  }
-  return null;
-}
-
-/** Рёбра контура от `from` до `to` по кругу, не включая `to`. */
-function segmentsBetween(segments: GridSegment[], from: number, to: number): GridSegment[] {
-  const result: GridSegment[] = [];
-  let index = from;
-  while (index !== to) {
-    const segment = segments[index];
-    if (!segment) break;
-    result.push(segment);
-    index = (index + 1) % segments.length;
-  }
-  return result;
-}
-
-/**
- * Отбросить лишнюю петлю: контур пересекает сам себя, а настоящий припуск —
- * это объединение, то есть внешняя граница.
- *
- * Полосы припуска с двух сторон узкого угла (вырез горловины у воротника,
- * острый угол в талии) накладываются друг на друга. Пересечение даёт две
- * петли: маленькая — лишняя, большая — внешняя граница припуска.
- */
-function removeLoop(segments: GridSegment[], crossing: OffsetCrossing): GridSegment[] {
-  const first = segments[crossing.first];
-  const second = segments[crossing.second];
-  if (!first || !second) return segments;
-  const splitFirst = splitSegmentAt(first, crossing.point);
-  const splitSecond = splitSegmentAt(second, crossing.point);
-  if (!splitFirst || !splitSecond) return segments;
-
-  const [firstHead, firstTail] = splitFirst;
-  const [secondHead, secondTail] = splitSecond;
-
-  // Петля от точки на первом ребре вперёд до точки на втором.
-  const loopA = [
-    firstTail,
-    ...segmentsBetween(segments, crossing.first + 1, crossing.second),
-    secondHead,
-  ];
-  // Петля от точки на втором ребре вперёд, через конец контура, до первого.
-  const loopB = [
-    secondTail,
-    ...segmentsBetween(segments, crossing.second + 1, crossing.first),
-    firstHead,
-  ];
-
-  const areaA = Math.abs(gridSignedArea(loopA));
-  const areaB = Math.abs(gridSignedArea(loopB));
-  return areaA >= areaB ? loopA : loopB;
-}
-
-/**
- * Убрать петли из отложенного пути — объединение припуска.
- *
- * Без этого полосы припуска в узком угле остаются сложенными: на печати
- * припуск ложится крест-накрест, и деталь негодна. Объединение отбрасывает
- * лишнюю петлю и оставляет внешнюю границу — так же, как это делает
- * булева операция Union в Clipper2.
- *
- * Проверяется отдельно: `pathSelfIntersects` должен возвращать false на
- * результате.
- */
-function cutSelfOverlapsGrid(segments: GridSegment[]): GridSegment[] {
-  let result = dropEmptyEdges(segments);
-  // Петлей может быть несколько, но каждая следующая находится уже на
-  // упрощённом пути. Больше восьми итераций — уже не припуск, а ошибка.
-  for (let attempt = 0; attempt < 8; attempt += 1) {
-    const crossing = findFirstCrossing(result);
-    if (!crossing) return result;
-    const trimmed = removeLoop(result, crossing);
-    if (trimmed.length === result.length) return result;
-    result = dropEmptyEdges(trimmed);
-  }
-  return result;
-}
-
-/**
- * Убрать петли из отложенного пути (в миллиметрах).
- *
- * Наружная обёртка над сеточной стадией: тот же объединённый припуск, но
- * для вызывающего кода — в привычных единицах.
- */
-export function cutSelfOverlaps(segments: Segment[]): Segment[] {
-  return cutSelfOverlapsGrid(segments.map(toGridSegment)).map(fromGridSegment);
 }

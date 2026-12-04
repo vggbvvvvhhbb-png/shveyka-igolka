@@ -16,8 +16,10 @@ import { buildPatternSet } from "../build";
 import {
   closestPointOnPath,
   flattenPath,
+  pathArea,
   pathBBox,
   pathIsClosed,
+  pathLength,
   segmentEnd,
   segmentLength,
   segmentPointAt,
@@ -315,6 +317,27 @@ describe("новая база: жакет", () => {
       const allowance = allowanceOf(piece);
       expect(pathSelfIntersects(allowance), piece.name).toBe(false);
       expect(pathTouchesItself(allowance), piece.name).toBe(false);
+    }
+  });
+
+  it("припуск не больше, чем может быть у детали", () => {
+    // Граница суммы Минковского: площадь детали плюс полоса припуска вдоль
+    // всего периметра плюс круглая шапка на углах. Стык-митер вместо дуги
+    // добавляет ещё понемногу, поэтому допуск — процент.
+    //
+    // Проверка ловит главную ошибку объединения: контур, собранный не по
+    // границе покрытой области, уезжает через всю деталь и площадь припуска
+    // становится неправдоподобно большой.
+    for (const piece of jacket.pieces) {
+      const allowance = allowanceOf(piece);
+      const perEdge = Object.values(piece.seamAllowance.perEdge ?? {});
+      const distance = Math.max(piece.seamAllowance.mm, ...perEdge, 0);
+      if (distance <= 0) continue;
+      const bound =
+        pathArea(piece.outline) +
+        pathLength(piece.outline) * distance +
+        Math.PI * distance * distance;
+      expect(pathArea(allowance), piece.name).toBeLessThan(bound * 1.01);
     }
   });
 
