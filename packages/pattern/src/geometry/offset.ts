@@ -1,22 +1,43 @@
-import { arcIsCCW, arcSweep, pathSignedArea, type Point, type Segment } from "./path";
-import { cross, intersectCircles, intersectLineCircle, intersectLines } from "./drafting";
+import { pathSignedArea, type Point, type Segment } from "./path";
+import { cross, intersectCircles, intersectLineCircle } from "./drafting";
+import {
+  fromGridSegment,
+  gridAlong,
+  gridArcSweep,
+  gridBeyondEnd,
+  gridCross,
+  gridIntersectLines,
+  gridPointOnSegment,
+  gridSegmentsProperlyCross,
+  gridSignedArea,
+  gridSnap,
+  toGrid,
+  toGridSegment,
+  toGridUnits,
+  OVERLAP_TOLERANCE_UNITS,
+  type GridPoint,
+  type GridSegment,
+} from "./grid";
 
 /**
  * Припуски на швы = смещение контура наружу.
  *
  * Смещение считается по настоящей геометрии: дуги смещаются дугами, прямые —
- * прямыми, а на стыках считается пересечение смещённых линий. «Нарисовать
+ * прямыми, а на стыках считается пересечение смещённых прямых. «Нарисовать
  * полоску вокруг детали» нельзя: на скруглённых углах полоска съезжает, и
  * припуск в пройме или на талии получается меньше заявленного.
  *
  * Соглашение: положительное расстояние — наружу детали, независимо от того,
  * как обведён контур. Наружу — та сторона, где ткани нет.
+ *
+ * Внутри расчёт идёт на целочисленной сетке (`grid.ts`): координаты — целые
+ * единицы, пересечения считаются точно. Снаружи — миллиметры.
  */
 
-/** Смещённый примитив: прямая или дуга. */
+/** Смещённый примитив: прямая или дуга. Координаты — на сетке. */
 type OffsetPrimitive =
-  | { kind: "line"; a: Point; b: Point }
-  | { kind: "arc"; center: Point; r: number; from: number; to: number };
+  | { kind: "line"; a: GridPoint; b: GridPoint }
+  | { kind: "arc"; center: GridPoint; r: number; from: number; to: number };
 
 /**
  * Способ соединения двух смещённых рёбер.
@@ -25,8 +46,8 @@ type OffsetPrimitive =
  * `bevel` — короткий срез угла.
  */
 type Joint =
-  | { kind: "point"; point: Point }
-  | { kind: "arc"; center: Point; r: number; from: number; to: number }
+  | { kind: "point"; point: GridPoint }
+  | { kind: "arc"; center: GridPoint; r: number; from: number; to: number }
   | { kind: "bevel" };
 
 export type OffsetOptions = {
@@ -58,23 +79,39 @@ function rightNormal(direction: Point): Point {
   return { x: direction.y, y: -direction.x };
 }
 
-/** Точка на примитиве по параметру 0..1. */
-function primitivePointAt(primitive: OffsetPrimitive, t: number): Point {
+/**
+ * Размах дуги.
+ *
+ * Полный круг задаётся нулевым размахом — так же, как в `path.ts`: `to ===
+ * from` означает замкнутую дугу, а не вырожденную. Разница видна в развёртке:
+ * у полного круга 126 точек, у вырожденной — одна.
+ */
+function primitiveSweep(primitive: Extract<OffsetPrimitive, { kind: "arc" }>): number {
+  return gridArcSweep(primitive);
+}
+
+/** Точка на примитиве по параметру 0..1. Всегда на сетке. */
+function primitivePointAt(primitive: OffsetPrimitive, t: number): GridPoint {
   if (primitive.kind === "line") {
     return {
-      x: primitive.a.x + (primitive.b.x - primitive.a.x) * t,
-      y: primitive.a.y + (primitive.b.y - primitive.a.y) * t,
+      x: Math.round(primitive.a.x + (primitive.b.x - primitive.a.x) * t),
+      y: Math.round(primitive.a.y + (primitive.b.y - primitive.a.y) * t),
     };
   }
-  const sweep = arcSweep(primitive);
+  const sweep = primitiveSweep(primitive);
   const angle = primitive.from + sweep * t;
   return {
-    x: primitive.center.x + primitive.r * Math.cos(angle),
-    y: primitive.center.y + primitive.r * Math.sin(angle),
+    x: Math.round(primitive.center.x + primitive.r * Math.cos(angle)),
+    y: Math.round(primitive.center.y + primitive.r * Math.sin(angle)),
   };
 }
 
-/** Касательная к примитиву в точке `t` (единичный вектор). */
+/**
+ * Касательная к примитиву в точке `t` (единичный вектор).
+ *
+ * Касательная — иррациональная величина, поэтому она остаётся дробной:
+ * на сетке живут координаты, а не направления.
+ */
 function primitiveTangentAt(primitive: OffsetPrimitive, t: number): Point {
   if (primitive.kind === "line") {
     const dx = primitive.b.x - primitive.a.x;
@@ -82,15 +119,56 @@ function primitiveTangentAt(primitive: OffsetPrimitive, t: number): Point {
     const len = Math.hypot(dx, dy) || 1;
     return { x: dx / len, y: dy / len };
   }
-  const sweep = arcSweep(primitive);
+  const sweep = primitiveSweep(primitive);
   const angle = primitive.from + sweep * t;
   const sign = sweep >= 0 ? 1 : -1;
   return { x: -sign * Math.sin(angle), y: sign * Math.cos(angle) };
 }
 
-/** Смещение одного сегмента. */
+/**
+ * Поворот на стыке.
+ *
+ * Для двух прямых поворот считается точно, в целых: знак векторного
+ * произведения направлений не зависит от порядка вычислений. Для дуг приходится
+ * брать касательные, и поворот считается в дробях.
+ */
+function jointTurn(current: OffsetPrimitive, next: OffsetPrimitive): number {
+  if (current.kind === "line" && next.kind === "line") {
+    return gridCross(
+      current.b.x - current.a.x,
+      current.b.y - current.a.y,
+      next.b.x - next.a.x,
+      next.b.y - next.a.y
+    );
+  }
+  return cross(primitiveTangentAt(current, 1), primitiveTangentAt(next, 0));
+}
+
+/**
+ * Допуск поворота на стыке, где касательные считаются в дробях.
+ *
+ * Величина подобрана по погрешности касательной к дуге: при угле −π/2
+ * `sin = −1`, а `cos = 6·10⁻¹⁷`, и нулевой поворот выходит с этим хвостом.
+ */
+const TURN_EPSILON = 1e-9;
+
+/**
+ * Гладкий ли стык: совпадают ли направления рёбер.
+ *
+ * Для двух прямых поворот считается точно, в целых, и сравнение с нулём
+ * строгое. Для стыка с дугой касательные считаются в дробях, и нулевой поворот
+ * выходит с погрешностью: без допуска касание (дуга переходит в прямую под
+ * прямым углом — скруглённый угол детали) считается поворотом, и стык портится:
+ * вместо гладкого перехода появляется дуга с нулевым размахом.
+ */
+function isStraightJoint(current: OffsetPrimitive, next: OffsetPrimitive, turn: number): boolean {
+  if (current.kind === "line" && next.kind === "line") return turn === 0;
+  return Math.abs(turn) < TURN_EPSILON;
+}
+
+/** Смещение одного ребра. Расстояние — в единицах сетки. */
 function offsetSegment(
-  segment: Segment,
+  segment: GridSegment,
   distance: number,
   interiorOnLeft: boolean
 ): OffsetPrimitive {
@@ -106,12 +184,12 @@ function offsetSegment(
       return {
         kind: "line",
         a: {
-          x: segment.a.x + normal.x * distance,
-          y: segment.a.y + normal.y * distance,
+          x: Math.round(segment.a.x + normal.x * distance),
+          y: Math.round(segment.a.y + normal.y * distance),
         },
         b: {
-          x: segment.b.x + normal.x * distance,
-          y: segment.b.y + normal.y * distance,
+          x: Math.round(segment.b.x + normal.x * distance),
+          y: Math.round(segment.b.y + normal.y * distance),
         },
       };
     }
@@ -119,7 +197,7 @@ function offsetSegment(
       // Если центр дуги лежит внутри детали (выпуклый край), наружу — от
       // центра: радиус растёт. Если снаружи (вогнутый край, например линия
       // талии круглой юбки) — к центру: радиус уменьшается.
-      const convex = interiorOnLeft === arcIsCCW(segment);
+      const convex = interiorOnLeft === segment.to - segment.from >= 0;
       const r = convex ? segment.r + distance : segment.r - distance;
       if (r <= 0) {
         const edge = segment.name ? ` по ребру «${segment.name}»` : "";
@@ -133,13 +211,16 @@ function offsetSegment(
       // Кривую Безье смещаем по касательным в узлах: точность достаточна для
       // припуска, а код остаётся читаемым.
       const steps = 12;
-      const points: Point[] = [];
+      const points: GridPoint[] = [];
       for (let i = 0; i <= steps; i += 1) {
         const t = i / steps;
         const p = bezierPointAt(segment, t);
         const tangent = segmentTangentAt(segment, t);
         const normal = interiorOnLeft ? rightNormal(tangent) : leftNormal(tangent);
-        points.push({ x: p.x + normal.x * distance, y: p.y + normal.y * distance });
+        points.push({
+          x: Math.round(p.x + normal.x * distance),
+          y: Math.round(p.y + normal.y * distance),
+        });
       }
       // Ломаная склеивается в набор прямых: первый элемент возвращаем, остальные
       // добавляются отдельно при сборке контура.
@@ -153,8 +234,24 @@ function offsetSegment(
 }
 
 /** Угол точки относительно центра дуги. */
-function angleAround(center: Point, p: Point): number {
+function angleAround(center: GridPoint, p: GridPoint): number {
   return Math.atan2(p.y - center.y, p.x - center.x);
+}
+
+/**
+ * Исходная вершина ребра: точка, из которой ребро вышло на чертеже.
+ *
+ * У дуги это её начало, у кривой Безье — первая опорная точка.
+ */
+function segmentStartOnGrid(segment: GridSegment): GridPoint {
+  if (segment.kind === "line") return segment.a;
+  if (segment.kind === "arc") {
+    return {
+      x: Math.round(segment.center.x + segment.r * Math.cos(segment.from)),
+      y: Math.round(segment.center.y + segment.r * Math.sin(segment.from)),
+    };
+  }
+  return segment.a;
 }
 
 /** Угловая разница с приведением к диапазону (-π, π]. */
@@ -167,7 +264,7 @@ function angleDelta(from: number, to: number): number {
 
 /** Лежит ли угол на дуге (в любом из направлений). */
 function angleOnArc(primitive: Extract<OffsetPrimitive, { kind: "arc" }>, angle: number): boolean {
-  const sweep = arcSweep(primitive);
+  const sweep = primitiveSweep(primitive);
   const delta = angleDelta(primitive.from, angle);
   if (sweep >= 0) return delta >= -1e-9 && delta <= sweep + 1e-9;
   return delta <= 1e-9 && delta >= sweep - 1e-9;
@@ -203,6 +300,10 @@ export function offsetPath(
  * срез угла. Дыры и «носа» не бывает: на стыке двух рёбер с разными
  * припусками линии либо сходятся в одной точке, либо соединяются коротким
  * срезом.
+ *
+ * Расчёт идёт на целочисленной сетке: вход и выход — в миллиметрах, внутри —
+ * целые единицы. Так результат не зависит от того, где считают: в сборке
+ * сервера или в браузере студии.
  */
 export function offsetPathPerEdge(
   segments: Segment[],
@@ -220,26 +321,48 @@ export function offsetPathPerEdge(
     throw new Error("Контур имеет нулевую площадь: сместить припуск нечем.");
   }
 
-  return cutSelfOverlaps(buildOffset(segments, distances, area > 0, options.miterLimit ?? 4));
+  const gridSegments = segments.map(toGridSegment);
+  const gridDistances = distances.map(toGridUnits);
+  const offset = buildOffset(gridSegments, gridDistances, area > 0, options.miterLimit ?? 4);
+  return cutSelfOverlapsGrid(offset).map(fromGridSegment);
+}
+
+/**
+ * Убрать рёбра без геометрии.
+ *
+ * Прямая нулевой длины не несёт формы: в развёртке она схлопывается в точку.
+ * Но она ломает соседство рёбер — пустое ребро стоит между двумя настоящими, и
+ * те перестают быть соседями, а проверка «припуск не накладывается сам на
+ * себя» считает их общую вершину касанием. Геометрии пустое ребро не
+ * добавляет, а ложных касаний убирает, поэтому уходит.
+ */
+function dropEmptyEdges(segments: GridSegment[]): GridSegment[] {
+  return segments.filter((segment) => {
+    if (segment.kind !== "line") return true;
+    return segment.a.x !== segment.b.x || segment.a.y !== segment.b.y;
+  });
 }
 
 /**
  * Общий код построения припуска.
  *
- * Смещённые примитивы собираются по одному на сегмент (кривые Безье
+ * Смещённые примитивы собираются по одному на ребро (кривые Безье
  * разворачиваются в ломаную), после чего считаются стыки: пересечение
  * подрезает концы двух смещённых отрезков, и если один из них — первый в
  * списке, его правку иначе потеряем.
  */
 function buildOffset(
-  segments: Segment[],
+  segments: GridSegment[],
   distances: number[],
   interiorOnLeft: boolean,
   miterLimit: number
-): Segment[] {
+): GridSegment[] {
   const primitives: OffsetPrimitive[] = [];
   const primitiveDistances: number[] = [];
   const primitiveNames: (string | undefined)[] = [];
+  // Исходная вершина, из которой вышел каждый смещённый примитив: по ней
+  // считается скругление стыка и предел митера.
+  const primitiveOrigins: GridPoint[] = [];
 
   for (let i = 0; i < segments.length; i += 1) {
     const segment = segments[i];
@@ -249,35 +372,79 @@ function buildOffset(
       // припуска, а код остаётся читаемым. Узлы считаются один раз, иначе
       // соседние куски ломаной не сойдутся концами.
       const steps = 12;
-      const points: Point[] = [];
+      const points: GridPoint[] = [];
+      const sourcePoints: GridPoint[] = [];
       for (let i = 0; i <= steps; i += 1) {
         const t = i / steps;
         const p = bezierPointAt(segment, t);
         const tangent = segmentTangentAt(segment, t);
         const normal = interiorOnLeft ? rightNormal(tangent) : leftNormal(tangent);
-        points.push({ x: p.x + normal.x * distance, y: p.y + normal.y * distance });
+        points.push({
+          x: Math.round(p.x + normal.x * distance),
+          y: Math.round(p.y + normal.y * distance),
+        });
+        sourcePoints.push(p);
       }
       for (let i = 0; i < points.length - 1; i += 1) {
         primitives.push({ kind: "line", a: points[i], b: points[i + 1] });
         primitiveDistances.push(distance);
         primitiveNames.push(segment.name);
+        // Исходная вершина, из которой этот кусок вышел: по ней считается
+        // скругление стыка.
+        primitiveOrigins.push(sourcePoints[i]);
       }
       continue;
     }
     primitives.push(offsetSegment(segment, distance, interiorOnLeft));
     primitiveDistances.push(distance);
     primitiveNames.push(segment.name);
+    primitiveOrigins.push(segmentStartOnGrid(segment));
   }
 
   const count = primitives.length;
-  const result: Segment[] = [];
+  const result: GridSegment[] = [];
   // Индекс результата, с которого начинается каждое ребро: нужен, чтобы
   // откатиться назад, когда отложенный путь пришлось обрезать.
   const starts: number[] = new Array(count).fill(0);
   // Начало первого ребра задаёт стык с последним ребром, а он считается
   // последним по кругу — когда первое ребро уже собрано. Поэтому начало
   // первого ребра уточняем в конце.
-  let wrapStart: Point | undefined;
+  let wrapStart: GridPoint | undefined;
+
+  /**
+   * Примыкание следующего ребра к текущему вместо соединителя.
+   *
+   * Соединитель короче допуска — это не стык, а шум округления: у двух
+   * почти-коллинеарных рёбер их концы после смещения расходятся на доли
+   * миллиметра, и между ними остаётся звено в сотые доли миллиметра. Такое
+   * звено убирается, а следующее ребро примыкает к текущему вплотную: иначе
+   * между ними остаётся пустое звено, из-за которого два настоящих ребра
+   * перестают быть соседями, и проверка «припуск не накладывается сам на
+   * себя» видит касание там, где его нет.
+   *
+   * Смещение конца ребра — величина меньше допуска, то есть в пределах
+   * погрешности построения.
+   *
+   * Возвращает true, если соединитель не понадобился.
+   */
+  function joinDirectly(
+    endPoint: GridPoint,
+    startPoint: GridPoint,
+    next: OffsetPrimitive,
+    nextIndex: number
+  ): boolean {
+    const gap = Math.hypot(startPoint.x - endPoint.x, startPoint.y - endPoint.y);
+    if (gap >= OVERLAP_TOLERANCE_UNITS) return false;
+    if (nextIndex === 0) {
+      // Стык с последним ребром: начало первого уточняем в конце.
+      wrapStart = endPoint;
+      return true;
+    }
+    // Начало дуги сдвинуть нельзя: у дуги начало задано углом.
+    if (next.kind !== "line") return false;
+    next.a = endPoint;
+    return true;
+  }
 
   let index = 0;
   let alive = count;
@@ -286,16 +453,18 @@ function buildOffset(
     const nextIndex = (index + 1) % alive;
     const next = primitives[nextIndex];
     const corner = primitivePointAt(current, 1);
-    const turn = cross(primitiveTangentAt(current, 1), primitiveTangentAt(next, 0));
+    const turn = jointTurn(current, next);
 
     // Совпадающие направления — гладкий стык, соединение не нужно.
-    if (Math.abs(turn) < 1e-9) {
+    if (isStraightJoint(current, next, turn)) {
       starts[index] = result.length;
       result.push(primitiveToSegment(current, primitiveNames[index]));
       const endPoint = primitivePointAt(current, 1);
       const startPoint = primitivePointAt(next, 0);
-      if (Math.hypot(endPoint.x - startPoint.x, endPoint.y - startPoint.y) > 1e-6) {
-        result.push({ kind: "line", a: endPoint, b: startPoint });
+      if (!joinDirectly(endPoint, startPoint, next, nextIndex)) {
+        if (endPoint.x !== startPoint.x || endPoint.y !== startPoint.y) {
+          result.push({ kind: "line", a: endPoint, b: startPoint });
+        }
       }
       index += 1;
       continue;
@@ -306,7 +475,7 @@ function buildOffset(
         ? joinConcave(
             current,
             next,
-            corner,
+            primitiveOrigins[nextIndex],
             primitiveDistances[index],
             primitiveDistances[(index + 1) % alive]
           )
@@ -314,7 +483,7 @@ function buildOffset(
             current,
             next,
             corner,
-            originalCorner(current, corner, primitiveDistances[index], interiorOnLeft),
+            primitiveOrigins[nextIndex],
             miterLimit,
             primitiveDistances[index],
             primitiveDistances[(index + 1) % alive]
@@ -330,6 +499,7 @@ function buildOffset(
         if (back > 0 && back < index) {
           result.length = starts[back];
           primitives.splice(back + 1, index - back);
+          primitiveOrigins.splice(back + 1, index - back);
           alive = primitives.length;
           if (primitives[back].kind === "line") primitives[back].b = joint.point;
           index = back;
@@ -354,13 +524,22 @@ function buildOffset(
       // Срезанный угол: короткая прямая между концами смещённых кривых.
       const endPoint = primitivePointAt(current, 1);
       const startPoint = primitivePointAt(next, 0);
-      if (Math.hypot(endPoint.x - startPoint.x, endPoint.y - startPoint.y) > 1e-6) {
-        result.push({ kind: "line", a: endPoint, b: startPoint });
+      if (!joinDirectly(endPoint, startPoint, next, nextIndex)) {
+        if (endPoint.x !== startPoint.x || endPoint.y !== startPoint.y) {
+          result.push({ kind: "line", a: endPoint, b: startPoint });
+        }
       }
     }
     if (joint.kind === "arc") {
       // Скруглённый стык: дуга вокруг угла. Она остаётся верной, когда
       // пересечение смещённых прямых уходит за пределы рёбер.
+      const endPoint = primitivePointAt(current, 1);
+      const startPoint = primitivePointAt(next, 0);
+      if (joinDirectly(endPoint, startPoint, next, nextIndex)) {
+        // Стык короче допуска — это шум округления, а не скругление.
+        index += 1;
+        continue;
+      }
       result.push({
         kind: "arc",
         center: joint.center,
@@ -390,13 +569,9 @@ function buildOffset(
  *
  * Отрицательное значение — точка оказалась позади начала ребра.
  */
-function alongFromStart(primitive: OffsetPrimitive, point: Point): number {
+function alongFromStart(primitive: OffsetPrimitive, point: GridPoint): number {
   if (primitive.kind !== "line") return 0;
-  const dx = primitive.b.x - primitive.a.x;
-  const dy = primitive.b.y - primitive.a.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared < 1e-9) return 0;
-  return ((point.x - primitive.a.x) * dx + (point.y - primitive.a.y) * dy) / lengthSquared;
+  return gridAlong(primitive.a, primitive.b, point);
 }
 
 /**
@@ -405,45 +580,50 @@ function alongFromStart(primitive: OffsetPrimitive, point: Point): number {
  * Ищется с конца: точка соединения обычно лежит на одном из последних рёбер
  * отложенного пути, и отбросить надо только их.
  */
-function findPrimitiveWithPoint(primitives: OffsetPrimitive[], from: number, point: Point): number {
+function findPrimitiveWithPoint(
+  primitives: OffsetPrimitive[],
+  from: number,
+  point: GridPoint
+): number {
   for (let i = from; i >= 0; i -= 1) {
     const primitive = primitives[i];
     if (primitive.kind !== "line") continue;
-    const dx = primitive.b.x - primitive.a.x;
-    const dy = primitive.b.y - primitive.a.y;
-    const lengthSquared = dx * dx + dy * dy;
-    if (lengthSquared < 1e-9) continue;
-    const t = ((point.x - primitive.a.x) * dx + (point.y - primitive.a.y) * dy) / lengthSquared;
-    if (t < -0.01 || t > 1.01) continue;
-    const onX = primitive.a.x + dx * t;
-    const onY = primitive.a.y + dy * t;
-    if (Math.hypot(point.x - onX, point.y - onY) > 0.5) continue;
+    if (!gridPointOnSegment(primitive.a, primitive.b, point)) continue;
     return i;
   }
   return -1;
 }
 
 /**
- * Скругление стыка: дуга вокруг угла.
+ * Скругление стыка: дуга вокруг исходной вершины угла.
  *
  * Пересечение смещённых прямых годится не всегда: на остром углу оно
  * уходит за конец ребра, и ребро пришлось бы развернуть назад — тогда линия
- * припуска пересекает сама себя. Дуга вокруг угла остаётся верной всегда.
+ * припуска пересекает сама себя. Дуга вокруг исходной вершины остаётся
+ * верной всегда: она идёт от конца одного ребра к началу другого и касается
+ * обоих.
+ *
+ * Дуга строится по исходной вершине, а не по смещённой: у смещённой вершины
+ * радиус от угла не тот, и дуга уходит в сторону.
  */
-function roundJoin(
-  current: OffsetPrimitive,
-  next: OffsetPrimitive,
-  corner: Point,
-  radius: number
-): Joint {
+function roundJoin(current: OffsetPrimitive, next: OffsetPrimitive, origin: GridPoint): Joint {
   const end = primitivePointAt(current, 1);
   const start = primitivePointAt(next, 0);
-  const a = { x: end.x - corner.x, y: end.y - corner.y };
-  const b = { x: start.x - corner.x, y: start.y - corner.y };
+  const a = { x: end.x - origin.x, y: end.y - origin.y };
+  const b = { x: start.x - origin.x, y: start.y - origin.y };
+  const lengthA = Math.hypot(a.x, a.y);
+  const lengthB = Math.hypot(b.x, b.y);
+  // Концы дуги лежат на окружности радиуса припуска вокруг исходной вершины.
+  // Если это не так (разные припуски по соседним рёбрам), скругление не
+  // годится — стык срезается прямой.
+  if (lengthA < 1 || lengthB < 1) return { kind: "bevel" };
+  if (Math.abs(lengthA - lengthB) > 1) return { kind: "bevel" };
   const from = Math.atan2(a.y, a.x);
   // Дуга идёт в ту же сторону, в которую поворачивает контур.
   const sweep = Math.atan2(a.x * b.y - a.y * b.x, a.x * b.x + a.y * b.y);
-  return { kind: "arc", center: corner, r: radius, from, to: from + sweep };
+  // Размах в ноль — это не дуга: она ничего не добавляет к контуру.
+  if (Math.abs(sweep) < TURN_EPSILON) return { kind: "bevel" };
+  return { kind: "arc", center: origin, r: lengthA, from, to: from + sweep };
 }
 
 /**
@@ -455,12 +635,12 @@ function roundJoin(
 function fallbackJoin(
   current: OffsetPrimitive,
   next: OffsetPrimitive,
-  corner: Point,
+  origin: GridPoint,
   distanceCurrent: number,
   distanceNext: number
 ): Joint {
-  if (Math.abs(distanceCurrent - distanceNext) < 0.01 && distanceCurrent > 0) {
-    return roundJoin(current, next, corner, distanceCurrent);
+  if (Math.abs(distanceCurrent - distanceNext) < 1 && distanceCurrent > 0) {
+    return roundJoin(current, next, origin);
   }
   return { kind: "bevel" };
 }
@@ -473,58 +653,24 @@ function fallbackJoin(
  * назад. Точка раньше начала текущего ребра — другой случай: там путь
  * обрезается по точке (см. `findPrimitiveWithPoint`).
  */
-function isUsableJoint(current: OffsetPrimitive, next: OffsetPrimitive, point: Point): boolean {
+function isUsableJoint(current: OffsetPrimitive, next: OffsetPrimitive, point: GridPoint): boolean {
   if (current.kind !== "line" || next.kind !== "line") return false;
-  const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
-  const alongNext = (point.x - next.a.x) * d2.x + (point.y - next.a.y) * d2.y;
-  const nextLength = d2.x * d2.x + d2.y * d2.y;
-  return alongNext <= nextLength + 1e-6;
+  return !gridBeyondEnd(next.a, next.b, point);
 }
 
 /** Соединение на вогнутом угле. */
 function joinConcave(
   current: OffsetPrimitive,
   next: OffsetPrimitive,
-  corner: Point,
+  origin: GridPoint,
   distanceCurrent: number,
   distanceNext: number
 ): Joint {
   if (current.kind === "line" && next.kind === "line") {
-    const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
-    const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
-    const point = intersectLines(current.a, d1, next.a, d2);
+    const point = gridIntersectLines(current.a, current.b, next.a, next.b);
     if (point && isUsableJoint(current, next, point)) return { kind: "point", point };
   }
-  return fallbackJoin(current, next, corner, distanceCurrent, distanceNext);
-}
-
-/**
- * Исходная вершина угла: та, от которой смещена точка стыка.
- *
- * Предел митера у Clipper2 отмеряется от исходной вершины, а не от
- * смещённой: длина митера = `d / sin(α / 2)`, где α — внутренний угол.
- * От смещённой вершины до точки митера — другое расстояние
- * (`d / tan(α / 2)`), и предел по нему получается другим.
- *
- * Для дуги нормаль не постоянна, поэтому исходная вершина не вычисляется:
- * предел митера на стыке с дугой не проверяется.
- */
-function originalCorner(
-  primitive: OffsetPrimitive,
-  offsetCorner: Point,
-  distance: number,
-  interiorOnLeft: boolean
-): Point {
-  if (primitive.kind !== "line") return offsetCorner;
-  const dx = primitive.b.x - primitive.a.x;
-  const dy = primitive.b.y - primitive.a.y;
-  const length = Math.hypot(dx, dy) || 1;
-  const direction = { x: dx / length, y: dy / length };
-  const normal = interiorOnLeft ? rightNormal(direction) : leftNormal(direction);
-  return {
-    x: offsetCorner.x - normal.x * distance,
-    y: offsetCorner.y - normal.y * distance,
-  };
+  return fallbackJoin(current, next, origin, distanceCurrent, distanceNext);
 }
 
 /**
@@ -546,33 +692,31 @@ function originalCorner(
 function joinConvex(
   current: OffsetPrimitive,
   next: OffsetPrimitive,
-  corner: Point,
-  origin: Point,
+  corner: GridPoint,
+  origin: GridPoint,
   miterLimit: number,
   distanceCurrent: number,
   distanceNext: number
 ): Joint {
   if (current.kind === "line" && next.kind === "line") {
-    const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
-    const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
-    const point = intersectLines(current.a, d1, next.a, d2);
+    const point = gridIntersectLines(current.a, current.b, next.a, next.b);
     if (point) {
       const miter = Math.hypot(point.x - origin.x, point.y - origin.y);
       // Предел митера — во сколько раз припуск. Длина митера зависит от
       // припусков, а не от длины ребра: иначе на длинном ребре «нос» проходит
       // любой предел и линия припуска уезжает за деталь.
       const limit = miterLimit * Math.max(distanceCurrent, distanceNext);
-      if (miter <= limit + 1e-6 && isUsableJoint(current, next, point)) {
+      if (miter <= limit + 1 && isUsableJoint(current, next, point)) {
         return { kind: "point", point };
       }
     }
-    return fallbackJoin(current, next, corner, distanceCurrent, distanceNext);
+    return fallbackJoin(current, next, origin, distanceCurrent, distanceNext);
   }
   if (current.kind === "line" && next.kind === "arc") {
     const d1 = { x: current.b.x - current.a.x, y: current.b.y - current.a.y };
     const hit = intersectLineCircle(current.a, d1, next.center, next.r, corner);
     if (hit && angleOnArc(next, angleAround(next.center, hit))) {
-      return { kind: "point", point: hit };
+      return { kind: "point", point: gridSnap(hit) };
     }
     return { kind: "bevel" };
   }
@@ -580,7 +724,7 @@ function joinConvex(
     const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
     const hit = intersectLineCircle(next.a, d2, current.center, current.r, corner);
     if (hit && angleOnArc(current, angleAround(current.center, hit))) {
-      return { kind: "point", point: hit };
+      return { kind: "point", point: gridSnap(hit) };
     }
     return { kind: "bevel" };
   }
@@ -588,15 +732,16 @@ function joinConvex(
   if (current.kind === "arc" && next.kind === "arc") {
     const hits = intersectCircles(current.center, current.r, next.center, next.r);
     if (hits) {
-      let best: Point | null = null;
+      let best: GridPoint | null = null;
       let bestDist = Number.POSITIVE_INFINITY;
       for (const candidate of [hits.a, hits.b]) {
-        if (!angleOnArc(current, angleAround(current.center, candidate))) continue;
-        if (!angleOnArc(next, angleAround(next.center, candidate))) continue;
-        const dist = Math.hypot(candidate.x - corner.x, candidate.y - corner.y);
+        const point = gridSnap(candidate);
+        if (!angleOnArc(current, angleAround(current.center, point))) continue;
+        if (!angleOnArc(next, angleAround(next.center, point))) continue;
+        const dist = Math.hypot(point.x - corner.x, point.y - corner.y);
         if (dist < bestDist) {
           bestDist = dist;
-          best = candidate;
+          best = point;
         }
       }
       if (best) return { kind: "point", point: best };
@@ -606,20 +751,20 @@ function joinConvex(
 }
 
 /** Точка кубической Безье. */
-function bezierPointAt(segment: Extract<Segment, { kind: "bezier" }>, t: number): Point {
+function bezierPointAt(segment: Extract<GridSegment, { kind: "bezier" }>, t: number): GridPoint {
   const u = 1 - t;
   const w0 = u * u * u;
   const w1 = 3 * u * u * t;
   const w2 = 3 * u * t * t;
   const w3 = t * t * t;
   return {
-    x: w0 * segment.a.x + w1 * segment.c1.x + w2 * segment.c2.x + w3 * segment.b.x,
-    y: w0 * segment.a.y + w1 * segment.c1.y + w2 * segment.c2.y + w3 * segment.b.y,
+    x: Math.round(w0 * segment.a.x + w1 * segment.c1.x + w2 * segment.c2.x + w3 * segment.b.x),
+    y: Math.round(w0 * segment.a.y + w1 * segment.c1.y + w2 * segment.c2.y + w3 * segment.b.y),
   };
 }
 
 /** Касательная к кубической Безье в точке `t` (единичный вектор). */
-function segmentTangentAt(segment: Extract<Segment, { kind: "bezier" }>, t: number): Point {
+function segmentTangentAt(segment: Extract<GridSegment, { kind: "bezier" }>, t: number): Point {
   const u = 1 - t;
   const dx =
     3 * u * u * (segment.c1.x - segment.a.x) +
@@ -633,8 +778,8 @@ function segmentTangentAt(segment: Extract<Segment, { kind: "bezier" }>, t: numb
   return { x: dx / len, y: dy / len };
 }
 
-/** Примитив в сегмент. */
-function primitiveToSegment(primitive: OffsetPrimitive, name?: string): Segment {
+/** Примитив в ребро контура. */
+function primitiveToSegment(primitive: OffsetPrimitive, name?: string): GridSegment {
   if (primitive.kind === "line") {
     return { kind: "line", a: primitive.a, b: primitive.b, name };
   }
@@ -653,31 +798,20 @@ function primitiveToSegment(primitive: OffsetPrimitive, name?: string): Segment 
 // ---------------------------------------------------------------------------
 
 /**
- * Пересечение контуров нужно контролёру: линия припуска не должна сама себя
- * пересекать — иначе на печати припуск ляжет «крест-накрест» и деталь будет
- * негодной. Живёт здесь, потому что это общая геометрия, а не свойство
- * проверки.
- */
-
-/**
  * Пересекаются ли два отрезка по-настоящему.
  *
  * «По-настоящему» значит не в общей вершине: соседние рёбра контура всегда
  * имеют общую точку, и она пересечением не считается.
+ *
+ * Проверка идёт на сетке, в целых: результат не зависит от порядка
+ * вычислений и одинаков в серверной сборке и в браузере.
  */
 export function segmentsProperlyCross(a1: Point, a2: Point, b1: Point, b2: Point): boolean {
-  const d1 = { x: a2.x - a1.x, y: a2.y - a1.y };
-  const d2 = { x: b2.x - b1.x, y: b2.y - b1.y };
-  const denominator = cross(d1, d2);
-  if (Math.abs(denominator) < 1e-12) return false;
-  const t = cross({ x: b1.x - a1.x, y: b1.y - a1.y }, d2) / denominator;
-  const u = cross({ x: b1.x - a1.x, y: b1.y - a1.y }, d1) / denominator;
-  const epsilon = 1e-9;
-  return t > epsilon && t < 1 - epsilon && u > epsilon && u < 1 - epsilon;
+  return gridSegmentsProperlyCross(toGrid(a1), toGrid(a2), toGrid(b1), toGrid(b2));
 }
 
 /** Ребро ломаной вместе с номером ребра контура, из которого оно вышло. */
-type PolygonEdge = { a: Point; b: Point; owner: number };
+type PolygonEdge = { a: GridPoint; b: GridPoint; owner: number };
 
 /**
  * Ломаная контура: рёбра ломаной с указанием, какому ребру контура они
@@ -687,7 +821,7 @@ type PolygonEdge = { a: Point; b: Point; owner: number };
  * полумиллиметра достаточна, а код остаётся простым. Номер ребра нужен для
  * того, чтобы общая вершина соседних рёбер не считалась пересечением.
  */
-function polygonEdges(segments: Segment[]): PolygonEdge[] {
+function polygonEdges(segments: GridSegment[]): PolygonEdge[] {
   const edges: PolygonEdge[] = [];
   segments.forEach((segment, owner) => {
     if (segment.kind === "line") {
@@ -695,14 +829,14 @@ function polygonEdges(segments: Segment[]): PolygonEdge[] {
       return;
     }
     if (segment.kind === "arc") {
-      const sweep = segment.to - segment.from;
+      const sweep = gridArcSweep(segment);
       const steps = Math.max(4, Math.ceil(Math.abs(sweep) / 0.05));
-      let previous: Point | null = null;
+      let previous: GridPoint | null = null;
       for (let i = 0; i <= steps; i += 1) {
         const angle = segment.from + (sweep * i) / steps;
         const point = {
-          x: segment.center.x + segment.r * Math.cos(angle),
-          y: segment.center.y + segment.r * Math.sin(angle),
+          x: Math.round(segment.center.x + segment.r * Math.cos(angle)),
+          y: Math.round(segment.center.y + segment.r * Math.sin(angle)),
         };
         if (previous) edges.push({ a: previous, b: point, owner });
         previous = point;
@@ -710,21 +844,23 @@ function polygonEdges(segments: Segment[]): PolygonEdge[] {
       return;
     }
     const steps = 24;
-    let previous: Point | null = null;
+    let previous: GridPoint | null = null;
     for (let i = 0; i <= steps; i += 1) {
       const t = i / steps;
       const u = 1 - t;
       const point = {
-        x:
+        x: Math.round(
           u * u * u * segment.a.x +
-          3 * u * u * t * segment.c1.x +
-          3 * u * t * t * segment.c2.x +
-          t * t * t * segment.b.x,
-        y:
+            3 * u * u * t * segment.c1.x +
+            3 * u * t * t * segment.c2.x +
+            t * t * t * segment.b.x
+        ),
+        y: Math.round(
           u * u * u * segment.a.y +
-          3 * u * u * t * segment.c1.y +
-          3 * u * t * t * segment.c2.y +
-          t * t * t * segment.b.y,
+            3 * u * u * t * segment.c1.y +
+            3 * u * t * t * segment.c2.y +
+            t * t * t * segment.b.y
+        ),
       };
       if (previous) edges.push({ a: previous, b: point, owner });
       previous = point;
@@ -740,23 +876,19 @@ function ownersAreNeighbours(first: number, second: number, count: number): bool
   return difference === 1 || difference === count - 1;
 }
 
-/** Точка на отрезке: лежит ли она внутри. */
-function pointOnSegment(a: Point, b: Point, p: Point, epsilon = 1e-9): boolean {
-  const crossValue = (b.x - a.x) * (p.y - a.y) - (b.y - a.y) * (p.x - a.x);
-  if (Math.abs(crossValue) > epsilon) return false;
-  const dot = (p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y);
-  if (dot < -epsilon) return false;
-  const lengthSquared = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y);
-  return dot <= lengthSquared + epsilon;
-}
-
-/** Пересекаются ли два отрезка в любой точке, включая общую вершину. */
-function segmentsTouch(a1: Point, a2: Point, b1: Point, b2: Point): boolean {
-  if (segmentsProperlyCross(a1, a2, b1, b2)) return true;
-  if (pointOnSegment(a1, a2, b1)) return true;
-  if (pointOnSegment(a1, a2, b2)) return true;
-  if (pointOnSegment(b1, b2, a1)) return true;
-  if (pointOnSegment(b1, b2, a2)) return true;
+/**
+ * Пересекаются ли два отрезка в любой точке, включая общую вершину.
+ *
+ * Допуск здесь физический (0,05 мм), а не единица сетки: округление оставляет
+ * на контуре микроперепады в доли миллиметра, и они не наложение. Считать их
+ * наложением — значит ругаться на собственную погрешность.
+ */
+function segmentsTouch(a1: GridPoint, a2: GridPoint, b1: GridPoint, b2: GridPoint): boolean {
+  if (gridSegmentsProperlyCross(a1, a2, b1, b2)) return true;
+  if (gridPointOnSegment(a1, a2, b1, OVERLAP_TOLERANCE_UNITS)) return true;
+  if (gridPointOnSegment(a1, a2, b2, OVERLAP_TOLERANCE_UNITS)) return true;
+  if (gridPointOnSegment(b1, b2, a1, OVERLAP_TOLERANCE_UNITS)) return true;
+  if (gridPointOnSegment(b1, b2, a2, OVERLAP_TOLERANCE_UNITS)) return true;
   return false;
 }
 
@@ -768,12 +900,12 @@ function segmentsTouch(a1: Point, a2: Point, b1: Point, b2: Point): boolean {
  * пересекаются друг с другом.
  */
 export function pathSelfIntersects(segments: Segment[]): boolean {
-  const edges = polygonEdges(segments);
+  const edges = polygonEdges(segments.map(toGridSegment));
   if (edges.length < 3) return false;
   for (let i = 0; i < edges.length; i += 1) {
     for (let j = i + 1; j < edges.length; j += 1) {
       if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
-      if (segmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) return true;
+      if (gridSegmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) return true;
     }
   }
   return false;
@@ -788,7 +920,7 @@ export function pathSelfIntersects(segments: Segment[]): boolean {
  * одна и та же беда для кроя, поэтому проверяются оба.
  */
 export function pathTouchesItself(segments: Segment[]): boolean {
-  const edges = polygonEdges(segments);
+  const edges = polygonEdges(segments.map(toGridSegment));
   if (edges.length < 3) return false;
   for (let i = 0; i < edges.length; i += 1) {
     for (let j = i + 1; j < edges.length; j += 1) {
@@ -806,7 +938,7 @@ export function pathTouchesItself(segments: Segment[]): boolean {
 /**
  * Пересечение двух отложенных рёбер: номера рёбер и точка пересечения.
  */
-type OffsetCrossing = { first: number; second: number; point: Point };
+type OffsetCrossing = { first: number; second: number; point: GridPoint };
 
 /**
  * Найти первое настоящее пересечение отложенного пути.
@@ -814,18 +946,13 @@ type OffsetCrossing = { first: number; second: number; point: Point };
  * Пересечение ищется по развёрнутым в ломаную дугам: точность до сотых долей
  * миллиметра здесь достаточна, а код остаётся простым.
  */
-function findFirstCrossing(segments: Segment[]): OffsetCrossing | null {
+function findFirstCrossing(segments: GridSegment[]): OffsetCrossing | null {
   const edges = polygonEdges(segments);
   for (let i = 0; i < edges.length; i += 1) {
     for (let j = i + 1; j < edges.length; j += 1) {
       if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
-      if (!segmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) continue;
-      const point = intersectLines(
-        edges[i].a,
-        { x: edges[i].b.x - edges[i].a.x, y: edges[i].b.y - edges[i].a.y },
-        edges[j].a,
-        { x: edges[j].b.x - edges[j].a.x, y: edges[j].b.y - edges[j].a.y }
-      );
+      if (!gridSegmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) continue;
+      const point = gridIntersectLines(edges[i].a, edges[i].b, edges[j].a, edges[j].b);
       if (!point) continue;
       return { first: edges[i].owner, second: edges[j].owner, point };
     }
@@ -834,13 +961,13 @@ function findFirstCrossing(segments: Segment[]): OffsetCrossing | null {
 }
 
 /**
- * Разделить отрезок точкой, лежащей на нём.
+ * Разделить ребро точкой, лежащей на нём.
  *
  * Прямая делится на две прямые, дуга — на две дуги. Кривые Безье в
  * отложенном пути не встречаются: они разворачиваются в ломаную при
  * построении припуска.
  */
-function splitSegmentAt(segment: Segment, point: Point): [Segment, Segment] | null {
+function splitSegmentAt(segment: GridSegment, point: GridPoint): [GridSegment, GridSegment] | null {
   if (segment.kind === "line") {
     return [
       { ...segment, b: point },
@@ -848,8 +975,7 @@ function splitSegmentAt(segment: Segment, point: Point): [Segment, Segment] | nu
     ];
   }
   if (segment.kind === "arc") {
-    const sweep = segment.to - segment.from;
-    if (Math.abs(sweep) < 1e-12) return null;
+    const sweep = gridArcSweep(segment);
     // Угол точки приводится к диапазону дуги: иначе разрез попадёт в другую
     // половину оборота.
     let angle = angleAround(segment.center, point);
@@ -862,6 +988,9 @@ function splitSegmentAt(segment: Segment, point: Point): [Segment, Segment] | nu
       angle -= Math.PI * 2;
       t = (angle - segment.from) / sweep;
     }
+    // Разрез у самого края дуги ничего не меняет, но оставляет кусок без
+    // размаха — такой кусок в развёртке схлопывается в точку.
+    if (t <= 1e-9 || t >= 1 - 1e-9) return null;
     return [
       { ...segment, to: angle },
       { ...segment, from: angle },
@@ -871,8 +1000,8 @@ function splitSegmentAt(segment: Segment, point: Point): [Segment, Segment] | nu
 }
 
 /** Рёбра контура от `from` до `to` по кругу, не включая `to`. */
-function segmentsBetween(segments: Segment[], from: number, to: number): Segment[] {
-  const result: Segment[] = [];
+function segmentsBetween(segments: GridSegment[], from: number, to: number): GridSegment[] {
+  const result: GridSegment[] = [];
   let index = from;
   while (index !== to) {
     const segment = segments[index];
@@ -891,7 +1020,7 @@ function segmentsBetween(segments: Segment[], from: number, to: number): Segment
  * острый угол в талии) накладываются друг на друга. Пересечение даёт две
  * петли: маленькая — лишняя, большая — внешняя граница припуска.
  */
-function removeLoop(segments: Segment[], crossing: OffsetCrossing): Segment[] {
+function removeLoop(segments: GridSegment[], crossing: OffsetCrossing): GridSegment[] {
   const first = segments[crossing.first];
   const second = segments[crossing.second];
   if (!first || !second) return segments;
@@ -915,8 +1044,8 @@ function removeLoop(segments: Segment[], crossing: OffsetCrossing): Segment[] {
     firstHead,
   ];
 
-  const areaA = Math.abs(pathSignedArea(loopA));
-  const areaB = Math.abs(pathSignedArea(loopB));
+  const areaA = Math.abs(gridSignedArea(loopA));
+  const areaB = Math.abs(gridSignedArea(loopB));
   return areaA >= areaB ? loopA : loopB;
 }
 
@@ -931,8 +1060,8 @@ function removeLoop(segments: Segment[], crossing: OffsetCrossing): Segment[] {
  * Проверяется отдельно: `pathSelfIntersects` должен возвращать false на
  * результате.
  */
-export function cutSelfOverlaps(segments: Segment[]): Segment[] {
-  let result = segments;
+function cutSelfOverlapsGrid(segments: GridSegment[]): GridSegment[] {
+  let result = dropEmptyEdges(segments);
   // Петлей может быть несколько, но каждая следующая находится уже на
   // упрощённом пути. Больше восьми итераций — уже не припуск, а ошибка.
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -940,7 +1069,17 @@ export function cutSelfOverlaps(segments: Segment[]): Segment[] {
     if (!crossing) return result;
     const trimmed = removeLoop(result, crossing);
     if (trimmed.length === result.length) return result;
-    result = trimmed;
+    result = dropEmptyEdges(trimmed);
   }
   return result;
+}
+
+/**
+ * Убрать петли из отложенного пути (в миллиметрах).
+ *
+ * Наружная обёртка над сеточной стадией: тот же объединённый припуск, но
+ * для вызывающего кода — в привычных единицах.
+ */
+export function cutSelfOverlaps(segments: Segment[]): Segment[] {
+  return cutSelfOverlapsGrid(segments.map(toGridSegment)).map(fromGridSegment);
 }

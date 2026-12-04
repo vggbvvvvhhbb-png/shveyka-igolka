@@ -84,7 +84,8 @@ describe("offset: стыки по эталону Clipper2", () => {
     const triangle = apexTriangle(60);
     const atLimit = offsetPath(triangle, 10, { miterLimit: 2 });
     expect(hasArc(atLimit)).toBe(false);
-    expect(miterLengthAt(atLimit, { x: 0, y: 0 })).toBeCloseTo(20, 6);
+    // Длина митера — 20 мм с точностью до единицы сетки (0,0001 мм).
+    expect(Math.abs(miterLengthAt(atLimit, { x: 0, y: 0 }) - 20)).toBeLessThan(0.001);
   });
 
   it("чуть выше предела митер не годится: стык скругляется дугой", () => {

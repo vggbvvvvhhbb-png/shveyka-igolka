@@ -253,9 +253,10 @@ describe("припуск круглой юбки", () => {
     expect(waist?.kind).toBe("arc");
     expect(hem?.kind).toBe("arc");
     if (waist?.kind === "arc" && hem?.kind === "arc") {
-      // Припуск по талии уходит внутрь круга, по низу — наружу.
-      expect(waist.r).toBeCloseTo(realRadius - CIRCLE_SKIRT_ALLOWANCE.waist, 6);
-      expect(hem.r).toBeCloseTo(realRadius + 600 + CIRCLE_SKIRT_ALLOWANCE.hem, 6);
+      // Припуск по талии уходит внутрь круга, по низу — наружу. Радиус
+      // считается на сетке: точность — единица сетки (0,0001 мм).
+      expect(Math.abs(waist.r - (realRadius - CIRCLE_SKIRT_ALLOWANCE.waist))).toBeLessThan(0.001);
+      expect(Math.abs(hem.r - (realRadius + 600 + CIRCLE_SKIRT_ALLOWANCE.hem))).toBeLessThan(0.001);
     }
     expect(fold?.kind).toBe("line");
     if (fold?.kind === "line") {
@@ -281,7 +282,9 @@ describe("припуск круглой юбки", () => {
     expect(waist?.kind).toBe("arc");
     if (waist?.kind === "arc") {
       const smallRadius = (70 + options.modernEase.waistMm) / 4 / (Math.PI / 2);
-      expect(waist.r).toBeCloseTo(smallRadius * (1 - WAIST_ALLOWANCE_RADIUS_RATIO), 6);
+      expect(Math.abs(waist.r - smallRadius * (1 - WAIST_ALLOWANCE_RADIUS_RATIO))).toBeLessThan(
+        0.001
+      );
       expect(waist.r).toBeGreaterThan(0);
     }
   });

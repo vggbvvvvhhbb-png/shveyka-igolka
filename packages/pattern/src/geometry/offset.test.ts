@@ -93,11 +93,12 @@ describe("offset на детали юбки", () => {
 
     expect(waist?.kind).toBe("arc");
     expect(hem?.kind).toBe("arc");
+    // Радиус считается на сетке: точность — единица сетки (0,0001 мм).
     if (waist?.kind === "arc" && allowanceWaist?.kind === "arc") {
-      expect(allowanceWaist.r).toBeCloseTo(waist.r - 10, 6);
+      expect(Math.abs(allowanceWaist.r - (waist.r - 10))).toBeLessThan(0.001);
     }
     if (hem?.kind === "arc" && allowanceHem?.kind === "arc") {
-      expect(allowanceHem.r).toBeCloseTo(hem.r + 10, 6);
+      expect(Math.abs(allowanceHem.r - (hem.r + 10))).toBeLessThan(0.001);
     }
   });
 
@@ -219,5 +220,128 @@ describe("offset: петли в припуске", () => {
       10
     );
     expect(pathArea(square)).toBeCloseTo(120 * 120, 6);
+  });
+});
+
+describe("offset: стыки на сетке", () => {
+  /**
+   * Прямоугольник со скруглёнными нижними углами.
+   *
+   * Так устроен накладной карман: дуга входит в прямую по касанию, и на этом
+   * стыке припуск сходится без зазора.
+   */
+  function roundedRectangle(width: number, height: number, radius: number): Segment[] {
+    const x0 = 0;
+    const x1 = width;
+    const y0 = 0;
+    const y1 = height;
+    return [
+      { kind: "line", a: { x: x0, y: y1 }, b: { x: x1, y: y1 }, name: "top" },
+      { kind: "line", a: { x: x1, y: y1 }, b: { x: x1, y: y0 + radius }, name: "side" },
+      {
+        kind: "arc",
+        center: { x: x1 - radius, y: y0 + radius },
+        r: radius,
+        from: 0,
+        to: -Math.PI / 2,
+        name: "corner",
+      },
+      { kind: "line", a: { x: x1 - radius, y: y0 }, b: { x: x0 + radius, y: y0 }, name: "bottom" },
+      {
+        kind: "arc",
+        center: { x: x0 + radius, y: y0 + radius },
+        r: radius,
+        from: -Math.PI / 2,
+        to: -Math.PI,
+        name: "corner",
+      },
+      { kind: "line", a: { x: x0, y: y0 + radius }, b: { x: x0, y: y1 }, name: "side" },
+    ];
+  }
+
+  /** Есть ли в контуре ребро без геометрии: нулевая прямая или дуга без размаха. */
+  function hasEmptyEdge(segments: Segment[]): boolean {
+    return segments.some((segment) => {
+      if (segment.kind === "line") {
+        return segment.a.x === segment.b.x && segment.a.y === segment.b.y;
+      }
+      if (segment.kind === "arc") {
+        return segment.to - segment.from === 0;
+      }
+      return false;
+    });
+  }
+
+  it("касание дуги с прямой не оставляет пустых рёбер", () => {
+    // Стык дуги с прямой — касание. Если его принять за угол, в припуске
+    // появляется дуга без размаха: она ничего не добавляет, но ломает
+    // соседство рёбер, и проверка видит наложение там, где его нет.
+    const allowance = offsetPath(roundedRectangle(140, 170, 25), 10);
+    expect(hasEmptyEdge(allowance)).toBe(false);
+    // Шесть рёбер: четыре прямых и две дуги — столько же, сколько в детали.
+    expect(allowance.length).toBe(6);
+    expect(pathSelfIntersects(allowance)).toBe(false);
+    expect(pathTouchesItself(allowance)).toBe(false);
+    expect(pathIsClosed(allowance)).toBe(true);
+  });
+
+  it("радиус скруглённого угла вырастает ровно на припуск", () => {
+    const allowance = offsetPath(roundedRectangle(140, 170, 25), 10);
+    const corners = allowance.filter(
+      (segment): segment is Extract<Segment, { kind: "arc" }> => segment.kind === "arc"
+    );
+    expect(corners.length).toBe(2);
+    for (const corner of corners) {
+      expect(corner.r).toBeCloseTo(35, 3);
+    }
+  });
+
+  it("полоса припуска у прямых рёбер равна припуску", () => {
+    const allowance = offsetPath(roundedRectangle(140, 170, 25), 10);
+    const bottom = allowance.find((segment) => segment.name === "bottom");
+    expect(bottom?.kind).toBe("line");
+    if (bottom?.kind === "line") {
+      // Низ детали на y = 0, припуск наружу — на y = −10.
+      expect(bottom.a.y).toBeCloseTo(-10, 3);
+      expect(bottom.b.y).toBeCloseTo(-10, 3);
+    }
+  });
+
+  it("стык без поворота не оставляет звена между рёбрами", () => {
+    // Два почти-коллинеарных ребра: концы после смещения расходятся на доли
+    // миллиметра. Между ними не должно остаться звена — иначе настоящие рёбра
+    // перестают быть соседями.
+    const allowance = offsetPath(roundedRectangle(140, 170, 25), 10);
+    const shortest = allowance
+      .filter((segment): segment is Extract<Segment, { kind: "line" }> => segment.kind === "line")
+      .map((segment) => Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y))
+      .sort((first, second) => first - second)[0];
+    // Самое короткое ребро — сторона детали, а не звено в миллиметры.
+    expect(shortest).toBeGreaterThan(1);
+  });
+
+  it("острый угол скругляется дугой, а не полным кругом", () => {
+    // Угол 20°: скругление идёт по внешнему углу 160°, радиус — припуск.
+    const half = (20 / 2) * (Math.PI / 180);
+    const right = { x: 100 * Math.sin(half), y: 100 * Math.cos(half) };
+    const left = { x: -100 * Math.sin(half), y: 100 * Math.cos(half) };
+    const triangle: Segment[] = [
+      lineSegment({ x: 0, y: 0 }, right),
+      lineSegment(right, left),
+      lineSegment(left, { x: 0, y: 0 }),
+    ];
+    const allowance = offsetPath(triangle, 10);
+    const arcs = allowance.filter(
+      (segment): segment is Extract<Segment, { kind: "arc" }> => segment.kind === "arc"
+    );
+    expect(arcs.length).toBe(1);
+    const arc = arcs[0];
+    expect(arc.r).toBeCloseTo(10, 3);
+    // Размах дуги — внешний угол, а не полный круг.
+    const sweep = Math.abs((arc.to - arc.from) * (180 / Math.PI));
+    expect(sweep).toBeGreaterThan(150);
+    expect(sweep).toBeLessThan(170);
+    // Центр скругления — исходная вершина угла.
+    expect(Math.hypot(arc.center.x, arc.center.y)).toBeLessThan(0.01);
   });
 });
