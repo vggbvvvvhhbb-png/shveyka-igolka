@@ -69,6 +69,24 @@ export const TROUSERS_SIDE_TOLERANCE_MM = budgets.norms.trousers.value.sideMm;
 /** Допуск расхождения кривых сиденья брюк, мм (Pivnick 1949, стр. 266). */
 export const TROUSERS_CROTCH_TOLERANCE_MM = budgets.norms.trousers.value.crotchMm;
 
+/** Пределы угла выреза у бока шеи, градусы (гейт 19). */
+export const NECK_ANGLE_MIN_DEG = budgets.norms.neckCutAngle.value.minDeg;
+
+/** Пределы угла выреза у бока шеи, градусы (гейт 19). */
+export const NECK_ANGLE_MAX_DEG = budgets.norms.neckCutAngle.value.maxDeg;
+
+/** Допуск «вырез воротника лежит на кривой горловины», мм (гейт 20). */
+export const LAPEL_NOTCH_TOLERANCE_MM = budgets.norms.collarCut.value.toleranceMm;
+
+/** Допуск доли дуги горловины, на которой стоит вырез воротника (гейт 20). */
+export const LAPEL_NOTCH_SHARE_TOLERANCE = budgets.norms.collarCut.value.shareTolerance;
+
+/** Допуск митера вогнутой вершины до границы припуска, мм (гейт 18). */
+export const ALLOWANCE_MITER_TOLERANCE_MM = budgets.norms.allowanceMiter.value.toleranceMm;
+
+/** Наименьший поворот, который считается настоящим вогнутым углом, градусы (гейт 18). */
+export const MIN_CONCAVE_TURN_DEG = budgets.norms.allowanceMiter.value.minConcaveTurnDeg;
+
 /**
  * Параметры каталога мутаций для прогона gate-efficacy (§8.6).
  *

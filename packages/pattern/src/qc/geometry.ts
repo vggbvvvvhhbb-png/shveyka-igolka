@@ -12,8 +12,14 @@
  */
 
 import type { PatternPiece, Point, QcIssue } from "@shveyka/core/pattern/contracts";
-import { closestPointOnPath, segmentTangentAt } from "../geometry/path";
+import { angleBetweenDeg, closestPointOnPath, PERCENT, segmentTangentAt } from "../geometry/path";
 import { TORSO_TABLE } from "../base/tables";
+import {
+  LAPEL_NOTCH_SHARE_TOLERANCE,
+  LAPEL_NOTCH_TOLERANCE_MM,
+  NECK_ANGLE_MAX_DEG,
+  NECK_ANGLE_MIN_DEG,
+} from "../norms";
 
 /**
  * Рёбра, которые обязаны быть кривыми.
@@ -32,15 +38,17 @@ export const CURVE_REQUIRED_EDGES: Record<string, string> = {
   "crotch-back": "кривая сиденья спинки",
 };
 
-/** Пределы угла выреза у бока шеи, градусы. */
-export const NECK_ANGLE_MIN_DEG = 55;
-export const NECK_ANGLE_MAX_DEG = 110;
-
-/** Допуск «вырез воротника лежит на кривой», миллиметры. */
-export const LAPEL_NOTCH_TOLERANCE_MM = 0.01;
-
-/** Допуск доли дуги горловины, на которой стоит вырез воротника. */
-export const LAPEL_NOTCH_SHARE_TOLERANCE = 0.02;
+/**
+ * Допуски и пределы — в реестре (`registry/budgets.json`), а не в коде:
+ * в `qc/**` запрещены числовые литералы норм (конституция V5.1, инвариант 27).
+ * Здесь они только переиспользуются.
+ */
+export {
+  LAPEL_NOTCH_SHARE_TOLERANCE,
+  LAPEL_NOTCH_TOLERANCE_MM,
+  NECK_ANGLE_MAX_DEG,
+  NECK_ANGLE_MIN_DEG,
+};
 
 /**
  * Проверка: линия построения, которая в изделии кривая, построена кривой.
@@ -94,7 +102,7 @@ export function checkNeckAngle(pieces: PatternPiece[]): QcIssue[] {
   const backTangent = tangentAtSideOfNeck(back, "neck-back");
   if (!frontTangent || !backTangent) return [];
 
-  const angle = angleBetween(frontTangent, backTangent);
+  const angle = angleBetweenDeg(frontTangent, backTangent);
   if (angle >= NECK_ANGLE_MIN_DEG && angle <= NECK_ANGLE_MAX_DEG) return [];
 
   return [
@@ -156,8 +164,8 @@ export function checkLapelNotch(pieces: PatternPiece[]): QcIssue[] {
         code: "LAPEL_NOTCH",
         human:
           `Вырез воротника детали «${piece.name}» стоит на ` +
-          `${(notch.share * 100).toFixed(1)}% длины дуги горловины, а должен ` +
-          `стоять на ${(TORSO_TABLE.lapelNotchShare * 100).toFixed(0)}%. ` +
+          `${(notch.share * PERCENT).toFixed(1)}% длины дуги горловины, а должен ` +
+          `стоять на ${(TORSO_TABLE.lapelNotchShare * PERCENT).toFixed(0)}%. ` +
           `На хорде это другое место: воротник в плечах сойдётся клином.`,
         pieces: [piece.id],
       });
@@ -179,11 +187,9 @@ function tangentAtSideOfNeck(piece: PatternPiece, edgeName: string): Point | nul
   return segment.b.x >= segment.a.x ? segmentTangentAt(segment, 1) : segmentTangentAt(segment, 0);
 }
 
-/** Угол между двумя векторами в градусах. */
-function angleBetween(a: Point, b: Point): number {
-  const dot = a.x * b.x + a.y * b.y;
-  const lenA = Math.hypot(a.x, a.y) || 1;
-  const lenB = Math.hypot(b.x, b.y) || 1;
-  const cos = Math.max(-1, Math.min(1, dot / (lenA * lenB)));
-  return (Math.acos(cos) * 180) / Math.PI;
-}
+/**
+ * Угол между двумя векторами в градусах.
+ *
+ * Перевод радиан живёт в `geometry/path.ts`: в `qc/**` запрещены числовые
+ * литералы норм (инвариант 27), а угол — норма.
+ */

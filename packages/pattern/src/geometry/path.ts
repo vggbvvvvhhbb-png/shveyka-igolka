@@ -219,6 +219,26 @@ export function angleBetweenDeg(a: Point, b: Point): number {
   return (Math.acos(cos) * STRAIGHT_ANGLE_DEG) / Math.PI;
 }
 
+/**
+ * Перевод радиан в градусы.
+ *
+ * Тот же запрет, что и у углов: контролёр не умножает на «180» сам.
+ */
+export function toDegrees(radians: number): number {
+  return (radians * STRAIGHT_ANGLE_DEG) / Math.PI;
+}
+
+/** Проценты от доли: доля 0,25 — это 25 %. */
+export const PERCENT = 100;
+
+/**
+ * Численный допуск «прямые параллельны».
+ *
+ * Это не доменная норма, а гигиена вещественной арифметики: векторное
+ * произведение двух параллельных прямых не ноль ровно, а около нуля.
+ */
+export const PARALLEL_EPSILON = 1e-9;
+
 /** Длина сегмента. */
 export function segmentLength(segment: Segment): number {
   switch (segment.kind) {

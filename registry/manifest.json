@@ -229,19 +229,19 @@
       "level": "error",
       "bearing": true,
       "budgetRef": null,
-      "status": "planned",
-      "implementedBy": null,
-      "note": "Кривые Безье горловины в main нет (живёт в ветке)."
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/geometry.ts",
+      "note": "Кривые Безье горловины в main есть: слит каталог base/ (решение 62), проверка checkCurves."
     },
     {
       "id": 18,
       "name": "allowance-viable",
       "level": "error",
       "bearing": true,
-      "budgetRef": null,
-      "status": "planned",
-      "implementedBy": null,
-      "note": "planned@итерация-2 — решение 68 живёт в ветке feat/stage-N-integer-grid (§5.1). Норма площади припуска появится вместе с гейтом: числового значения в прозе нет."
+      "budgetRef": "allowanceMiter",
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/allowance.ts",
+      "note": "Признак ALLOWANCE_TOO_WIDE ловит checkAllowanceTooWide (решение 68). Противоречие прозы: §5.1 называет этот признак гейтом 27, а каталог §8.1 относит его к гейту 18 («изделие надевается» — это 27). Реестр следует за каталогом; правка прозы — за владельцем."
     },
     {
       "id": 19,
@@ -249,8 +249,9 @@
       "level": "error",
       "bearing": true,
       "budgetRef": "neckCutAngle",
-      "status": "planned",
-      "implementedBy": null
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/geometry.ts",
+      "note": "Проверка checkNeckAngle: угол выреза у бока шеи 55°…110° (решение 62)."
     },
     {
       "id": 20,
@@ -258,9 +259,9 @@
       "level": "error",
       "bearing": false,
       "budgetRef": "collarCut",
-      "status": "planned",
-      "implementedBy": null,
-      "note": "Уровень взят по таблице-каталогу §8.1 («error»); в списке метрических гейтов той же главы гейт 20 числится — противоречие прозы, реестр следует за каталогом."
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/geometry.ts",
+      "note": "Проверка checkLapelNotch (решение 63). Уровень взят по таблице-каталогу §8.1 («error»); в списке метрических гейтов той же главы гейт 20 числится — противоречие прозы, реестр следует за каталогом."
     },
     {
       "id": 21,
@@ -268,9 +269,9 @@
       "level": "warn",
       "bearing": true,
       "budgetRef": null,
-      "status": "planned",
-      "implementedBy": null,
-      "note": "Статусы пропорций sveren/provisional в main не заведены."
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/proportions.ts",
+      "note": "Статусы пропорций sveren/provisional заведены вместе с каталогом base/ (решение 63): пропорция без статуса в выдаче недопустима, в режиме выпуска — ошибка."
     },
     {
       "id": 22,
@@ -512,16 +513,16 @@
       "note": "Стыковка листов — сохранённый актив; правка A13 в итерации 0."
     },
     "packages/pattern/src/base/": {
-      "status": "planned",
-      "note": "Каталог base/ живёт в ветке feat/stage-N-integer-grid; до решения владельца — planned (§1.5, §16.1)."
+      "status": "exists",
+      "note": "Каталог base/ — в main: ветка feat/stage-N-integer-grid слита по решению владельца (решения 60–68)."
     },
     "packages/core/src/supplier/contract.ts": {
       "status": "planned",
       "note": "Контракт поставщика — итерация 2 (§2.3)."
     },
     "packages/pattern/src/geometry/boolean.ts": {
-      "status": "planned",
-      "note": "Слой над clipper2-ts — итерация 3 (§4.3)."
+      "status": "exists",
+      "note": "Слой над clipper2-ts: слит с веткой feat/stage-N-integer-grid (решения 66–67); гейт 18 проверяет припуск после объединения."
     },
     "scripts/capability-probe.ts": {
       "status": "planned",

@@ -41,10 +41,17 @@
  */
 
 import type { PatternPiece, Point, QcIssue, Segment } from "@shveyka/core/pattern/contracts";
-import { closestPointOnPath, pathSignedArea, pointInPath } from "../geometry/path";
+import {
+  closestPointOnPath,
+  PARALLEL_EPSILON,
+  pathSignedArea,
+  pointInPath,
+  toDegrees,
+} from "../geometry/path";
 import { baseEdgeName } from "../geometry/split";
 import { DEFAULT_MITER_LIMIT } from "../geometry/offset";
 import { buildPieceAllowance, hasAllowance } from "../export/svg";
+import { ALLOWANCE_MITER_TOLERANCE_MM, MIN_CONCAVE_TURN_DEG } from "../norms";
 
 /**
  * Допуск «митер лежит на границе припуска», миллиметры.
@@ -52,8 +59,11 @@ import { buildPieceAllowance, hasAllowance } from "../export/svg";
  * Припуск строится на целочисленной сетке (шаг 0,0001 мм), и митер считается
  * по настоящим координатам детали. Расхождение в сотые доли миллиметра — это
  * шум округления, а не признак дефекта.
+ *
+ * Значение — в реестре (`registry/budgets.json → allowanceMiter`): в `qc/**`
+ * запрещены числовые литералы норм (конституция V5.1, инвариант 27).
  */
-export const ALLOWANCE_MITER_TOLERANCE_MM = 0.05;
+export { ALLOWANCE_MITER_TOLERANCE_MM };
 
 /**
  * Минимальный поворот вогнутой вершины, градусы.
@@ -62,8 +72,10 @@ export const ALLOWANCE_MITER_TOLERANCE_MM = 0.05;
  * митер — шум построения, а не признак детали: по нему нельзя судить о
  * ширине припуска. Настоящий угол детали поворачивает хотя бы на десяток
  * градусов.
+ *
+ * Значение — в реестре (`registry/budgets.json → allowanceMiter`).
  */
-export const MIN_CONCAVE_TURN_DEG = 10;
+export { MIN_CONCAVE_TURN_DEG };
 
 /** Вогнутая вершина контура: вершина и её смежные рёбра. */
 type ConcaveVertex = {
@@ -159,7 +171,7 @@ function concaveVertices(outline: Segment[], interiorOnLeft: boolean): ConcaveVe
     const concave = interiorOnLeft ? cross < 0 : cross > 0;
     if (!concave) continue;
     const dot = first.x * second.x + first.y * second.y;
-    const turnDeg = (Math.atan2(Math.abs(cross), dot) * 180) / Math.PI;
+    const turnDeg = toDegrees(Math.atan2(Math.abs(cross), dot));
     result.push({
       point: before.b,
       before,
@@ -199,7 +211,7 @@ function intersectLines(a1: Point, b1: Point, a2: Point, b2: Point): Point | nul
   const d2x = b2.x - a2.x;
   const d2y = b2.y - a2.y;
   const cross = d1x * d2y - d1y * d2x;
-  if (Math.abs(cross) < 1e-9) return null;
+  if (Math.abs(cross) < PARALLEL_EPSILON) return null;
   const t = ((a2.x - a1.x) * d2y - (a2.y - a1.y) * d2x) / cross;
   return { x: a1.x + d1x * t, y: a1.y + d1y * t };
 }
