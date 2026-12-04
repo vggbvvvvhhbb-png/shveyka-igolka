@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { arcSegment, lineSegment, pathArea, pathIsClosed, pathLength, type Segment } from "./path";
-import { offsetPath, offsetPathPerEdge } from "./offset";
+import { offsetPath, offsetPathPerEdge, pathSelfIntersects, pathTouchesItself } from "./offset";
 import { buildCircleSkirt } from "../recipes/circle-skirt";
 
 /** Квадрат со стороной size. */
@@ -179,5 +179,45 @@ describe("offset: припуск по разным рёбрам", () => {
       expect(hem.a.y).toBeCloseTo(0, 6);
       expect(hem.b.y).toBeCloseTo(0, 6);
     }
+  });
+});
+
+describe("offset: петли в припуске", () => {
+  /**
+   * Узкий вырез: две полосы припуска с его сторон накладываются друг на
+   * друга — так ведёт себя горловина у воротника, когда вырез зажат.
+   */
+  function narrowWedge(): Segment[] {
+    return [
+      { kind: "line", a: { x: 0, y: 0 }, b: { x: 40, y: 0 }, name: "a" },
+      { kind: "line", a: { x: 40, y: 0 }, b: { x: 20, y: 30 }, name: "b" },
+      { kind: "line", a: { x: 20, y: 30 }, b: { x: 0, y: 0 }, name: "c" },
+    ];
+  }
+
+  it("припуск узкого угла не пересекает сам себя", () => {
+    const allowance = offsetPath(narrowWedge(), 12);
+    expect(pathSelfIntersects(allowance)).toBe(false);
+    expect(pathTouchesItself(allowance)).toBe(false);
+  });
+
+  it("после объединения контур остаётся замкнутым", () => {
+    const allowance = offsetPath(narrowWedge(), 12);
+    expect(pathIsClosed(allowance)).toBe(true);
+    expect(pathArea(allowance)).toBeGreaterThan(0);
+  });
+
+  it("объединение отбрасывает петлю, а не срезает угол", () => {
+    // Прямой угол без петель: объединение не должно ничего менять.
+    const square = offsetPath(
+      [
+        { kind: "line", a: { x: 0, y: 0 }, b: { x: 100, y: 0 } },
+        { kind: "line", a: { x: 100, y: 0 }, b: { x: 100, y: 100 } },
+        { kind: "line", a: { x: 100, y: 100 }, b: { x: 0, y: 100 } },
+        { kind: "line", a: { x: 0, y: 100 }, b: { x: 0, y: 0 } },
+      ],
+      10
+    );
+    expect(pathArea(square)).toBeCloseTo(120 * 120, 6);
   });
 });

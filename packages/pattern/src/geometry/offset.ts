@@ -220,7 +220,7 @@ export function offsetPathPerEdge(
     throw new Error("Контур имеет нулевую площадь: сместить припуск нечем.");
   }
 
-  return buildOffset(segments, distances, area > 0, options.miterLimit ?? 4);
+  return cutSelfOverlaps(buildOffset(segments, distances, area > 0, options.miterLimit ?? 4));
 }
 
 /**
@@ -762,4 +762,150 @@ export function pathTouchesItself(segments: Segment[]): boolean {
     }
   }
   return false;
+}
+
+// ---------------------------------------------------------------------------
+// ПЕТЛИ В ОТЛОЖЕННОМ ПУТИ (ОБЪЕДИНЕНИЕ)
+// ---------------------------------------------------------------------------
+
+/**
+ * Пересечение двух отложенных рёбер: номера рёбер и точка пересечения.
+ */
+type OffsetCrossing = { first: number; second: number; point: Point };
+
+/**
+ * Найти первое настоящее пересечение отложенного пути.
+ *
+ * Пересечение ищется по развёрнутым в ломаную дугам: точность до сотых долей
+ * миллиметра здесь достаточна, а код остаётся простым.
+ */
+function findFirstCrossing(segments: Segment[]): OffsetCrossing | null {
+  const edges = polygonEdges(segments);
+  for (let i = 0; i < edges.length; i += 1) {
+    for (let j = i + 1; j < edges.length; j += 1) {
+      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
+      if (!segmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) continue;
+      const point = intersectLines(
+        edges[i].a,
+        { x: edges[i].b.x - edges[i].a.x, y: edges[i].b.y - edges[i].a.y },
+        edges[j].a,
+        { x: edges[j].b.x - edges[j].a.x, y: edges[j].b.y - edges[j].a.y }
+      );
+      if (!point) continue;
+      return { first: edges[i].owner, second: edges[j].owner, point };
+    }
+  }
+  return null;
+}
+
+/**
+ * Разделить отрезок точкой, лежащей на нём.
+ *
+ * Прямая делится на две прямые, дуга — на две дуги. Кривые Безье в
+ * отложенном пути не встречаются: они разворачиваются в ломаную при
+ * построении припуска.
+ */
+function splitSegmentAt(segment: Segment, point: Point): [Segment, Segment] | null {
+  if (segment.kind === "line") {
+    return [
+      { ...segment, b: point },
+      { ...segment, a: point },
+    ];
+  }
+  if (segment.kind === "arc") {
+    const sweep = segment.to - segment.from;
+    if (Math.abs(sweep) < 1e-12) return null;
+    // Угол точки приводится к диапазону дуги: иначе разрез попадёт в другую
+    // половину оборота.
+    let angle = angleAround(segment.center, point);
+    let t = (angle - segment.from) / sweep;
+    while (t < 0) {
+      angle += Math.PI * 2;
+      t = (angle - segment.from) / sweep;
+    }
+    while (t > 1) {
+      angle -= Math.PI * 2;
+      t = (angle - segment.from) / sweep;
+    }
+    return [
+      { ...segment, to: angle },
+      { ...segment, from: angle },
+    ];
+  }
+  return null;
+}
+
+/** Рёбра контура от `from` до `to` по кругу, не включая `to`. */
+function segmentsBetween(segments: Segment[], from: number, to: number): Segment[] {
+  const result: Segment[] = [];
+  let index = from;
+  while (index !== to) {
+    const segment = segments[index];
+    if (!segment) break;
+    result.push(segment);
+    index = (index + 1) % segments.length;
+  }
+  return result;
+}
+
+/**
+ * Отбросить лишнюю петлю: контур пересекает сам себя, а настоящий припуск —
+ * это объединение, то есть внешняя граница.
+ *
+ * Полосы припуска с двух сторон узкого угла (вырез горловины у воротника,
+ * острый угол в талии) накладываются друг на друга. Пересечение даёт две
+ * петли: маленькая — лишняя, большая — внешняя граница припуска.
+ */
+function removeLoop(segments: Segment[], crossing: OffsetCrossing): Segment[] {
+  const first = segments[crossing.first];
+  const second = segments[crossing.second];
+  if (!first || !second) return segments;
+  const splitFirst = splitSegmentAt(first, crossing.point);
+  const splitSecond = splitSegmentAt(second, crossing.point);
+  if (!splitFirst || !splitSecond) return segments;
+
+  const [firstHead, firstTail] = splitFirst;
+  const [secondHead, secondTail] = splitSecond;
+
+  // Петля от точки на первом ребре вперёд до точки на втором.
+  const loopA = [
+    firstTail,
+    ...segmentsBetween(segments, crossing.first + 1, crossing.second),
+    secondHead,
+  ];
+  // Петля от точки на втором ребре вперёд, через конец контура, до первого.
+  const loopB = [
+    secondTail,
+    ...segmentsBetween(segments, crossing.second + 1, crossing.first),
+    firstHead,
+  ];
+
+  const areaA = Math.abs(pathSignedArea(loopA));
+  const areaB = Math.abs(pathSignedArea(loopB));
+  return areaA >= areaB ? loopA : loopB;
+}
+
+/**
+ * Убрать петли из отложенного пути — объединение припуска.
+ *
+ * Без этого полосы припуска в узком угле остаются сложенными: на печати
+ * припуск ложится крест-накрест, и деталь негодна. Объединение отбрасывает
+ * лишнюю петлю и оставляет внешнюю границу — так же, как это делает
+ * булева операция Union в Clipper2.
+ *
+ * Проверяется отдельно: `pathSelfIntersects` должен возвращать false на
+ * результате.
+ */
+export function cutSelfOverlaps(segments: Segment[]): Segment[] {
+  let result = segments;
+  // Петлей может быть несколько, но каждая следующая находится уже на
+  // упрощённом пути. Больше восьми итераций — уже не припуск, а ошибка.
+  for (let attempt = 0; attempt < 8; attempt += 1) {
+    const crossing = findFirstCrossing(result);
+    if (!crossing) return result;
+    const trimmed = removeLoop(result, crossing);
+    if (trimmed.length === result.length) return result;
+    result = trimmed;
+  }
+  return result;
 }
