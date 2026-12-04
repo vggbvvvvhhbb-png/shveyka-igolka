@@ -7,6 +7,9 @@ import type {
   SizeLimits,
 } from "@shveyka/core/pattern/contracts";
 import {
+  RIGHT_ANGLE_DEG,
+  STRAIGHT_ANGLE_DEG,
+  angleBetweenDeg,
   closestPointOnPath,
   pathIsClosed,
   pathLength,
@@ -42,7 +45,9 @@ import {
   GRAIN_ANGLE_TOLERANCE_DEG,
   GRAIN_CROSS_THRESHOLD_DEG,
   GRAIN_EPSILON_DEG,
+  GRAIN_MIN_ARROW_MM,
   HEM_MIN_EXTRA_MM,
+  PLEAT_FABRIC_MULTIPLIER,
   PLEAT_TOLERANCE_MM,
   SEAM_TOLERANCE_MM,
   WAIST_SUM_TOLERANCE_MM,
@@ -58,7 +63,9 @@ export {
   GRAIN_ANGLE_TOLERANCE_DEG,
   GRAIN_CROSS_THRESHOLD_DEG,
   GRAIN_EPSILON_DEG,
+  GRAIN_MIN_ARROW_MM,
   HEM_MIN_EXTRA_MM,
+  PLEAT_FABRIC_MULTIPLIER,
   PLEAT_TOLERANCE_MM,
   SEAM_TOLERANCE_MM,
   WAIST_SUM_TOLERANCE_MM,
@@ -252,7 +259,7 @@ export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
   for (const piece of pieces) {
     const { from, to } = piece.grain;
     const length = Math.hypot(to.x - from.x, to.y - from.y);
-    if (length < 10) {
+    if (length < GRAIN_MIN_ARROW_MM) {
       issues.push({
         level: "error",
         code: "GRAIN",
@@ -278,9 +285,11 @@ export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
       continue;
     }
     const tangent = segmentTangentAt(reference.segment, reference.t);
-    const angle = angleBetween({ x: to.x - from.x, y: to.y - from.y }, tangent);
+    const angle = angleBetweenDeg({ x: to.x - from.x, y: to.y - from.y }, tangent);
     // Отклонение от нужного направления: от перпендикуляра или от параллели.
-    const deviation = reference.perpendicular ? Math.abs(90 - angle) : Math.min(angle, 180 - angle);
+    const deviation = reference.perpendicular
+      ? Math.abs(RIGHT_ANGLE_DEG - angle)
+      : Math.min(angle, STRAIGHT_ANGLE_DEG - angle);
     if (deviation <= GRAIN_ANGLE_TOLERANCE_DEG) continue;
     const level = deviation > GRAIN_CROSS_THRESHOLD_DEG + GRAIN_EPSILON_DEG ? "error" : "warn";
     issues.push({
@@ -600,7 +609,7 @@ export function checkPleatMath(pieces: PatternPiece[]): QcIssue[] {
           `На ребре «${pleats.edge}» детали «${piece.name}» ${length.toFixed(0)} мм, ` +
           `а по складкам должно быть ${expected.toFixed(0)} мм ` +
           `(${pleats.count} × ${pleats.widthMm.toFixed(0)} мм). ` +
-          `Ткани уйдёт ${(expected * 3).toFixed(0)} мм.`,
+          `Ткани уйдёт ${(expected * PLEAT_FABRIC_MULTIPLIER).toFixed(0)} мм.`,
         pieces: [piece.id],
         source: { book: "Pivnick 1949", page: 96 },
       });
@@ -728,15 +737,6 @@ export function exportBlockMessage(qc: QcReport): string {
   if (!first) return "";
   const rest = blockers.length - 1;
   return rest > 0 ? `${first.human} И ещё замечаний: ${rest}.` : first.human;
-}
-
-/** Угол между двумя векторами в градусах. */
-function angleBetween(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  const dot = a.x * b.x + a.y * b.y;
-  const lenA = Math.hypot(a.x, a.y) || 1;
-  const lenB = Math.hypot(b.x, b.y) || 1;
-  const cos = Math.max(-1, Math.min(1, dot / (lenA * lenB)));
-  return (Math.acos(cos) * 180) / Math.PI;
 }
 
 /** Точка на сегменте (переиспользуется в проверках надсечек). */

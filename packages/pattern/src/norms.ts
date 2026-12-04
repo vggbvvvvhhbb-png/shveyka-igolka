@@ -34,6 +34,9 @@ export const GRAIN_CROSS_THRESHOLD_DEG = budgets.norms.grain.value.crossThreshol
 /** Запас на погрешность сравнения углов, градусы. */
 export const GRAIN_EPSILON_DEG = budgets.norms.grain.value.epsilonDeg;
 
+/** Минимальная длина долевой стрелки, мм: короче — стрелки нет. */
+export const GRAIN_MIN_ARROW_MM = budgets.norms.grain.value.minArrowMm;
+
 /** Минимальный размах низа сверх обхвата бёдер, мм (Pivnick 1949, стр. 32). */
 export const HEM_MIN_EXTRA_MM = budgets.norms.hem.value;
 
@@ -49,7 +52,10 @@ export const DART_LEG_TOLERANCE_MM = budgets.norms.darts.value.geometryTolerance
 export const DART_LEGS_TOLERANCE_MM = budgets.norms.darts.value.qcToleranceMm;
 
 /** Допуск сходимости длины ребра со складками, мм (Pivnick 1949, стр. 96). */
-export const PLEAT_TOLERANCE_MM = budgets.norms.pleat.value;
+export const PLEAT_TOLERANCE_MM = budgets.norms.pleat.value.toleranceMm;
+
+/** Множитель расхода ткани на складку: складка сложена втрое (Pivnick, стр. 96). */
+export const PLEAT_FABRIC_MULTIPLIER = budgets.norms.pleat.value.fabricMultiplier;
 
 /** Допуск расхождения суммы деталей по талии с меркой, мм (A6). */
 export const WAIST_SUM_TOLERANCE_MM = budgets.norms.waistSum.value;
@@ -62,6 +68,27 @@ export const TROUSERS_SIDE_TOLERANCE_MM = budgets.norms.trousers.value.sideMm;
 
 /** Допуск расхождения кривых сиденья брюк, мм (Pivnick 1949, стр. 266). */
 export const TROUSERS_CROTCH_TOLERANCE_MM = budgets.norms.trousers.value.crotchMm;
+
+/**
+ * Параметры каталога мутаций для прогона gate-efficacy (§8.6).
+ *
+ * Каталог дефектов — тоже норма: величина сдвига определяет, какой дефект мы
+ * вообще подкладываем. В прозе названы сдвиг надсечки, поворот долевой,
+ * укорочение шва, удвоение припуска и масштаб; остальное — выбор прогона,
+ * зафиксированный здесь, чтобы он не расползался по коду.
+ */
+export const MUTATION_CATALOG = budgets.norms.mutationCatalog.value;
+
+/**
+ * Порог DR, ниже которого гейт понижается до metric (§8.6).
+ *
+ * Понижение применяется только при достаточной выборке: иначе рабочий гейт
+ * понизили бы по шуму.
+ */
+export const GATE_DEMOTE_BELOW_DR = budgets.settings.gateEfficacy.demoteBelowDr;
+
+/** Минимальное число инъекций на класс, после которого вывод о DR законен (§8.6). */
+export const GATE_MIN_INJECTIONS = budgets.settings.gateEfficacy.minInjectionsPerClass;
 
 /**
  * Нормы посадки оката для ткани.

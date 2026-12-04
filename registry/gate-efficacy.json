@@ -1,0 +1,404 @@
+{
+  "version": "1.0.0",
+  "measuredAt": "2026-12-04",
+  "method": {
+    "description": "Мутации из каталога §8.6 на трёх заведомо хороших якорях: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях.",
+    "anchors": [
+      {
+        "id": "circle-skirt",
+        "label": "юбка-солнце",
+        "pieces": 2
+      },
+      {
+        "id": "slip",
+        "label": "комбинация ICS 1926",
+        "pieces": 3
+      },
+      {
+        "id": "gored-skirt",
+        "label": "шестиклинная юбка",
+        "pieces": 7
+      }
+    ],
+    "mutations": [
+      {
+        "id": "notch-shift-5mm",
+        "label": "надсечка сдвинута на 5 мм",
+        "gate": 5,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "grain-rotate-30",
+        "label": "долевая повёрнута на 30°",
+        "gate": 14,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "seam-shorten-3mm",
+        "label": "шов укорочен на 3 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "remove-piece",
+        "label": "деталь убрана из комплекта",
+        "gate": 5,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "double-allowance",
+        "label": "припуск удвоен",
+        "gate": 18,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "mirror-piece",
+        "label": "деталь отражена по вертикали",
+        "gate": 1,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "curve-to-chord",
+        "label": "кривая заменена хордой",
+        "gate": 17,
+        "measured": false,
+        "detected": false,
+        "note": "гейт 17 (горловина — кривая) в main не реализован: проверять нечем"
+      },
+      {
+        "id": "dart-shift-5mm",
+        "label": "вытачка сдвинута на 5 мм",
+        "gate": null,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "swap-upper-under",
+        "label": "верх и низ изделия переставлены",
+        "gate": null,
+        "measured": false,
+        "detected": false,
+        "note": "в каталоге нет гейта на перестановку частей изделия (§8.1)"
+      },
+      {
+        "id": "scale-1.02",
+        "label": "выкройка увеличена на 2%",
+        "gate": 13,
+        "measured": false,
+        "detected": false,
+        "note": "гейт 13 (детерминизм) проверяет повторяемость, а не масштаб"
+      },
+      {
+        "id": "not-wearable",
+        "label": "изделие не надевается (горловина уже головы)",
+        "gate": 27,
+        "measured": false,
+        "detected": false,
+        "note": "гейт 27 (изделие надевается) в main не реализован"
+      },
+      {
+        "id": "delta-topology-break",
+        "label": "топология дельты сломана (деталь пропала из графа)",
+        "gate": 29,
+        "measured": false,
+        "detected": false,
+        "note": "гейт 29 (топология дельты) требует графа швов — его нет (Б.2)"
+      }
+    ],
+    "blindSpots": [
+      "notch-shift-5mm",
+      "remove-piece",
+      "double-allowance",
+      "mirror-piece",
+      "dart-shift-5mm"
+    ],
+    "limitations": "Первый прогон: по 3 инъекции на класс при нормативе n ≥ 139 (§8.6). Все значения — provisional: решение об уровне гейта по такой выборке не принимается. Слепые пятна (blindSpots) — мутации, которые никто не поймал."
+  },
+  "gates": {
+    "1": {
+      "dr": 0.3333333333333333,
+      "fpr": 0,
+      "n": 6,
+      "level": "error",
+      "status": "provisional",
+      "demoted": false,
+      "note": "выборка 6 < 139: решение об уровне не принимается"
+    },
+    "2": {
+      "dr": null,
+      "fpr": 0,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутаций этого класса в прогоне не было"
+    },
+    "3": {
+      "dr": null,
+      "fpr": 0,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутаций этого класса в прогоне не было"
+    },
+    "4": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "5": {
+      "dr": 0,
+      "fpr": 0,
+      "n": 6,
+      "level": "error",
+      "status": "provisional",
+      "demoted": false,
+      "note": "выборка 6 < 139: решение об уровне не принимается"
+    },
+    "6": {
+      "dr": null,
+      "fpr": 0,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутаций этого класса в прогоне не было"
+    },
+    "7": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "warn",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "8": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "metric",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "9": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "metric",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "10": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутационного класса для этого гейта в прогоне не было"
+    },
+    "11": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "12": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутационного класса для этого гейта в прогоне не было"
+    },
+    "13": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутационного класса для этого гейта в прогоне не было"
+    },
+    "14": {
+      "dr": 1,
+      "fpr": 0,
+      "n": 3,
+      "level": "warn",
+      "status": "provisional",
+      "demoted": false,
+      "note": "выборка 3 < 139: решение об уровне не принимается"
+    },
+    "15": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "north-star",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "16": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "release-gate",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутационного класса для этого гейта в прогоне не было"
+    },
+    "17": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "18": {
+      "dr": 0,
+      "fpr": 0,
+      "n": 3,
+      "level": "error",
+      "status": "provisional",
+      "demoted": false,
+      "note": "выборка 3 < 139: решение об уровне не принимается"
+    },
+    "19": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "20": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "21": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "warn",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "22": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "agent-dod",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутационного класса для этого гейта в прогоне не было"
+    },
+    "23": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "24": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "мутационного класса для этого гейта в прогоне не было"
+    },
+    "25": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "metric",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "26": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "27": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "28": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "29": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "30": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "warn",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    },
+    "31": {
+      "dr": null,
+      "fpr": null,
+      "n": 0,
+      "level": "error",
+      "status": "not-measured",
+      "demoted": false,
+      "note": "гейт не реализован в main — измерять нечего"
+    }
+  }
+}
