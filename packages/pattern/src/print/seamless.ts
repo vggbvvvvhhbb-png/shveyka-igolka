@@ -140,7 +140,14 @@ export function seamsOf(grid: TileGrid): Seam[] {
 /** Точка пересечения отрезка с прямой `x = at`. */
 export function crossVertical(a: Point, b: Point, at: number): Point | null {
   const dx = b.x - a.x;
-  if (Math.abs(dx) < 1e-9) return null;
+  if (Math.abs(dx) < 1e-9) {
+    // Отрезок лежит на самой линии стыка: обычного пересечения нет, но
+    // контур идёт по стыку — это тоже переход, и о нём надо сказать (A13).
+    if (Math.abs(a.x - at) < 1e-9 && Math.abs(b.x - at) < 1e-9) {
+      return { x: at, y: a.y };
+    }
+    return null;
+  }
   const t = (at - a.x) / dx;
   if (t < -1e-9 || t > 1 + 1e-9) return null;
   return { x: at, y: a.y + (b.y - a.y) * t };
@@ -263,19 +270,37 @@ function clipSegment(a: Point, b: Point, box: CanvasBox): { from: Point; to: Poi
  * их ровно по границе: конец обрезанного участка лежит на линии границы, а не
  * рядом с ней. На этом и держится непрерывность через стык — линия, ушедшая
  * с одного листа, приходит на соседний в той же точке.
+ *
+ * Результат — **список пробегов, а не одна ломаная** (дефект A13). Ломаная,
+ * которая выходит из прямоугольника и возвращается, даёт два куска; если
+ * склеить их в одну точку, между кусками появится хорда, которой на чертеже
+ * нет. Для П-образного контура это ложная вертикальная перемычка через всю
+ * высоту листа.
  */
-export function clipPolylineToBox(points: Point[], box: CanvasBox): Point[] {
-  const result: Point[] = [];
+export function clipPolylineToBox(points: Point[], box: CanvasBox): Point[][] {
+  const runs: Point[][] = [];
+  let current: Point[] = [];
+  const closeRun = () => {
+    if (current.length > 1) runs.push(current);
+    current = [];
+  };
+
   for (let i = 0; i < points.length - 1; i += 1) {
     const clipped = clipSegment(points[i], points[i + 1], box);
-    if (!clipped) continue;
-    const last = result[result.length - 1];
-    if (!last || Math.hypot(last.x - clipped.from.x, last.y - clipped.from.y) > 1e-9) {
-      result.push(clipped.from);
+    if (!clipped) {
+      // Участок вне листа: текущий пробег закончен, следующий начнётся заново.
+      closeRun();
+      continue;
     }
-    result.push(clipped.to);
+    const last = current[current.length - 1];
+    if (!last || Math.hypot(last.x - clipped.from.x, last.y - clipped.from.y) > 1e-9) {
+      closeRun();
+      current = [clipped.from];
+    }
+    current.push(clipped.to);
   }
-  return result;
+  closeRun();
+  return runs;
 }
 
 /**
