@@ -1,0 +1,59 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-05",
+  "note": "Реестр костылей (§14). Костыль без guardTest, diesWhen и reviewBy не принимается. Правило 1: тест-сторож обязан падать, когда костыль стал не нужен.",
+  "shims": [
+    {
+      "id": "trousers-edge-name-map",
+      "supplier": "own-base",
+      "reason": "Переда и спинки брюк называют рёбра по-разному, поэтому парные швы брюк сравниваются своей таблицей имён, а не общим группировщиком по имени ребра.",
+      "location": "packages/pattern/src/qc/trousers.ts",
+      "guardTest": "packages/pattern/src/qc/qc.test.ts",
+      "diesWhen": "граф швов (SeamInterface, Б.2) даст пары рёбер без таблицы имён",
+      "reviewBy": "2027-03-01",
+      "risk": "silent-mismatch"
+    },
+    {
+      "id": "grain-reference-by-edge-name",
+      "supplier": "own-base",
+      "reason": "Долевая сверяется с ребром «талия» по имени, а не по классу детали: у воротника и подборта талии нет — и они получают вечный warn (A5).",
+      "location": "packages/pattern/src/qc/index.ts",
+      "guardTest": "packages/pattern/src/qc/qc.test.ts",
+      "diesWhen": "норма угла долевой по классу детали из таблицы grainReference",
+      "reviewBy": "2027-03-01",
+      "risk": "false-warn"
+    },
+    {
+      "id": "base-edge-name-grouping",
+      "supplier": "own-base",
+      "reason": "Разрезанное ребро приходит кусками («side», «side#2»), и группировщик склеивает их по базовому имени строковой функцией.",
+      "location": "packages/pattern/src/geometry/split.ts",
+      "guardTest": "packages/pattern/src/geometry/path.test.ts",
+      "diesWhen": "граф швов будет знать составные рёбра без разбора имён",
+      "reviewBy": "2027-03-01",
+      "risk": "silent-mismatch"
+    },
+    {
+      "id": "allowance-per-edge-fallback",
+      "supplier": "own-base",
+      "reason": "Припуск строится смещением контура целиком, без разных припусков по рёбрам и без Union полос (CL-4).",
+      "location": "packages/pattern/src/export/svg.ts",
+      "guardTest": "packages/pattern/src/geometry/offset.test.ts",
+      "diesWhen": "geometry/boolean.ts поверх clipper2-ts закроет CL-4 и гейт 18",
+      "reviewBy": "2027-03-01",
+      "risk": "wrong-edge-allowance"
+    },
+    {
+      "id": "fs-bust-inversion",
+      "supplier": "freesewing@4.10.2",
+      "reason": "plugin-bust меняет смысл мерок: bust := chest, chest := highBust (FS-5).",
+      "location": "packages/core/src/supplier/measure-map.ts",
+      "guardTest": "packages/core/src/supplier/contract.test.ts",
+      "diesWhen": "поставщик разделит имена или мы уйдём с дизайна",
+      "reviewBy": "2027-03-01",
+      "risk": "silent-5cm",
+      "status": "planned",
+      "note": "Адаптера FreeSewing в main ещё нет; запись заведена заранее, чтобы костыль не появился без карточки (§14.3)."
+    }
+  ]
+}

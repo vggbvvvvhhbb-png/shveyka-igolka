@@ -36,47 +36,33 @@ import { checkTrouserSeams } from "./trousers";
  *   плюс 6 дюймов, иначе нужна шлица.
  */
 
-/** Допуск равенства стачиваемых швов, миллиметры. */
-export const SEAM_TOLERANCE_MM = 1;
+import {
+  CLOSURE_TOLERANCE_MM,
+  DART_LEGS_TOLERANCE_MM,
+  GRAIN_ANGLE_TOLERANCE_DEG,
+  GRAIN_CROSS_THRESHOLD_DEG,
+  GRAIN_EPSILON_DEG,
+  HEM_MIN_EXTRA_MM,
+  PLEAT_TOLERANCE_MM,
+  SEAM_TOLERANCE_MM,
+  WAIST_SUM_TOLERANCE_MM,
+  capEaseFor,
+} from "../norms";
 
-/** Допуск замкнутости контура, миллиметры. */
-export const CLOSURE_TOLERANCE_MM = 0.01;
-
-/** Допуск отклонения долевой от перпендикуляра к талии, градусы. */
-export const GRAIN_ANGLE_TOLERANCE_DEG = 1;
-
-/**
- * Порог, после которого долевую считают положенной поперёк, градусы.
- *
- * Крой поперёк долевой убивает изделие: ткань растягивается по длине, и
- * готовое платье (брюки) теряет форму. При превышении порога проверка
- * поднимается до `error`, и выгрузка выкройки блокируется.
- *
- * Порог не 90°, а 45°: 45° — это уже половина прямого угла, на которой
- * изделие заметно теряет посадку, а дальше крой бессмыслен.
- */
-export const GRAIN_CROSS_THRESHOLD_DEG = 45;
-
-/**
- * Запас на погрешность сравнения углов, градусы.
- *
- * Угол в 45° считается с ошибкой в десятые доли градуса, и без запаса ровно
- * поперечная долевая попадала бы в «ошибку» из-за округления.
- */
-export const GRAIN_EPSILON_DEG = 1e-6;
-
-/** Минимальная ширина низа сверх обхвата бёдер, миллиметры (6″ по Pivnick). */
-export const HEM_MIN_EXTRA_MM = 152;
-
-/**
- * Посадка оката: минимум и максимум, миллиметры.
- *
- * По Pivnick (гл. X, стр. 115): 1¼–2 дюйма, то есть 32–50 мм. Для жёсткой
- * ткани нижняя граница ниже — 1⅛ дюйма (29 мм), потому что окат не тянется.
- */
-export const SLEEVE_EASE_MIN_MM = 32;
-export const SLEEVE_EASE_MAX_MM = 50;
-export const SLEEVE_EASE_MIN_RIGID_MM = 29;
+// Допуски контролёра живут в registry/budgets.json: в коде остались ссылки
+// на записи реестра, чтобы у каждого числа был источник (конституция V5.1,
+// инвариант 27; дефект A7).
+export {
+  CLOSURE_TOLERANCE_MM,
+  DART_LEGS_TOLERANCE_MM,
+  GRAIN_ANGLE_TOLERANCE_DEG,
+  GRAIN_CROSS_THRESHOLD_DEG,
+  GRAIN_EPSILON_DEG,
+  HEM_MIN_EXTRA_MM,
+  PLEAT_TOLERANCE_MM,
+  SEAM_TOLERANCE_MM,
+  WAIST_SUM_TOLERANCE_MM,
+};
 
 /**
  * Проверка замкнутости контуров.
@@ -233,7 +219,7 @@ export function checkWaistSum(pieces: PatternPiece[], expectedWaistMm: number): 
     }
   }
   if (used.length === 0) return issues;
-  if (Math.abs(sum - expectedWaistMm) > SEAM_TOLERANCE_MM) {
+  if (Math.abs(sum - expectedWaistMm) > WAIST_SUM_TOLERANCE_MM) {
     issues.push({
       level: "error",
       code: "WAIST_SUM",
@@ -454,7 +440,7 @@ export function checkHemMin(
       code: "HEM_MIN",
       human:
         `Размах низа изделия — ${sweep.toFixed(0)} мм, ` +
-        `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + 152 мм). ` +
+        `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + ${HEM_MIN_EXTRA_MM} мм). ` +
         `Без шлицы такая юбка будет задирать.`,
       pieces: hemPieces.map((piece) => piece.id),
       source: { book: "Pivnick 1949", page: 32 },
@@ -508,7 +494,7 @@ export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
       const [legA, legB] = dart.legs;
       const lengthA = Math.hypot(legA.x - dart.apex.x, legA.y - dart.apex.y);
       const lengthB = Math.hypot(legB.x - dart.apex.x, legB.y - dart.apex.y);
-      if (Math.abs(lengthA - lengthB) > SEAM_TOLERANCE_MM) {
+      if (Math.abs(lengthA - lengthB) > DART_LEGS_TOLERANCE_MM) {
         issues.push({
           level: "error",
           code: "DART_LEGS",
@@ -552,9 +538,12 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
 
   if (capLengths.length === 0 || armholeLengths.length === 0) return issues;
 
-  // Жёсткая ткань: без эластана окат не тянется, и посадки нужно меньше.
-  const rigid = spec.fabric?.stretch === "none";
-  const minEase = rigid ? SLEEVE_EASE_MIN_RIGID_MM : SLEEVE_EASE_MIN_MM;
+  // Норма посадки — по классу ткани из registry/ease-tables/cap-ease.json:
+  // жёсткая ткань не тянется, поэтому окат в неё влезает с меньшей посадкой.
+  const stretch = spec.fabric?.stretch;
+  const rigid = stretch === "none";
+  const easeNorm = capEaseFor(stretch);
+  const minEase = easeNorm.minMm;
 
   const cap = capLengths[0];
   const armhole = armholeLengths[0];
@@ -571,12 +560,12 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
       pieces: [cap.piece.id, armhole.piece.id],
       source: { book: "Pivnick 1949", page: 115 },
     });
-  } else if (ease > SLEEVE_EASE_MAX_MM) {
+  } else if (ease > easeNorm.maxMm) {
     issues.push({
       level: "warn",
       code: "SLEEVE_EASE",
       human:
-        `Посадка оката — ${ease.toFixed(0)} мм, а больше ${SLEEVE_EASE_MAX_MM} мм уже не посадка, ` +
+        `Посадка оката — ${ease.toFixed(0)} мм, а больше ${easeNorm.maxMm} мм уже не посадка, ` +
         `а запас: у проймы соберётся складка.`,
       pieces: [cap.piece.id, armhole.piece.id],
       source: { book: "Pivnick 1949", page: 115 },
@@ -603,7 +592,7 @@ export function checkPleatMath(pieces: PatternPiece[]): QcIssue[] {
     if (!edge) continue;
     const length = segmentLength(edge);
     const expected = pleats.widthMm * pleats.count;
-    if (Math.abs(length - expected) > SEAM_TOLERANCE_MM) {
+    if (Math.abs(length - expected) > PLEAT_TOLERANCE_MM) {
       issues.push({
         level: "warn",
         code: "PLEAT_MATH",

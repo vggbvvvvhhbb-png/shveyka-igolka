@@ -1,0 +1,431 @@
+{
+  "docVersion": "5.1",
+  "kernelVersion": "kernel-v0",
+  "grammarVersion": "0.1.0",
+  "measureMapVersion": "0.1.0",
+  "budgetsVersion": "1.0.0",
+  "describesBranch": "main",
+  "updatedAt": "2026-12-05",
+  "note": "Машиночитаемая истина репозитория (§13.1). Промт описывает только main (§1.2): каждый путь помечен exists или planned. Правка — только через docs/solutions/ с новой версией.",
+  "dataVersions": {
+    "envelope": {
+      "version": "none",
+      "status": "none",
+      "source": null,
+      "note": "Огибающая не построена (§12.2: статус none). Строится само-сэмплированием (§6.3)."
+    },
+    "corpus": {
+      "version": "none",
+      "status": "none",
+      "source": null,
+      "note": "Корпус программ не собран: §4.4 — само-сэмплирование из MIT-кода, итерация 2."
+    },
+    "easeTables": {
+      "version": "1.0.0",
+      "status": "provisional",
+      "source": "registry/ease-tables/cap-ease.json",
+      "note": "Нормы посадки оката перенесены из кода (A7). Проценты 5–8% / 0–3% — planned (гейт 30)."
+    },
+    "fabricTables": {
+      "version": "none",
+      "status": "planned",
+      "source": null,
+      "note": "FabricSchema и ease-tables/fabric-component.json — вместе с гейтом 28 (§Б.3)."
+    }
+  },
+  "invariants": [
+    "llm-no-mm",
+    "measure-data-local",
+    "warn-not-ready",
+    "proportion-needs-status",
+    "curve-not-chord",
+    "single-allowance-owner",
+    "notch-by-arc-length",
+    "semantic-determinism",
+    "source-needs-card",
+    "supplier-owns-form",
+    "contract-test-or-dead",
+    "generation-never-blocked",
+    "jobs-in-db",
+    "artifacts-content-addressed",
+    "norm-is-test-plus-manifest",
+    "docs-describe-main",
+    "no-gpl-in-bundle",
+    "no-pii-in-artifacts",
+    "critic-never-sole-gate",
+    "new-composition-provisional",
+    "simulation-is-proxy",
+    "coverage-is-numeric",
+    "reference-independent-of-supplier",
+    "gate-asserts-physical-property",
+    "body-fit-photo-stays-local",
+    "operations-budget-three-deploys",
+    "no-numeric-norms-in-qc",
+    "no-second-ir",
+    "corpus-is-synthetic-prior"
+  ],
+  "gates": [
+    {
+      "id": 1,
+      "name": "paired-seams",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "pairedSeams",
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/index.ts",
+      "note": "Группировка по имени ребра, не по графу (A1). declaredEase ещё не вычитается (Б.2)."
+    },
+    {
+      "id": 2,
+      "name": "cap-ease",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "capEase",
+      "status": "partial",
+      "implementedBy": "packages/pattern/src/qc/index.ts",
+      "note": "В коде warn; в каталоге error. Сравниваются первые куски оката и проймы (A2) — суммирование по интерфейсу требует графа швов."
+    },
+    {
+      "id": 3,
+      "name": "seat-pants",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "seatPants",
+      "status": "partial",
+      "implementedBy": "packages/pattern/src/qc/trousers.ts",
+      "note": "Кривые сиденья переда и спинки в книге расходятся — расхождение показывается, решение владельца не принято."
+    },
+    {
+      "id": 4,
+      "name": "ease-budget",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "easeBudget",
+      "status": "planned",
+      "implementedBy": null,
+      "note": "EaseBudget по Б.3 — вместе с переносом FIT_PROFILES."
+    },
+    {
+      "id": 5,
+      "name": "completeness",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "partial",
+      "implementedBy": "packages/pattern/src/qc/index.ts",
+      "note": "Висячие интерфейсы ловятся только по seamEdges; граф швов не построен (Б.2)."
+    },
+    {
+      "id": 6,
+      "name": "closure",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "closure",
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/index.ts"
+    },
+    {
+      "id": 7,
+      "name": "smoothness",
+      "level": "warn",
+      "bearing": false,
+      "budgetRef": "smoothness",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 8,
+      "name": "envelope-shape",
+      "level": "metric",
+      "bearing": false,
+      "budgetRef": "envelope",
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Огибающая не построена."
+    },
+    {
+      "id": 9,
+      "name": "drape-sim",
+      "level": "metric",
+      "bearing": false,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Только 2D-прокси (§6.4)."
+    },
+    {
+      "id": 10,
+      "name": "grading",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "partial",
+      "implementedBy": "packages/pattern/src/grading/grading.ts",
+      "note": "Градация есть, монотонность обхватов не проверяется."
+    },
+    {
+      "id": 11,
+      "name": "lipschitz",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "lipschitz",
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Кусочный Lipschitz и реестр ветвлений (§5.8)."
+    },
+    {
+      "id": 12,
+      "name": "print",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "printCalibration",
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/export/pdf.ts",
+      "note": "Калибровка 100 мм отдельной страницей; в bleed-режиме квадрат нужен на каждом листе (C2) — итерация 0."
+    },
+    {
+      "id": 13,
+      "name": "determinism",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "semanticDeterminism",
+      "status": "partial",
+      "implementedBy": null,
+      "note": "Семантическая детерминированность проверяется в тестах геометрии; манифеста артефактов нет (Б.4)."
+    },
+    {
+      "id": 14,
+      "name": "grain",
+      "level": "warn",
+      "bearing": false,
+      "budgetRef": "grain",
+      "status": "implemented",
+      "implementedBy": "packages/pattern/src/qc/index.ts",
+      "note": "Эталон — ребро талии; по классам детали нужен grainReference (A5)."
+    },
+    {
+      "id": 15,
+      "name": "blind-ab",
+      "level": "north-star",
+      "bearing": false,
+      "budgetRef": "abTest",
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Вне машинного DoD (§8.4); эталон — только независимый (§6.1)."
+    },
+    {
+      "id": 16,
+      "name": "mockup",
+      "level": "release-gate",
+      "bearing": false,
+      "budgetRef": null,
+      "status": "human",
+      "implementedBy": null,
+      "note": "Физический макет — единственный судья (§8.5)."
+    },
+    {
+      "id": 17,
+      "name": "neckline-curve",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Кривые Безье горловины в main нет (живёт в ветке)."
+    },
+    {
+      "id": 18,
+      "name": "allowance-viable",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "allowance",
+      "status": "planned",
+      "implementedBy": null,
+      "note": "planned@итерация-2 — решение 68 живёт в ветке feat/stage-N-integer-grid (§5.1)."
+    },
+    {
+      "id": 19,
+      "name": "allowance-in-neck",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "neckCutAngle",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 20,
+      "name": "collar-cut-on-curve",
+      "level": "warn",
+      "bearing": false,
+      "budgetRef": "collarCut",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 21,
+      "name": "proportions",
+      "level": "warn",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Статусы пропорций sveren/provisional в main не заведены."
+    },
+    {
+      "id": 22,
+      "name": "eyes",
+      "level": "agent-dod",
+      "bearing": false,
+      "budgetRef": null,
+      "status": "manual",
+      "implementedBy": null
+    },
+    {
+      "id": 23,
+      "name": "contract-kit",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null,
+      "note": "Поставщиков в main нет — итерация 2."
+    },
+    {
+      "id": 24,
+      "name": "capability-honesty",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "partial",
+      "implementedBy": null,
+      "note": "capabilities.json в статусе unprobed; UI матрицу ещё не читает."
+    },
+    {
+      "id": 25,
+      "name": "critic-alive",
+      "level": "metric",
+      "bearing": false,
+      "budgetRef": "critic",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 26,
+      "name": "provenance",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 27,
+      "name": "wearable",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "wearable",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 28,
+      "name": "grain-x-stretch",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": "fabricStretch",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 29,
+      "name": "delta-topology",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 30,
+      "name": "cap-ease-distribution",
+      "level": "warn",
+      "bearing": false,
+      "budgetRef": "capEaseDistribution",
+      "status": "planned",
+      "implementedBy": null
+    },
+    {
+      "id": 31,
+      "name": "reference-independence",
+      "level": "error",
+      "bearing": true,
+      "budgetRef": null,
+      "status": "planned",
+      "implementedBy": null
+    }
+  ],
+  "paths": {
+    "docs/architecture/ARCHITECTURE_PROMPT.md": { "status": "exists", "note": "Конституция V5.1." },
+    "docs/solutions/": { "status": "exists", "note": "Протокол решений; на main последний — 59." },
+    "registry/": { "status": "exists", "note": "Реестры норм." },
+    "packages/core/src/pattern/program.ts": {
+      "status": "exists",
+      "note": "Program IR V5 — extend, не переписывать (§1.5)."
+    },
+    "packages/core/src/pattern/handles.ts": {
+      "status": "exists",
+      "note": "Закон §1.4-1 в коде — adopt как есть."
+    },
+    "packages/core/src/pattern/contracts.ts": {
+      "status": "exists",
+      "note": "Граф швов — extend (Б.2)."
+    },
+    "packages/core/src/pattern/measurement-form.ts": {
+      "status": "exists",
+      "note": "Форма мерок — keep."
+    },
+    "packages/core/src/pattern/methodology.ts": { "status": "exists", "note": "Методика — keep." },
+    "packages/pattern/src/archetypes/": {
+      "status": "exists",
+      "note": "Каталог архетипов и компилятор — extend (§1.5)."
+    },
+    "packages/pattern/src/recipes/": {
+      "status": "exists",
+      "note": "Книжные крои — demote (§3.1): остаются в репозитории, в выдаче их нет."
+    },
+    "packages/pattern/src/qc/": {
+      "status": "exists",
+      "note": "Гейты — replace по каталогу §8.1 с линтером норм (A7)."
+    },
+    "packages/pattern/src/print/tiles.ts": {
+      "status": "exists",
+      "note": "Тайлинг — сохранённый актив (§9.5)."
+    },
+    "packages/pattern/src/print/seamless.ts": {
+      "status": "exists",
+      "note": "Стыковка листов — сохранённый актив; правка A13 в итерации 0."
+    },
+    "packages/pattern/src/base/": {
+      "status": "planned",
+      "note": "Каталог base/ живёт в ветке feat/stage-N-integer-grid; до решения владельца — planned (§1.5, §16.1)."
+    },
+    "packages/core/src/supplier/contract.ts": {
+      "status": "planned",
+      "note": "Контракт поставщика — итерация 2 (§2.3)."
+    },
+    "packages/pattern/src/geometry/boolean.ts": {
+      "status": "planned",
+      "note": "Слой над clipper2-ts — итерация 3 (§4.3)."
+    },
+    "scripts/capability-probe.ts": {
+      "status": "planned",
+      "note": "Прогон capability matrix — итерация 2 (§4.0)."
+    }
+  },
+  "slo": {
+    "intentToPdfP95Ms": 60000,
+    "eventLoopLagP99Ms": 100,
+    "sseHeartbeatSeconds": 15,
+    "rateLimitPerIpPerMinute": 20
+  }
+}

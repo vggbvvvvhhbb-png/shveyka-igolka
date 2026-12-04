@@ -39,8 +39,16 @@ export type DartGeometry = {
   legs: [Point, Point];
 };
 
-/** Допуск равенства ног вытачки, мм. */
-export const DART_LEG_TOLERANCE_MM = 0.5;
+import { DART_LEG_TOLERANCE_MM } from "../norms";
+
+/**
+ * Допуск равенства ног вытачки, мм.
+ *
+ * Живёт в registry/budgets.json (норма darts.geometryToleranceMm): в коде
+ * осталась ссылка на запись реестра, чтобы у числа был источник
+ * (конституция V5.1, инвариант 27; дефект A7).
+ */
+export { DART_LEG_TOLERANCE_MM };
 
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);

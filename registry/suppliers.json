@@ -1,0 +1,177 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-05",
+  "note": "Карточки источников (§11.1). Без карточки поставщик не подключается (инвариант 9). Лицензия на данные отдельно от лицензии на код.",
+  "suppliers": [
+    {
+      "id": "freesewing",
+      "name": "FreeSewing",
+      "version": "4.10.2",
+      "digest": null,
+      "digestStatus": "planned",
+      "licenseCode": "MIT",
+      "licenseData": "NOASSERTION",
+      "redistribution": "attribution-required",
+      "role": "primary-width",
+      "verifiedStatus": "verified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "npm registry, dist-tags.latest = 4.10.2 (§18)",
+      "integrationStatus": "planned",
+      "plannedIteration": 2,
+      "constraints": [
+        "sa=false по умолчанию (FS-1) — припуск решает дизайн",
+        "expand решает дизайн (FS-3)",
+        "absoluteOptions клампится молча (FS-4) — нужен read-back",
+        "plugin-bust меняет смысл chest/bust (FS-5) — костыль fs-bust-inversion",
+        "MIT: атрибуция обязательна, имена дизайнов не выдавать за свои (FS-18)"
+      ],
+      "verifiedFor": ["параметрический DSL", "каталог 74 позиций", "curated-сеты реальных мерок"],
+      "notVerifiedFor": ["посадка", "шитье", "пиксельная точность PDF"]
+    },
+    {
+      "id": "garmentcode",
+      "name": "GarmentCode / pygarment",
+      "version": "2.0.2",
+      "digest": null,
+      "digestStatus": "planned",
+      "licenseCode": "MIT",
+      "licenseData": "NOASSERTION",
+      "redistribution": "attribution-required",
+      "role": "depth-and-composition",
+      "verifiedStatus": "verified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "PyPI JSON API: 2.0.2, MIT, Python >=3.6 (§18)",
+      "integrationStatus": "planned",
+      "plannedIteration": 3,
+      "constraints": [
+        "стичи не попарные (GC-1) — нужна карта соответствий",
+        "эвристики матчинга рёбер убраны в 2.0.0 (GC-2)",
+        "невалидные комбинации параметров существуют (GC-5)",
+        "тела и симуляция — лицензионная мина (GC-8)",
+        "проект спит с апреля 2025 (GC-9) — форк-политика",
+        "никогда не исполнять Python, сгенерированный моделью (GC-12)"
+      ],
+      "verifiedFor": ["модель данных компонентов", "closed-form построение"],
+      "notVerifiedFor": ["валидность пространства параметров", "посадка"]
+    },
+    {
+      "id": "clipper2-ts",
+      "name": "clipper2-ts",
+      "version": "3.0.0",
+      "digest": null,
+      "digestStatus": "planned",
+      "licenseCode": "BSL-1.0",
+      "licenseData": "NOASSERTION",
+      "redistribution": "attribution-required",
+      "role": "boolean-geometry",
+      "verifiedStatus": "verified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "npm registry: latest 3.0.0, BSL-1.0, main dist/index.js, node >=14 (§18)",
+      "integrationStatus": "planned",
+      "plannedIteration": 3,
+      "constraints": [
+        "все вызовы только через geometry/boolean.ts (CL-2)",
+        "Number вместо BigInt (CL-1)",
+        "offset возвращает ломаную, не Безье (CL-3)",
+        "bus factor порта (CL-9)"
+      ],
+      "verifiedFor": [
+        "булевы операции",
+        "offset по Clipper2",
+        "семантика стыков Miter/Bevel/Square/Round"
+      ],
+      "notVerifiedFor": ["точность доменной геометрии", "совместимость с нашими границами"]
+    },
+    {
+      "id": "own-base",
+      "name": "Своя база построения",
+      "version": "kernel-v0",
+      "digest": null,
+      "digestStatus": "not-applicable",
+      "licenseCode": "LicenseRef-Proprietary",
+      "licenseData": "NOASSERTION",
+      "redistribution": "not-redistributable",
+      "role": "third-supplier",
+      "verifiedStatus": "verified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "код репозитория, собственная лицензия проекта",
+      "integrationStatus": "partial",
+      "plannedIteration": null,
+      "constraints": [
+        "не истина в последней инстанции (§15.2)",
+        "каталог base/ — только в ветке feat/stage-N-integer-grid, до решения владельца — planned",
+        "правки формы поставщика запрещены (инвариант 10)"
+      ],
+      "verifiedFor": ["закрытый класс изделий с собственной методикой"],
+      "notVerifiedFor": ["универсальность", "покрытие замыслов"]
+    },
+    {
+      "id": "opensloper",
+      "name": "OpenSloper",
+      "version": "0.10.0",
+      "digest": null,
+      "digestStatus": "planned",
+      "licenseCode": "GPL-3.0",
+      "licenseData": "NOASSERTION",
+      "redistribution": "external-process-only",
+      "role": "second-opinion",
+      "verifiedStatus": "verified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "V4.3 §9",
+      "integrationStatus": "external-only",
+      "plannedIteration": null,
+      "constraints": [
+        "GPL: только внешний процесс, лекала в публичный репозиторий не ставим",
+        "serve --connect отдаёт мерки — риск ПДн (§11.3)",
+        "независимость второго мнения измеряется детект-рейтом (§4.5)"
+      ],
+      "verifiedFor": ["протокол обвязки внешнего процесса"],
+      "notVerifiedFor": ["независимость суждений", "право на лекала"]
+    },
+    {
+      "id": "ngl",
+      "name": "NGL / NGL-Prompter",
+      "version": "arXiv:2602.20700v2",
+      "digest": null,
+      "digestStatus": "not-applicable",
+      "licenseCode": "NOASSERTION",
+      "licenseData": "NOASSERTION",
+      "redistribution": "reference-only",
+      "role": "grammar-reference",
+      "verifiedStatus": "verified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "arXiv 2602.20700 (v2, 19.05.2026) — §18",
+      "integrationStatus": "reference-only",
+      "plannedIteration": 4,
+      "constraints": [
+        "схема переписывается под продукт, не копируется (§7.2)",
+        "веса LoRA не берём"
+      ],
+      "verifiedFor": ["image→param reconstruction", "обезличенная схема DSL без дообучения"],
+      "notVerifiedFor": ["fit", "sewability", "перенос успеха на другую ось"]
+    },
+    {
+      "id": "garmentcodedata",
+      "name": "GarmentCodeData",
+      "version": null,
+      "digest": null,
+      "digestStatus": "not-applicable",
+      "licenseCode": "NOASSERTION",
+      "licenseData": "unverified",
+      "redistribution": "do-not-use",
+      "role": "not-needed",
+      "verifiedStatus": "unverified",
+      "verifiedDate": "2026-12-05",
+      "verifiedSource": "§11.2: карточка ETH Research Collection — CC BY 4.0; arXiv 2405.17609 — CC BY-SA 4.0 — неоднозначность подтверждена",
+      "integrationStatus": "not-needed",
+      "plannedIteration": null,
+      "constraints": [
+        "не нужен: корпус само-сэмплируется из MIT-кода (§4.4)",
+        "до юридической сверки первоисточника — не использовать",
+        "сырые векторы приватно"
+      ],
+      "verifiedFor": [],
+      "notVerifiedFor": ["лицензия данных", "тела CAESAR", "коммерческое использование"]
+    }
+  ]
+}
