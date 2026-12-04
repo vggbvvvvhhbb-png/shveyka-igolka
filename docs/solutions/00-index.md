@@ -70,6 +70,7 @@
 | 65  | [Стыки припуска по эталону Clipper2](65-join-semantics-by-clipper2.md)                                     | V4.3 §7 итерация 2 | `packages/pattern/geometry/offset`                               |
 | 66  | [Припуск на целочисленной сетке](66-integer-grid-offset.md)                                                | V4.3 §7 итерация 2 | `packages/pattern/geometry/grid` + `offset`                      |
 | 67  | [Объединение припуска: внешняя граница покрытой области](67-allowance-union-boundary.md)                   | V4.3 §7 итерация 2 | `packages/pattern/geometry/boolean` + `offset`                   |
+| 68  | [Сигнал «припуск шире возможностей детали»](68-allowance-too-wide-signal.md)                               | V4.3 §7 итерация 2 | `packages/pattern/qc/allowance` + `geometry/path`                |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
