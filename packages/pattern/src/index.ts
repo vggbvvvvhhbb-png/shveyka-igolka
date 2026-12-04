@@ -9,6 +9,7 @@
 
 export * from "./geometry/path";
 export * from "./geometry/offset";
+export * from "./geometry/boolean";
 export * from "./geometry/split";
 export * from "./geometry/dart";
 export * from "./geometry/transform";
