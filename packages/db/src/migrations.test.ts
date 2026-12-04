@@ -37,6 +37,8 @@ const PENDING = [
   "0009_studio_patterns.sql",
   "0010_pattern_fk.sql",
   "0011_versioning_qc.sql",
+  "0012_studio_print_params.sql",
+  "0013_fit_identity.sql",
 ];
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta.url));
@@ -181,6 +183,36 @@ describe("миграции базы применяются и повторяют
 
     const result = await client.query<{ count: number }>(
       `SELECT count(*)::int AS count FROM print_jobs WHERE id = 'job-1'`
+    );
+    expect(result.rows[0]?.count).toBe(1);
+    await client.close();
+  });
+
+  it("заводит анонимных субъектов в схеме fit", async () => {
+    const client = await makeDb();
+    await apply(client, PENDING);
+
+    await client.exec(`INSERT INTO fit.identity (id, source) VALUES ('sub_test', 'web')`);
+
+    const result = await client.query<{ id: string; source: string }>(
+      `SELECT id, source FROM fit.identity WHERE id = 'sub_test'`
+    );
+    expect(result.rows[0]?.id).toBe("sub_test");
+    expect(result.rows[0]?.source).toBe("web");
+    await client.close();
+  });
+
+  it("субъекта можно увидеть повторно, не заводя вторую запись", async () => {
+    const client = await makeDb();
+    await apply(client, PENDING);
+
+    await client.exec(`INSERT INTO fit.identity (id, source) VALUES ('sub_test', 'web')`);
+    await client.exec(
+      `UPDATE fit.identity SET last_seen_at = now() + interval '1 minute' WHERE id = 'sub_test'`
+    );
+
+    const result = await client.query<{ count: number }>(
+      `SELECT count(*)::int AS count FROM fit.identity WHERE id = 'sub_test'`
     );
     expect(result.rows[0]?.count).toBe(1);
     await client.close();

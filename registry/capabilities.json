@@ -1,0 +1,9 @@
+{
+  "generator": "scripts/capability-probe.ts",
+  "generatorStatus": "planned@iteration-2",
+  "probedAt": null,
+  "status": "unprobed",
+  "version": "1.0.0",
+  "suppliers": {},
+  "note": "Генерируется кодом, руками не редактируется (§4.0, §13.1). До прогона capability matrix — статус unprobed (§12.2): UI читает только этот файл и не имеет права заявлять поддержку того, что здесь не измерено (гейт 24)."
+}

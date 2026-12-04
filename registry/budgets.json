@@ -1,0 +1,305 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-05",
+  "note": "Единственный источник допусков и норм (§13.1). Числовые литералы допусков в коде qc/** запрещены (инвариант 27, A7): код читает норму отсюда и знает её {table, version, row}. Правка — только через docs/solutions/ с новой версией.",
+  "norms": {
+    "pairedSeams": {
+      "table": "paired-seams",
+      "version": "1.0.0",
+      "row": "toleranceMm",
+      "value": 2,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 1",
+      "derived": "Допуск разницы длин парных швов. Механика declaredEase (вычитание объявленной посадки) не реализована — графа швов нет (Б.2), поэтому проверяется разница длин. В коде до переноса было 1 мм."
+    },
+    "seatPants": {
+      "table": "seat-pants",
+      "version": "1.0.0",
+      "row": "toleranceMm",
+      "value": 10,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 3",
+      "derived": "Половина допуска max(10 мм, 2σ) из нормы обхвата. При живой σ допуск расширяется; сейчас σ не используется."
+    },
+    "easeBudget": {
+      "table": "ease-budget",
+      "version": "1.0.0",
+      "row": "total",
+      "value": {
+        "minMm": -80,
+        "maxMm": 200
+      },
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 приложение Б.3",
+      "derived": "Границы тотальной прибавки. Отрицательный тотал допустим только для трикотажа (гейт 28)."
+    },
+    "closure": {
+      "table": "closure",
+      "version": "1.0.0",
+      "row": "toleranceMm",
+      "value": 0.01,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 6",
+      "derived": "Допуск незамкнутости контура детали."
+    },
+    "waistSum": {
+      "table": "waist-sum",
+      "version": "1.0.0",
+      "row": "toleranceMm",
+      "value": 1,
+      "unit": "mm",
+      "sourceSystem": "Живой код контролёра; дефект A6",
+      "derived": "Допуск расхождения суммы деталей по талии с меркой. Норма 2σ из неопределённости мерок и вычитание раствора вытачек ещё не подключены — см. A6."
+    },
+    "grain": {
+      "table": "grain",
+      "version": "1.0.0",
+      "row": "angles",
+      "value": {
+        "angleToleranceDeg": 1,
+        "crossThresholdDeg": 45,
+        "epsilonDeg": 0.000001,
+        "minArrowMm": 10
+      },
+      "unit": "deg, mm",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 14; минимальная длина стрелки — живой код контролёра",
+      "derived": "Допуск отклонения долевой, порог поперечного кроя, служебный эпсилон сравнения углов и минимальная длина долевой стрелки (короче — стрелки нет)."
+    },
+    "hem": {
+      "table": "hem-sweep",
+      "version": "1.0.0",
+      "row": "minExtraMm",
+      "value": 152,
+      "unit": "mm",
+      "sourceSystem": "Pivnick 1949, гл. IV, печатная стр. 32",
+      "derived": "«бёдра плюс 6 дюймов»: 6 × 25,4 = 152,4 мм, в коде округление до 152. Источник и единица зафиксированы здесь, а не в коде (A7)."
+    },
+    "darts": {
+      "table": "dart-legs",
+      "version": "1.0.0",
+      "row": "tolerances",
+      "value": {
+        "geometryToleranceMm": 0.5,
+        "qcToleranceMm": 1
+      },
+      "unit": "mm",
+      "sourceSystem": "Zeisler 1917, печатная стр. 26",
+      "derived": "Допуск равенства ног вытачки: в геометрии — жёстче (кривую вытачки иначе не построить), в контролёре — как у парных швов."
+    },
+    "pleat": {
+      "table": "pleat-math",
+      "version": "1.0.0",
+      "row": "tolerance",
+      "value": {
+        "toleranceMm": 1,
+        "fabricMultiplier": 3
+      },
+      "unit": "mm",
+      "sourceSystem": "Pivnick 1949, печатная стр. 96",
+      "derived": "Допуск сходимости длины ребра со складками и суммы ширины складок. Множитель ткани: на каждую складку идёт тройная ширина ткани, потому что складка втрое сложена."
+    },
+    "trousers": {
+      "table": "trousers-seams",
+      "version": "1.0.0",
+      "row": "tolerances",
+      "value": {
+        "inseamMm": 2,
+        "sideMm": 6,
+        "crotchMm": 6
+      },
+      "unit": "mm",
+      "sourceSystem": "Pivnick 1949, печатные стр. 268, 263, 266",
+      "derived": "Шаговый шов — книга требует равенства; боковой и кривая сиденья расходятся в самой книге, поэтому это warn с числами."
+    },
+    "printCalibration": {
+      "table": "print-calibration",
+      "version": "1.0.0",
+      "row": "square",
+      "value": {
+        "targetMm": 100,
+        "toleranceMm": 0.2
+      },
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 приложение Г, CT-10",
+      "derived": "Сторона калибровочного квадрата и допуск печати 1:1."
+    },
+    "semanticDeterminism": {
+      "table": "semantic-determinism",
+      "version": "1.0.0",
+      "row": "epsilonMm",
+      "value": 0.1,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §5.5",
+      "derived": "Семантическая детерминированность: два прогона равны в пределах этого допуска."
+    },
+    "clipperTotalError": {
+      "table": "clipper-total-error",
+      "version": "1.0.0",
+      "row": "budgetMm",
+      "value": 0.05,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §4.3, CL-2",
+      "derived": "Общий бюджет допуска геометрической цепочки; распределение по стадиям — registry/tolerance-budget.json."
+    },
+    "notchArcPosition": {
+      "table": "notch-arc-position",
+      "version": "1.0.0",
+      "row": "toleranceMm",
+      "value": 0.5,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 CT-3",
+      "derived": "Допуск смещения надсечки по длине дуги после построения припуска."
+    },
+    "collarCut": {
+      "table": "collar-cut",
+      "version": "1.0.0",
+      "row": "toleranceMm",
+      "value": 0.01,
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 20",
+      "derived": "Допуск положения точки выреза воротника на кривой горловины."
+    },
+    "neckCutAngle": {
+      "table": "neck-cut-angle",
+      "version": "1.0.0",
+      "row": "degrees",
+      "value": {
+        "minDeg": 55,
+        "maxDeg": 110
+      },
+      "unit": "deg",
+      "sourceSystem": "Конституция V5.1 §5.1, гейт 19",
+      "derived": "Норма угла выреза у бока шеи, при которой припуск помещается в вырез."
+    },
+    "smoothness": {
+      "table": "smoothness",
+      "version": "1.0.0",
+      "row": "tangentAngleDeg",
+      "value": 5,
+      "unit": "deg",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 7",
+      "derived": "Допуск угла касательной внутри именованного ребра: больше 5° — это излом, а не гладкость."
+    },
+    "envelope": {
+      "table": "envelope",
+      "version": "1.0.0",
+      "row": "tolerances",
+      "value": {
+        "accuracyMm": 0.1,
+        "bandMinMm": 3
+      },
+      "unit": "mm",
+      "sourceSystem": "Конституция V5.1 §8.1, гейт 8",
+      "derived": "Точность формы против огибающей и минимальная ширина полосы отклонения. Огибающая не построена (§12.2, статус none) — норма заведена заранее."
+    },
+    "mutationCatalog": {
+      "table": "gate-efficacy-mutations",
+      "version": "1.0.0",
+      "row": "params",
+      "value": {
+        "notchShiftMm": 5,
+        "grainRotateDeg": 30,
+        "seamShortenMm": 3,
+        "allowanceMultiplier": 2,
+        "dartShiftMm": 5,
+        "scaleFactor": 1.02,
+        "wearableScaleFactor": 0.4
+      },
+      "unit": "mm, deg, ratio",
+      "sourceSystem": "Конституция V5.1 §8.6, каталог мутаций",
+      "derived": "Параметры дефектов, которые подкладываются под заведомо хорошие выкройки. Величины из прозы: сдвиг надсечки 5 мм, поворот долевой 30°, укорочение шва 3 мм, удвоение припуска, масштаб ×1,02. Сдвиг вытачки на 5 мм и коэффициент 0,4 — величины прогона: в прозе они не названы."
+    }
+  },
+  "tables": {
+    "capEase": {
+      "table": "cap-ease",
+      "version": "1.0.0",
+      "source": "registry/ease-tables/cap-ease.json",
+      "rows": ["woven", "knit", "rigid"]
+    }
+  },
+  "settings": {
+    "docTokens": {
+      "files": ["docs/architecture/ARCHITECTURE_PROMPT.md", "docs/solutions/00-index.md"],
+      "tokenizer": "cl100k_base",
+      "countsTables": false,
+      "maxPerSection": 3284,
+      "maxTotal": 37995,
+      "baseline": {
+        "total": 37995,
+        "perSection": {
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §0. Целевая функция": 1799,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 1641,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §2. Целевая архитектура: три поставщика, один контракт, свой слой сверху": 1784,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §3. Истина формы: близость к корпусу, а не происхождение кода": 1551,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §4. Поставщики: грабли, сторожи, measured capabilities": 1993,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §5. Геометрическое ядро: меньше своего кода, больше проверенных правил": 3284,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §6. Внешняя правда: критик, корпус, опровержения": 1682,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §7. LLM-слой: программа, не миллиметры": 1351,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §8. Каталог гейтов, тестов-сторожей и внешних проверок": 2569,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §9. Продуктовые поверхности: убить «пользователь видит мусор»": 1310,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §10. Бэкенд: полная спецификация рантайма": 2779,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §11. Лицензии и приватность": 799,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §12. Метрики, честные статусы, экономика": 464,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §13. Реестры — машиночитаемая истина (V5 против прозы V4)": 745,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §14. Костыли: реестр вместо болота": 450,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение А. Схемы реестров (начальные значения — итерация 0)": 521,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §15. Инварианты и стоп-лист": 2215,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §16. План работ: новая стадия": 3215,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §17. Требования к исполнителю": 448,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §18. Акты проверки (05.12.2026)": 178,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §19. Что именно изменено против V4.2 / V4.3 (карта замен)": 33,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §20. Итог в одном абзаце": 411,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Б. Контракты ядра (инлайн из V4.2 — нормативные до миграции)": 1465,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение В. Дефекты живого кода (аудит 05.12.2026, `exists`)": 63,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Г. Физика печати (C1–C3)": 491,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Е. Домен ткани и кроя (F — не моделируется ни одним поставщиком)": 560,
+          "docs/solutions/00-index.md ## Состояние": 74,
+          "docs/solutions/00-index.md ## Допущения об именах (проверены)": 273,
+          "docs/solutions/00-index.md ## Подключение ядра": 213,
+          "docs/solutions/00-index.md ## Переменные окружения (`.env.example`)": 110,
+          "docs/solutions/00-index.md ## Проверка": 116,
+          "docs/solutions/00-index.md ## Отличия от первоначального плана": 504,
+          "docs/solutions/00-index.md ## Сознательно не сделано": 211
+        }
+      },
+      "note": "Baseline измеряется в итерации 0 (§13.4): без измеренного baseline гейт не включается. «Раздел» = блок «## §N»."
+    },
+    "gateEfficacy": {
+      "drMin": 0.9,
+      "fprMax": 0.02,
+      "demoteBelowDr": 0.5,
+      "minInjectionsPerClass": 139,
+      "wilsonHalfWidthPp": 5,
+      "note": "Норматив §8.6: error-гейт допускается в DoD только при DR ≥ 0.90 и FPR ≤ 0.02. Гейт с DR < 0.5 — театр: авто-понижение до metric."
+    },
+    "critic": {
+      "detectionRateMin": 0.5,
+      "alpha": 0.01,
+      "minCalibrationDraws": 99,
+      "note": "§6.1–6.2: конформная калибровка на реальных выкройках; статус warn, никогда единственный гейт."
+    },
+    "lipschitz": {
+      "L": "per-class, measured",
+      "branchJumpBudget": "J_class",
+      "scanStepMm": 1,
+      "note": "§5.8: внутри ветки — Lipschitz с эмпирическим L; на границе ветки — декларированный скачок из registry/branches.json."
+    },
+    "abTest": {
+      "minEvaluators": 20,
+      "pairsPerClass": [3, 5],
+      "alpha": 0.05,
+      "power": 0.8,
+      "clusterIcc": 0.2,
+      "fixedCoverageLevels": [30, 50, 70],
+      "primaryMetric": "preference",
+      "note": "§8.4: основная метрика — парный forced-choice (McNemar); indistinguishability — вспомогательная, релизных решений по ней при малых n нет."
+    },
+    "metrics": {
+      "garbageRateMax": 0.1,
+      "indistinguishabilityTarget": 0.5,
+      "coverageLevels": [30, 50, 70],
+      "note": "§12.1: qualityWeightedCoverage = coverage × (1 − garbageRate) — единица сравнения версий; отчёты при фиксированном coverage."
+    }
+  }
+}

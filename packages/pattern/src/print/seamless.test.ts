@@ -32,9 +32,9 @@ function rectangle(x0: number, y0: number, x1: number, y1: number): PatternPiece
   };
 }
 
-/** Точки на линии стыка. */
-function seamPoints(points: Point[], x: number): Point[] {
-  return points.filter((point) => Math.abs(point.x - x) < 1e-6);
+/** Точки на линии стыка — по всем пробегам. */
+function seamPoints(runs: Point[][], x: number): Point[] {
+  return runs.flatMap((run) => run.filter((point) => Math.abs(point.x - x) < 1e-6));
 }
 
 describe("бесшовный перенос на листы A4", () => {
@@ -110,6 +110,52 @@ describe("бесшовный перенос на листы A4", () => {
     expect(join).not.toBeNull();
     expect(join!.x).toBeCloseTo(TILE_MM.w, 6);
     expect(join!.y).toBeCloseTo(50, 6);
+  });
+
+  it("отрезок, лежащий на линии стыка, считается переходом через стык", () => {
+    // Контур идёт по самой линии стыка: обычного пересечения нет, но человек
+    // всё равно должен знать, что линия проходит через стык (A13).
+    const polyline = [
+      { x: 150, y: 50 },
+      { x: TILE_MM.w, y: 50 },
+      { x: TILE_MM.w, y: 150 },
+      { x: 150, y: 150 },
+    ];
+    const join = verticalSeamJoin(polyline, TILE_MM.w, 0, TILE_MM.h);
+    expect(join).not.toBeNull();
+    expect(join!.x).toBeCloseTo(TILE_MM.w, 6);
+  });
+
+  it("П-образный контур даёт два независимых участка, а не хорду между ними", () => {
+    // П-образный контур: две ножки уходят за нижний край листа, а перемычка
+    // между ними целиком вне листа. Склеивать её с ножками нельзя — на
+    // чертеже появилась бы ложная горизонтальная перемычка (A13).
+    const polyline = [
+      { x: 50, y: 50 },
+      { x: 50, y: TILE_MM.h + 125 },
+      { x: 160, y: TILE_MM.h + 125 },
+      { x: 160, y: 50 },
+    ];
+    const sheet = { x0: 0, y0: 0, x1: TILE_MM.w, y1: TILE_MM.h };
+
+    const runs = clipPolylineToBox(polyline, sheet);
+
+    // Два участка: перемычка вне листа, и склеивать нечего.
+    expect(runs).toHaveLength(2);
+    expect(runs.map((run) => run.length)).toEqual([2, 2]);
+
+    // В каждом участке — одна ножка: общей перемычки через лист нет.
+    for (const run of runs) {
+      const xs = [...new Set(run.map((point) => Math.round(point.x)))];
+      expect(xs).toHaveLength(1);
+    }
+
+    // Ножки обрезаны ровно по краю листа.
+    for (const run of runs) {
+      for (const point of run) {
+        expect(point.y).toBeLessThanOrEqual(TILE_MM.h + 1e-6);
+      }
+    }
   });
 
   it("модуль находит, через какие стыки проходит контур детали", () => {

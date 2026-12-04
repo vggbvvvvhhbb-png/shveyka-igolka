@@ -23,11 +23,15 @@ import { segmentLength } from "../geometry/path";
  *   показывается честно, с числами, и описано в `docs/solutions/53`.
  */
 
-/** Допуск равенства шаговых швов, миллиметры. */
-export const TROUSERS_INSEAM_TOLERANCE_MM = 2;
+import {
+  TROUSERS_CROTCH_TOLERANCE_MM,
+  TROUSERS_INSEAM_TOLERANCE_MM,
+  TROUSERS_SIDE_TOLERANCE_MM,
+} from "../norms";
 
-/** Допуск равенства боковых швов, миллиметры. */
-export const TROUSERS_SIDE_TOLERANCE_MM = 6;
+// Допуски — из registry/budgets.json: у каждого числа есть источник
+// (конституция V5.1, инвариант 27; дефект A7).
+export { TROUSERS_CROTCH_TOLERANCE_MM, TROUSERS_INSEAM_TOLERANCE_MM, TROUSERS_SIDE_TOLERANCE_MM };
 
 /**
  * Имена рёбер, по которым сравниваются швы брюк.
@@ -117,7 +121,7 @@ export function checkTrouserSeams(pieces: PatternPiece[]): QcIssue[] {
   const frontCrotch = edgeTotal(front, EDGES.frontCrotch);
   const backCrotch = edgeTotal(back, EDGES.backCrotch);
   const crotchDiff = Math.abs(frontCrotch - backCrotch);
-  if (crotchDiff > TROUSERS_SIDE_TOLERANCE_MM) {
+  if (crotchDiff > TROUSERS_CROTCH_TOLERANCE_MM) {
     // Книжный крой построен от разных точек, и разбор расхождения лежит в
     // docs/solutions/53. Новая база строит обе кривые одной длины, поэтому
     // ссылка на книгу у неё лишняя.

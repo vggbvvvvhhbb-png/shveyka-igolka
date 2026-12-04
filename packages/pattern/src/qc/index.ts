@@ -7,6 +7,9 @@ import type {
   SizeLimits,
 } from "@shveyka/core/pattern/contracts";
 import {
+  RIGHT_ANGLE_DEG,
+  STRAIGHT_ANGLE_DEG,
+  angleBetweenDeg,
   closestPointOnPath,
   pathIsClosed,
   pathLength,
@@ -40,47 +43,37 @@ import { checkCompleteness } from "./completeness";
  *   плюс 6 дюймов, иначе нужна шлица.
  */
 
-/** Допуск равенства стачиваемых швов, миллиметры. */
-export const SEAM_TOLERANCE_MM = 1;
+import {
+  CLOSURE_TOLERANCE_MM,
+  DART_LEGS_TOLERANCE_MM,
+  GRAIN_ANGLE_TOLERANCE_DEG,
+  GRAIN_CROSS_THRESHOLD_DEG,
+  GRAIN_EPSILON_DEG,
+  GRAIN_MIN_ARROW_MM,
+  HEM_MIN_EXTRA_MM,
+  PLEAT_FABRIC_MULTIPLIER,
+  PLEAT_TOLERANCE_MM,
+  SEAM_TOLERANCE_MM,
+  WAIST_SUM_TOLERANCE_MM,
+  capEaseFor,
+} from "../norms";
 
-/** Допуск замкнутости контура, миллиметры. */
-export const CLOSURE_TOLERANCE_MM = 0.01;
-
-/** Допуск отклонения долевой от перпендикуляра к талии, градусы. */
-export const GRAIN_ANGLE_TOLERANCE_DEG = 1;
-
-/**
- * Порог, после которого долевую считают положенной поперёк, градусы.
- *
- * Крой поперёк долевой убивает изделие: ткань растягивается по длине, и
- * готовое платье (брюки) теряет форму. При превышении порога проверка
- * поднимается до `error`, и выгрузка выкройки блокируется.
- *
- * Порог не 90°, а 45°: 45° — это уже половина прямого угла, на которой
- * изделие заметно теряет посадку, а дальше крой бессмыслен.
- */
-export const GRAIN_CROSS_THRESHOLD_DEG = 45;
-
-/**
- * Запас на погрешность сравнения углов, градусы.
- *
- * Угол в 45° считается с ошибкой в десятые доли градуса, и без запаса ровно
- * поперечная долевая попадала бы в «ошибку» из-за округления.
- */
-export const GRAIN_EPSILON_DEG = 1e-6;
-
-/** Минимальная ширина низа сверх обхвата бёдер, миллиметры (6″ по Pivnick). */
-export const HEM_MIN_EXTRA_MM = 152;
-
-/**
- * Посадка оката: минимум и максимум, миллиметры.
- *
- * По Pivnick (гл. X, стр. 115): 1¼–2 дюйма, то есть 32–50 мм. Для жёсткой
- * ткани нижняя граница ниже — 1⅛ дюйма (29 мм), потому что окат не тянется.
- */
-export const SLEEVE_EASE_MIN_MM = 32;
-export const SLEEVE_EASE_MAX_MM = 50;
-export const SLEEVE_EASE_MIN_RIGID_MM = 29;
+// Допуски контролёра живут в registry/budgets.json: в коде остались ссылки
+// на записи реестра, чтобы у каждого числа был источник (конституция V5.1,
+// инвариант 27; дефект A7).
+export {
+  CLOSURE_TOLERANCE_MM,
+  DART_LEGS_TOLERANCE_MM,
+  GRAIN_ANGLE_TOLERANCE_DEG,
+  GRAIN_CROSS_THRESHOLD_DEG,
+  GRAIN_EPSILON_DEG,
+  GRAIN_MIN_ARROW_MM,
+  HEM_MIN_EXTRA_MM,
+  PLEAT_FABRIC_MULTIPLIER,
+  PLEAT_TOLERANCE_MM,
+  SEAM_TOLERANCE_MM,
+  WAIST_SUM_TOLERANCE_MM,
+};
 
 /**
  * Проверка замкнутости контуров.
@@ -240,7 +233,7 @@ export function checkWaistSum(pieces: PatternPiece[], expectedWaistMm: number): 
     }
   }
   if (used.length === 0) return issues;
-  if (Math.abs(sum - expectedWaistMm) > SEAM_TOLERANCE_MM) {
+  if (Math.abs(sum - expectedWaistMm) > WAIST_SUM_TOLERANCE_MM) {
     issues.push({
       level: "error",
       code: "WAIST_SUM",
@@ -273,7 +266,7 @@ export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
   for (const piece of pieces) {
     const { from, to } = piece.grain;
     const length = Math.hypot(to.x - from.x, to.y - from.y);
-    if (length < 10) {
+    if (length < GRAIN_MIN_ARROW_MM) {
       issues.push({
         level: "error",
         code: "GRAIN",
@@ -299,9 +292,11 @@ export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
       continue;
     }
     const tangent = segmentTangentAt(reference.segment, reference.t);
-    const angle = angleBetween({ x: to.x - from.x, y: to.y - from.y }, tangent);
+    const angle = angleBetweenDeg({ x: to.x - from.x, y: to.y - from.y }, tangent);
     // Отклонение от нужного направления: от перпендикуляра или от параллели.
-    const deviation = reference.perpendicular ? Math.abs(90 - angle) : Math.min(angle, 180 - angle);
+    const deviation = reference.perpendicular
+      ? Math.abs(RIGHT_ANGLE_DEG - angle)
+      : Math.min(angle, STRAIGHT_ANGLE_DEG - angle);
     if (deviation <= GRAIN_ANGLE_TOLERANCE_DEG) continue;
     const level = deviation > GRAIN_CROSS_THRESHOLD_DEG + GRAIN_EPSILON_DEG ? "error" : "warn";
     issues.push({
@@ -461,7 +456,7 @@ export function checkHemMin(
       code: "HEM_MIN",
       human:
         `Размах низа изделия — ${sweep.toFixed(0)} мм, ` +
-        `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + 152 мм). ` +
+        `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + ${HEM_MIN_EXTRA_MM} мм). ` +
         `Без шлицы такая юбка будет задирать.`,
       pieces: hemPieces.map((piece) => piece.id),
       source: { book: "Pivnick 1949", page: 32 },
@@ -515,7 +510,7 @@ export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
       const [legA, legB] = dart.legs;
       const lengthA = Math.hypot(legA.x - dart.apex.x, legA.y - dart.apex.y);
       const lengthB = Math.hypot(legB.x - dart.apex.x, legB.y - dart.apex.y);
-      if (Math.abs(lengthA - lengthB) > SEAM_TOLERANCE_MM) {
+      if (Math.abs(lengthA - lengthB) > DART_LEGS_TOLERANCE_MM) {
         issues.push({
           level: "error",
           code: "DART_LEGS",
@@ -561,9 +556,12 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
 
   if (capLengths.length === 0 || armholeLengths.length === 0) return issues;
 
-  // Жёсткая ткань: без эластана окат не тянется, и посадки нужно меньше.
-  const rigid = spec.fabric?.stretch === "none";
-  const minEase = rigid ? SLEEVE_EASE_MIN_RIGID_MM : SLEEVE_EASE_MIN_MM;
+  // Норма посадки — по классу ткани из registry/ease-tables/cap-ease.json:
+  // жёсткая ткань не тянется, поэтому окат в неё влезает с меньшей посадкой.
+  const stretch = spec.fabric?.stretch;
+  const rigid = stretch === "none";
+  const easeNorm = capEaseFor(stretch);
+  const minEase = easeNorm.minMm;
 
   // Окат может состоять из нескольких кусков (прямая пройма переда, посадка
   // на плече, пройма спинки) — считаем всю длину шва.
@@ -584,12 +582,12 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
       pieces: [...capPieces, ...armholePieces],
       source: { book: "Pivnick 1949", page: 115 },
     });
-  } else if (ease > SLEEVE_EASE_MAX_MM) {
+  } else if (ease > easeNorm.maxMm) {
     issues.push({
       level: "warn",
       code: "SLEEVE_EASE",
       human:
-        `Посадка оката — ${ease.toFixed(0)} мм, а больше ${SLEEVE_EASE_MAX_MM} мм уже не посадка, ` +
+        `Посадка оката — ${ease.toFixed(0)} мм, а больше ${easeNorm.maxMm} мм уже не посадка, ` +
         `а запас: у проймы соберётся складка.`,
       pieces: [...capPieces, ...armholePieces],
       source: { book: "Pivnick 1949", page: 115 },
@@ -616,7 +614,7 @@ export function checkPleatMath(pieces: PatternPiece[]): QcIssue[] {
     if (!edge) continue;
     const length = segmentLength(edge);
     const expected = pleats.widthMm * pleats.count;
-    if (Math.abs(length - expected) > SEAM_TOLERANCE_MM) {
+    if (Math.abs(length - expected) > PLEAT_TOLERANCE_MM) {
       issues.push({
         level: "warn",
         code: "PLEAT_MATH",
@@ -624,7 +622,7 @@ export function checkPleatMath(pieces: PatternPiece[]): QcIssue[] {
           `На ребре «${pleats.edge}» детали «${piece.name}» ${length.toFixed(0)} мм, ` +
           `а по складкам должно быть ${expected.toFixed(0)} мм ` +
           `(${pleats.count} × ${pleats.widthMm.toFixed(0)} мм). ` +
-          `Ткани уйдёт ${(expected * 3).toFixed(0)} мм.`,
+          `Ткани уйдёт ${(expected * PLEAT_FABRIC_MULTIPLIER).toFixed(0)} мм.`,
         pieces: [piece.id],
         source: { book: "Pivnick 1949", page: 96 },
       });
@@ -776,15 +774,6 @@ export function exportBlockMessage(qc: QcReport): string {
   if (!first) return "";
   const rest = blockers.length - 1;
   return rest > 0 ? `${first.human} И ещё замечаний: ${rest}.` : first.human;
-}
-
-/** Угол между двумя векторами в градусах. */
-function angleBetween(a: { x: number; y: number }, b: { x: number; y: number }): number {
-  const dot = a.x * b.x + a.y * b.y;
-  const lenA = Math.hypot(a.x, a.y) || 1;
-  const lenB = Math.hypot(b.x, b.y) || 1;
-  const cos = Math.max(-1, Math.min(1, dot / (lenA * lenB)));
-  return (Math.acos(cos) * 180) / Math.PI;
 }
 
 /** Точка на сегменте (переиспользуется в проверках надсечек). */

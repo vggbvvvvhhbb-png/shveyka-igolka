@@ -10,6 +10,7 @@ import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { clientIp, limitRequest } from "@/lib/guard";
 import { studioPdfs } from "@/lib/studioCache";
 import { printParamsTo, type StudioPrintParams } from "@/lib/studioPrint";
+import { rememberSubject, resolveSubject } from "@/lib/subject";
 
 /**
  * Запуск студии с видимой трассой.
@@ -30,9 +31,6 @@ export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
 const GENERIC_ERROR = "Не удалось собрать выкройку, попробуйте позже";
-
-/** Кто заказал, если это не Telegram-бот: у студии своего входа нет. */
-const DEFAULT_USER_KEY = "web:studio";
 
 /** Тело запроса. */
 type RunRequest = {
@@ -75,6 +73,8 @@ function readMeasurements(value: unknown): Record<string, number> | null {
  */
 async function saveRun(input: {
   id: string;
+  /** Кто заказал: анонимный идентификатор субъекта (A12, §10.10). */
+  userKey: string;
   spec: DesignSpec;
   measurements: Record<string, number>;
   pieces: PatternPiece[];
@@ -93,7 +93,7 @@ async function saveRun(input: {
 
     await queries.saveDesignSpec(db, {
       id: input.id,
-      userKey: DEFAULT_USER_KEY,
+      userKey: input.userKey,
       garment,
       spec: input.spec as unknown as Record<string, unknown>,
       measurements: input.measurements,
@@ -134,6 +134,11 @@ async function saveRun(input: {
 /** POST /api/studio/run — собрать выкройку и показать трассу. */
 export async function POST(request: Request): Promise<Response> {
   const requestId = createRequestId();
+
+  // Кто заказал: анонимный субъект из cookie (A12, §10.10). Раньше все
+  // посетители сайта писались под одним ключом `web:studio`.
+  const subject = resolveSubject(request);
+  void rememberSubject(subject);
 
   const limited = await limitRequest(request, {
     key: `studio:${clientIp(request)}`,
@@ -216,6 +221,7 @@ export async function POST(request: Request): Promise<Response> {
         // собирается заново из базы, и для этого нужна запись.
         await saveRun({
           id: runId,
+          userKey: subject.subjectId,
           spec: finalSpec,
           measurements,
           pieces: result.pattern.pieces,
@@ -250,6 +256,8 @@ export async function POST(request: Request): Promise<Response> {
       Connection: "keep-alive",
       "X-Request-Id": requestId,
       "X-Run-Id": runId,
+      // Идентификатор субъекта: без него все посетители — один человек.
+      ...(subject.setCookie ? { "Set-Cookie": subject.setCookie } : {}),
     },
   });
 }

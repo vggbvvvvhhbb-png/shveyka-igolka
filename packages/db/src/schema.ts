@@ -1,5 +1,6 @@
 import {
   pgTable,
+  pgSchema,
   text,
   jsonb,
   timestamp,
@@ -644,4 +645,35 @@ export const patternVersions = pgTable(
     index("pattern_versions_pattern_id_idx").on(table.pattern_id),
     uniqueIndex("pattern_versions_pattern_version_idx").on(table.pattern_id, table.version),
   ]
+);
+
+// ============================================================================
+// FIT IDENTITY
+// ============================================================================
+
+/**
+ * Анонимный субъект — тот, кто пришёл (A12, §10.10).
+ *
+ * Схема `fit` отделена от `public`: в ней то, что относится к фигуре
+ * человека, а не к каталогу. Записывается только анонимный идентификатор —
+ * ни имени, ни мерок; мерки лежат в своих таблицах и привязаны к субъекту.
+ *
+ * Пока идентификатора нет, все посетители сайта — один человек: квоты,
+ * «мои выкройки» и удаление по запросу субъекта не работают. Миграция с
+ * разделением задним числом запрещена (§10.10), поэтому идентификатор
+ * заводится с первого дня.
+ */
+export const fitIdentities = pgSchema("fit").table(
+  "identity",
+  {
+    /** Идентификатор субъекта: `sub_<uuid>` для сайта, `tg:<id>` для бота. */
+    id: text("id").primaryKey(),
+    /** Откуда пришёл: `web` или `bot`. */
+    source: text("source").notNull().default("web"),
+    /** Когда субъект появился впервые. */
+    created_at: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+    /** Когда субъект был виден в последний раз. */
+    last_seen_at: timestamp("last_seen_at", { withTimezone: true }).defaultNow().notNull(),
+  },
+  (table) => [index("fit_identity_last_seen_idx").on(table.last_seen_at)]
 );

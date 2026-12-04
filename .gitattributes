@@ -8,3 +8,7 @@ docker-compose.yml text eol=lf
 
 # Шрифты бинарные: перевод строк в них ломает файл.
 *.woff2 binary
+
+# Конституция — эталонный текст: храним и отдаём с LF, чтобы байты и хэш
+# не зависели от настроек checkout на машине разработчика (core.autocrlf).
+docs/architecture/ARCHITECTURE_PROMPT.md text eol=lf

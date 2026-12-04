@@ -199,6 +199,26 @@ function bezierSpeed(segment: Extract<Segment, { kind: "bezier" }>, t: number): 
   return Math.hypot(dx, dy);
 }
 
+/** Прямой угол, градусы. */
+export const RIGHT_ANGLE_DEG = 90;
+
+/** Развёрнутый угол, градусы. */
+export const STRAIGHT_ANGLE_DEG = 180;
+
+/**
+ * Угол между двумя векторами в градусах.
+ *
+ * Перевод из радиан живёт здесь, а не в контролёре: в `qc/**` запрещены
+ * числовые литералы норм (инвариант 27), а угол — это норма.
+ */
+export function angleBetweenDeg(a: Point, b: Point): number {
+  const dot = a.x * b.x + a.y * b.y;
+  const lenA = Math.hypot(a.x, a.y) || 1;
+  const lenB = Math.hypot(b.x, b.y) || 1;
+  const cos = Math.max(-1, Math.min(1, dot / (lenA * lenB)));
+  return (Math.acos(cos) * STRAIGHT_ANGLE_DEG) / Math.PI;
+}
+
 /** Длина сегмента. */
 export function segmentLength(segment: Segment): number {
   switch (segment.kind) {

@@ -6,7 +6,8 @@
     ".": "./src/index.ts",
     "./calculator/*": "./src/calculator/*.ts",
     "./ai/*": "./src/ai/*.ts",
-    "./pattern/*": "./src/pattern/*.ts"
+    "./pattern/*": "./src/pattern/*.ts",
+    "./registry/*": "./src/registry/*.ts"
   },
   "scripts": {
     "lint": "eslint src/",
@@ -17,6 +18,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
+    "js-tiktoken": "catalog:",
     "typescript": "catalog:",
     "vitest": "catalog:"
   }

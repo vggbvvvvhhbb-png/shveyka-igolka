@@ -10,6 +10,7 @@ import { RECIPES, buildHandles, buildPatternSet, MissingMeasurementsError } from
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { recipeVersionFor } from "@/lib/recipeVersion";
+import { rememberSubject, resolveSubject } from "@/lib/subject";
 
 /**
  * Сборка выкройки по спецификации и меркам.
@@ -27,15 +28,10 @@ import { recipeVersionFor } from "@/lib/recipeVersion";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-/** Кто заказал, если это не Telegram-бот: у студии своего входа нет. */
-const DEFAULT_USER_KEY = "web:studio";
-
 /** Тело запроса. */
 type PatternRequest = {
   spec?: unknown;
   measurements?: unknown;
-  /** Кто заказал: `tg:<id>` для бота, `web:<id>` для сайта. */
-  userKey?: unknown;
 };
 
 /** Мерки: только числа. */
@@ -85,6 +81,12 @@ export async function GET(request: Request) {
 /** POST /api/studio/pattern — собрать выкройку и сохранить её. */
 export async function POST(request: Request) {
   const requestId = createRequestId();
+
+  // Кто заказал: анонимный субъект из cookie (A12, §10.10). Ключ приходит
+  // не от клиента: иначе любой мог бы назваться чужим.
+  const subject = resolveSubject(request);
+  void rememberSubject(subject);
+
   let payload: PatternRequest;
   try {
     payload = (await request.json()) as PatternRequest;
@@ -106,11 +108,6 @@ export async function POST(request: Request) {
     return errorResponse("Мерки должны быть числами.", 400, requestId);
   }
 
-  const userKey =
-    typeof payload.userKey === "string" && payload.userKey.length > 0
-      ? payload.userKey.slice(0, 120)
-      : DEFAULT_USER_KEY;
-
   const patternId = crypto.randomUUID();
 
   try {
@@ -123,7 +120,7 @@ export async function POST(request: Request) {
 
     await savePattern({
       patternId,
-      userKey,
+      userKey: subject.subjectId,
       spec: spec.data,
       measurements,
       pieces: pattern.pieces,
@@ -133,7 +130,7 @@ export async function POST(request: Request) {
 
     const recipe = RECIPES[spec.data.garment];
 
-    return NextResponse.json({
+    const response = NextResponse.json({
       patternId,
       version: pattern.version,
       spec: pattern.spec,
@@ -154,6 +151,9 @@ export async function POST(request: Request) {
         pieces: pattern.pieces,
       }),
     });
+    // Идентификатор субъекта: без него все посетители — один человек.
+    if (subject.setCookie) response.headers.set("Set-Cookie", subject.setCookie);
+    return response;
   } catch (cause) {
     if (cause instanceof MissingMeasurementsError) {
       return errorResponse(cause.message, 400, requestId);
