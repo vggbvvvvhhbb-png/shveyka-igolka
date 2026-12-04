@@ -17,13 +17,16 @@ import type { Segment } from "@shveyka/core/pattern/contracts";
 /** Точка на плоскости выкройки, миллиметры. */
 export type P = { x: number; y: number };
 
+/** Кубическая кривая Безье. */
+export type BezierSegment = Extract<Segment, { kind: "bezier" }>;
+
 /** Прямая. */
 export function line(a: P, b: P, name?: string): Segment {
   return { kind: "line", a, b, name };
 }
 
 /** Кривая Безье. */
-export function curve(a: P, c1: P, c2: P, b: P, name?: string): Segment {
+export function curve(a: P, c1: P, c2: P, b: P, name?: string): BezierSegment {
   return { kind: "bezier", a, c1, c2, b, name };
 }
 
@@ -111,6 +114,80 @@ export function bezierPoints(segment: Segment, steps = 24): P[] {
     });
   }
   return result;
+}
+
+/**
+ * Длина кривой Безье.
+ *
+ * Считается разбиением на отрезки: длина дуги нужна там, где важно, где
+ * именно на кривой стоит точка, — а не только как мера для сравнения.
+ */
+export function bezierLength(segment: Segment, steps = 32): number {
+  const points = bezierPoints(segment, steps);
+  let sum = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    sum += distance(points[i - 1], points[i]);
+  }
+  return sum;
+}
+
+/**
+ * Параметр кривой на заданной доле её длины.
+ *
+ * Нужен, чтобы поставить точку (вырез воротника, надсечку) в нужном месте
+ * кривой, а не в нужном месте хорды: на кривой это разные точки.
+ */
+export function bezierParameterAtShare(segment: Segment, share: number): number {
+  const steps = 64;
+  const points = bezierPoints(segment, steps);
+  const total = bezierLength(segment, steps);
+  if (total <= 0) return 0;
+  const target = Math.min(1, Math.max(0, share)) * total;
+
+  let accumulated = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const stepLength = distance(points[i - 1], points[i]);
+    if (accumulated + stepLength >= target) {
+      const within = stepLength > 0 ? (target - accumulated) / stepLength : 0;
+      return (i - 1 + within) / steps;
+    }
+    accumulated += stepLength;
+  }
+  return 1;
+}
+
+/**
+ * Разрезать кубическую Безье в точке параметра `t`.
+ *
+ * Разрез по де Кастельжо: обе половины остаются кубическими Безье и вместе
+ * дают ту же кривую. Это единственный способ взять часть кривой, не потеряв
+ * её форму: аппроксимация ломаной исказила бы горловину.
+ */
+export function splitBezier(segment: BezierSegment, t: number): [BezierSegment, BezierSegment] {
+  const clamped = Math.min(1, Math.max(0, t));
+  const l1 = lerp(segment.a, segment.c1, clamped);
+  const l2 = lerp(segment.c1, segment.c2, clamped);
+  const l3 = lerp(segment.c2, segment.b, clamped);
+  const l12 = lerp(l1, l2, clamped);
+  const l23 = lerp(l2, l3, clamped);
+  const m = lerp(l12, l23, clamped);
+  const left: BezierSegment = {
+    kind: "bezier",
+    a: segment.a,
+    c1: l1,
+    c2: l12,
+    b: m,
+    name: segment.name,
+  };
+  const right: BezierSegment = {
+    kind: "bezier",
+    a: m,
+    c1: l23,
+    c2: l3,
+    b: segment.b,
+    name: segment.name,
+  };
+  return [left, right];
 }
 
 /**

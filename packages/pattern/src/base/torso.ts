@@ -15,7 +15,17 @@
  */
 
 import type { Dart, Grain, Notch, Segment } from "@shveyka/core/pattern/contracts";
-import { curve, curveThrough, distance, line, reverseSegments, type P } from "./curves";
+import {
+  bezierParameterAtShare,
+  curve,
+  curveThrough,
+  distance,
+  line,
+  reverseSegments,
+  splitBezier,
+  type BezierSegment,
+  type P,
+} from "./curves";
 import { TORSO_TABLE } from "./tables";
 
 /** Мерки корпуса в миллиметрах — те, что форма студии уже спрашивает. */
@@ -250,7 +260,7 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
   const backArmhole = curveThrough([backUnderarm, backPoint, backShoulderTip], "armhole-back");
 
   // ── 6. Горловина ──────────────────────────────────────────────────────────
-  const frontNeckPoints = necklinePoints(frontNeckShoulder, frontNeckCenter, options.neckline);
+  const frontNeck = necklineBezier(frontNeckShoulder, frontNeckCenter, options.neckline);
   const backNeckPoints: P[] = [
     backNeckShoulder,
     { x: neckWidth * 0.5, y: shoulderLineY + (backNeckCenterY - shoulderLineY) * 0.4 },
@@ -322,7 +332,7 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
   };
 
   // ── 8. Сборка деталей ─────────────────────────────────────────────────────
-  const front = buildFrontPiece(options, landmarks, frontArmhole, frontNeckPoints, [frontDart]);
+  const front = buildFrontPiece(options, landmarks, frontArmhole, frontNeck, [frontDart]);
   const back = buildBackPiece(options, landmarks, backArmhole, backNeckPoints, backNeckCurve, [
     backDart1,
     backDart2,
@@ -331,27 +341,38 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
   return { front, back, landmarks };
 }
 
-/** Точки горловины переда: от бока шеи к центру переда. */
-function necklinePoints(shoulder: P, center: P, style: TorsoOptions["neckline"]): P[] {
-  const width = shoulder.x;
-  const drop = shoulder.y - center.y;
-  if (style === "v") {
-    return [shoulder, { x: width * 0.45, y: center.y + drop * 0.45 }, center];
-  }
-  if (style === "scoop") {
-    return [
-      shoulder,
-      { x: width * 0.62, y: shoulder.y - drop * 0.28 },
-      { x: width * 0.28, y: center.y + drop * 0.22 },
-      center,
-    ];
-  }
-  return [
+/**
+ * Горловина переда: кривая от бока шеи к вырезу.
+ *
+ * Форма задаётся двумя углами: у бока шеи горловина уходит вниз полого, у
+ * выреза — круче (для лацкана это угол лацкана). Прямая между двумя точками
+ * тут не годится: она превращает вырез воротника в диагональ, а воротник в
+ * плечах — в клинья, и на этом же крутом угле линия припуска заворачивается
+ * сама на себя.
+ *
+ * У круглой и вырезной горловины в центре переда касательная вертикальна:
+ * там самая низкая точка горловины.
+ */
+function necklineBezier(shoulder: P, center: P, style: TorsoOptions["neckline"]): BezierSegment {
+  const t = TORSO_TABLE;
+  const handle = distance(shoulder, center) * t.frontNeckCurveHandleShare;
+  const toRadians = (degrees: number) => (degrees * Math.PI) / 180;
+
+  // Касательная в начале: вниз и к центру переда.
+  const startAngle = toRadians(t.frontNeckTangentDeg);
+  const start = { x: -Math.cos(startAngle), y: -Math.sin(startAngle) };
+  // Касательная в конце: у выреза лацкана — под углом лацкана, у круглой
+  // горловины — строго вниз.
+  const endAngle = style === "v" ? toRadians(t.frontNeckVLapAngleDeg) : Math.PI / 2;
+  const end = { x: -Math.cos(endAngle), y: -Math.sin(endAngle) };
+
+  return curve(
     shoulder,
-    { x: width * 0.55, y: shoulder.y - drop * 0.3 },
-    { x: width * 0.22, y: center.y + drop * 0.38 },
+    { x: shoulder.x + start.x * handle, y: shoulder.y + start.y * handle },
+    { x: center.x - end.x * handle, y: center.y - end.y * handle },
     center,
-  ];
+    "neck-front"
+  );
 }
 
 /**
@@ -378,7 +399,7 @@ function buildFrontPiece(
   options: TorsoOptions,
   landmarks: TorsoLandmarks,
   armhole: Segment[],
-  neckPoints: P[],
+  neckline: BezierSegment,
   darts: Dart[]
 ): DraftPiece {
   const t = TORSO_TABLE;
@@ -390,13 +411,13 @@ function buildFrontPiece(
     y: landmarks.frontNeckCenter.y - (options.lapel ? t.lapelDepthMm : 0),
   };
 
-  // Вырез воротника — точка горловины рядом с центром переда.
-  const notchIndex = neckPoints.length - 2;
-  const notchPoint = options.lapel ? neckPoints[notchIndex] : landmarks.frontNeckCenter;
+  // Вырез воротника — точка на горловине переда. Он стоит на кривой, а не на
+  // хорде: на кривой это разные места, поэтому «середина» здесь не годится.
+  const notchParameter = options.lapel ? bezierParameterAtShare(neckline, t.lapelNotchShare) : 1;
+  const [neckSide] = splitBezier(neckline, notchParameter);
+  const notchPoint = options.lapel ? neckSide.b : landmarks.frontNeckCenter;
   // Контур идёт от выреза (или от центра переда) вверх, к боку шеи.
-  const neckPathPoints = neckPoints.slice(0, options.lapel ? notchIndex + 1 : neckPoints.length);
-  neckPathPoints.reverse();
-  const neckPath = curveThrough(neckPathPoints, "neck-front");
+  const neckPath = reverseSegments([neckSide]);
 
   const outline: Segment[] = [];
   const internalLines: InternalLine[] = [];

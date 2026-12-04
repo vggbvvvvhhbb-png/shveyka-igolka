@@ -11,7 +11,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import type { DesignSpec, PatternPiece } from "@shveyka/core/pattern/contracts";
+import type { DesignSpec, PatternPiece, Segment } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../build";
 import { pathIsClosed, segmentLength } from "../geometry/path";
 import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
@@ -83,6 +83,14 @@ function edgeLengthStartingWith(piece: PatternPiece, prefix: string): number {
 /** Припуск на швы детали. */
 function allowanceOf(piece: PatternPiece) {
   return buildPieceAllowance(piece);
+}
+
+/** Касательная в конце кривой Безье — нужна, чтобы мерить угол выреза. */
+function tangentAtEnd(segment: Extract<Segment, { kind: "bezier" }>): { x: number; y: number } {
+  const dx = segment.b.x - segment.c2.x;
+  const dy = segment.b.y - segment.c2.y;
+  const length = Math.hypot(dx, dy) || 1;
+  return { x: dx / length, y: dy / length };
 }
 
 /** Ширина детали по горизонтали, мм. */
@@ -207,6 +215,36 @@ describe("новая база: жакет", () => {
     const neckline = edgeLength(front, "neck-front") + edgeLength(back, "neck-back");
     // Внутренний край воротника — та же горловина с двух сторон.
     expect(edgeLength(collar, "collar-neck")).toBeCloseTo(neckline * 2, 0);
+  });
+
+  it("горловина переда — кривая, а не диагональ", () => {
+    const front = pieceOf(jacket.pieces, "Полочка");
+    const neck = front.outline.filter((segment) => segment.name === "neck-front");
+    expect(neck.length).toBeGreaterThan(0);
+    // Прямая между двумя точками превращает вырез воротника в диагональ, и
+    // воротник в плечах выглядит клиньями. Горловина — кривая.
+    expect(neck.every((segment) => segment.kind === "bezier")).toBe(true);
+    const collar = pieceOf(jacket.pieces, "Воротник");
+    const collarNeck = collar.outline.filter((segment) => segment.name === "collar-neck");
+    expect(collarNeck.every((segment) => segment.kind === "bezier")).toBe(true);
+  });
+
+  it("вырез горловины у бока шеи не зажат: в него помещается припуск", () => {
+    const front = pieceOf(jacket.pieces, "Полочка");
+    const back = pieceOf(jacket.pieces, "Спинка");
+    const frontNeck = front.outline.find((segment) => segment.name === "neck-front");
+    const backNeck = back.outline.find((segment) => segment.name === "neck-back");
+    if (!frontNeck || frontNeck.kind !== "bezier") throw new Error("Нет горловины переда.");
+    if (!backNeck || backNeck.kind !== "bezier") throw new Error("Нет горловины спинки.");
+    // Угол выреза у бока шеи — между касательными двух горловин. Зажатый вырез
+    // не вмещает припуск с двух сторон: полосы накладываются, и воротник в
+    // плечах сходится в острый угол.
+    const frontTangent = tangentAtEnd(frontNeck);
+    const backTangent = tangentAtEnd(backNeck);
+    const dot = frontTangent.x * backTangent.x + frontTangent.y * backTangent.y;
+    const angle = (Math.acos(Math.min(1, Math.max(-1, dot))) * 180) / Math.PI;
+    expect(angle).toBeGreaterThan(55);
+    expect(angle).toBeLessThan(110);
   });
 
   it("припуск на швы нигде не пересекает сам себя", () => {
