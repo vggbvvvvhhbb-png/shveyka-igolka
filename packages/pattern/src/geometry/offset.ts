@@ -314,6 +314,7 @@ function buildOffset(
             current,
             next,
             corner,
+            originalCorner(current, corner, primitiveDistances[index], interiorOnLeft),
             miterLimit,
             primitiveDistances[index],
             primitiveDistances[(index + 1) % alive]
@@ -498,11 +499,44 @@ function joinConcave(
 }
 
 /**
+ * Исходная вершина угла: та, от которой смещена точка стыка.
+ *
+ * Предел митера у Clipper2 отмеряется от исходной вершины, а не от
+ * смещённой: длина митера = `d / sin(α / 2)`, где α — внутренний угол.
+ * От смещённой вершины до точки митера — другое расстояние
+ * (`d / tan(α / 2)`), и предел по нему получается другим.
+ *
+ * Для дуги нормаль не постоянна, поэтому исходная вершина не вычисляется:
+ * предел митера на стыке с дугой не проверяется.
+ */
+function originalCorner(
+  primitive: OffsetPrimitive,
+  offsetCorner: Point,
+  distance: number,
+  interiorOnLeft: boolean
+): Point {
+  if (primitive.kind !== "line") return offsetCorner;
+  const dx = primitive.b.x - primitive.a.x;
+  const dy = primitive.b.y - primitive.a.y;
+  const length = Math.hypot(dx, dy) || 1;
+  const direction = { x: dx / length, y: dy / length };
+  const normal = interiorOnLeft ? rightNormal(direction) : leftNormal(direction);
+  return {
+    x: offsetCorner.x - normal.x * distance,
+    y: offsetCorner.y - normal.y * distance,
+  };
+}
+
+/**
  * Соединение на выпуклом угле.
  *
  * `distanceCurrent` и `distanceNext` — припуски двух рёбер: длина митера
  * зависит от них, поэтому предел митера считается по припуску, а не по длине
  * ребра.
+ *
+ * Длина митера отмеряется от исходной вершины угла (`origin`) — так же, как
+ * в Clipper2: при внутреннем угле α длина митера равна `d / sin(α / 2)`.
+ * Предел — `miterLimit × max(d₁, d₂)`, то есть в долях припуска.
  *
  * Митер годится не всегда. На остром выпуклом угле (например в плече, где
  * горловина переда встречается с горловиной спинки) пересечение смещённых
@@ -513,6 +547,7 @@ function joinConvex(
   current: OffsetPrimitive,
   next: OffsetPrimitive,
   corner: Point,
+  origin: Point,
   miterLimit: number,
   distanceCurrent: number,
   distanceNext: number
@@ -522,7 +557,7 @@ function joinConvex(
     const d2 = { x: next.b.x - next.a.x, y: next.b.y - next.a.y };
     const point = intersectLines(current.a, d1, next.a, d2);
     if (point) {
-      const miter = Math.hypot(point.x - corner.x, point.y - corner.y);
+      const miter = Math.hypot(point.x - origin.x, point.y - origin.y);
       // Предел митера — во сколько раз припуск. Длина митера зависит от
       // припусков, а не от длины ребра: иначе на длинном ребре «нос» проходит
       // любой предел и линия припуска уезжает за деталь.
