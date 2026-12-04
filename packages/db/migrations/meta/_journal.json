@@ -92,6 +92,13 @@
       "when": 1796374400000,
       "tag": "0012_studio_print_params",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796460800000,
+      "tag": "0013_fit_identity",
+      "breakpoints": true
     }
   ]
 }
