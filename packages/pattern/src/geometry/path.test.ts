@@ -9,6 +9,7 @@ import {
   pathIsClosed,
   pathLength,
   pathSignedArea,
+  pointInPath,
   segmentLength,
   segmentPointAt,
 } from "./path";
@@ -108,5 +109,44 @@ describe("длина контура", () => {
       lineSegment({ x: 0, y: 10 }, { x: 0, y: 0 }),
     ];
     expect(pathLength(square)).toBeCloseTo(40, 6);
+  });
+});
+
+describe("точка внутри контура", () => {
+  const square = [
+    lineSegment({ x: 0, y: 0 }, { x: 10, y: 0 }),
+    lineSegment({ x: 10, y: 0 }, { x: 10, y: 10 }),
+    lineSegment({ x: 10, y: 10 }, { x: 0, y: 10 }),
+    lineSegment({ x: 0, y: 10 }, { x: 0, y: 0 }),
+  ];
+
+  it("точка внутри квадрата — внутри", () => {
+    expect(pointInPath(square, { x: 5, y: 5 })).toBe(true);
+  });
+
+  it("точка снаружи — снаружи", () => {
+    expect(pointInPath(square, { x: 15, y: 5 })).toBe(false);
+    expect(pointInPath(square, { x: 5, y: -1 })).toBe(false);
+  });
+
+  it("направление обхода не важно", () => {
+    const backwards = [...square].reverse();
+    expect(pointInPath(backwards, { x: 5, y: 5 })).toBe(true);
+    expect(pointInPath(backwards, { x: 15, y: 5 })).toBe(false);
+  });
+
+  it("контур с вырезом: вырез — это дыра, а не часть детали", () => {
+    const notched = [
+      lineSegment({ x: 0, y: 0 }, { x: 10, y: 0 }),
+      lineSegment({ x: 10, y: 0 }, { x: 10, y: 10 }),
+      lineSegment({ x: 10, y: 10 }, { x: 6, y: 10 }),
+      lineSegment({ x: 6, y: 10 }, { x: 6, y: 4 }),
+      lineSegment({ x: 6, y: 4 }, { x: 4, y: 4 }),
+      lineSegment({ x: 4, y: 4 }, { x: 4, y: 10 }),
+      lineSegment({ x: 4, y: 10 }, { x: 0, y: 10 }),
+      lineSegment({ x: 0, y: 10 }, { x: 0, y: 0 }),
+    ];
+    expect(pointInPath(notched, { x: 5, y: 2 })).toBe(true);
+    expect(pointInPath(notched, { x: 5, y: 7 })).toBe(false);
   });
 });

@@ -468,6 +468,29 @@ export function pathArea(segments: Segment[], tolerance = 0.05): number {
 }
 
 /**
+ * Точка внутри замкнутого контура.
+ *
+ * Луч из точки вбок пересекает контур нечётное число раз — значит, точка
+ * внутри. Нужна, чтобы отличить «митер внутри припуска» от «митера снаружи»:
+ * на границе разницы нет, а внутри и снаружи — есть.
+ *
+ * Правило чётности, а не числа обхода: контур проверяется простой, без
+ * наложений, и для простого контура это одно и то же.
+ */
+export function pointInPath(segments: Segment[], point: Point, tolerance = 0.05): boolean {
+  const polygon = flattenPath(segments, tolerance);
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i, i += 1) {
+    const a = polygon[i];
+    const b = polygon[j];
+    if (a.y > point.y === b.y > point.y) continue;
+    const x = ((b.x - a.x) * (point.y - a.y)) / (b.y - a.y) + a.x;
+    if (point.x < x) inside = !inside;
+  }
+  return inside;
+}
+
+/**
  * Центр масс контура.
  *
  * Считается по площади: это точка, вокруг которой деталь «висит» — она же

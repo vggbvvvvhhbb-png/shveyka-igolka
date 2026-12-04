@@ -19,6 +19,7 @@ import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
 import { baseEdgeName } from "../geometry/split";
 import { buildPieceAllowance, hasAllowance } from "../export/svg";
 import { checkCurves, checkLapelNotch, checkNeckAngle } from "./geometry";
+import { checkAllowanceTooWide } from "./allowance";
 import { checkProportionStatuses } from "./proportions";
 import { checkTrouserSeams } from "./trousers";
 import { checkCompleteness } from "./completeness";
@@ -728,6 +729,7 @@ export function runQc(
     ...checkNotches(pieces),
     ...checkDartLegs(pieces),
     ...checkAllowance(pieces),
+    ...checkAllowanceTooWide(pieces),
     ...checkCurves(pieces),
     ...checkNeckAngle(pieces),
     ...checkLapelNotch(pieces),
@@ -802,4 +804,9 @@ export {
   checkLapelNotch,
   checkNeckAngle,
 } from "./geometry";
+export {
+  ALLOWANCE_MITER_TOLERANCE_MM,
+  MIN_CONCAVE_TURN_DEG,
+  checkAllowanceTooWide,
+} from "./allowance";
 export { checkProportionStatuses } from "./proportions";

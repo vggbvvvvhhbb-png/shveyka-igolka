@@ -50,6 +50,15 @@ type Joint =
   | { kind: "arc"; center: GridPoint; r: number; from: number; to: number }
   | { kind: "bevel" };
 
+/**
+ * Предел митрового соединения по умолчанию — во сколько раз больше припуска.
+ *
+ * Доменное решение (см. решение 65): у Clipper2 предел 2, у нас 4 — стык
+ * выбирается на каждый угол отдельно, и жёсткий предел срезал бы углы, которые
+ * на выкройке смотрятся нормально.
+ */
+export const DEFAULT_MITER_LIMIT = 4;
+
 export type OffsetOptions = {
   /**
    * Предел митрового соединения во сколько раз больше припуска.
@@ -332,7 +341,12 @@ export function offsetPathPerEdge(
 
   const gridSegments = segments.map(toGridSegment);
   const gridDistances = distances.map(toGridUnits);
-  const offset = buildOffset(gridSegments, gridDistances, area > 0, options.miterLimit ?? 4);
+  const offset = buildOffset(
+    gridSegments,
+    gridDistances,
+    area > 0,
+    options.miterLimit ?? DEFAULT_MITER_LIMIT
+  );
   if (options.union === false) return offset.map(fromGridSegment);
   // Булева стадия: настоящий припуск — внешняя граница объединения полосы с
   // деталью. Там, где полосы накрывают друг друга (узкий вырез, острый угол),
