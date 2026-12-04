@@ -13,12 +13,19 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec, PatternPiece, Segment } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../build";
-import { pathIsClosed, segmentLength } from "../geometry/path";
+import { closestPointOnPath, pathIsClosed, segmentLength } from "../geometry/path";
 import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
 import { baseEdgeName } from "../geometry/split";
 import { buildPieceAllowance } from "../export/svg";
 import { cutTotal } from "../qc";
-import { BASE_TABLES_VERSION, SLEEVE_TABLE, SKIRT_TABLE } from "./tables";
+import { bezierLength, bezierParameterAtShare, bezierPoints, distance } from "./curves";
+import {
+  BASE_TABLES_VERSION,
+  SLEEVE_TABLE,
+  SKIRT_TABLE,
+  TORSO_TABLE,
+  proportionEntries,
+} from "./tables";
 
 /** Мерки корпуса — те, что форма студии спрашивает для жакета и рубашки. */
 const TORSO_MEASURES: Record<string, number> = {
@@ -360,5 +367,94 @@ describe("новая база: ночная рубашка", () => {
 describe("таблицы новой базы", () => {
   it("версия таблиц записана: числа меняются — версия тоже", () => {
     expect(BASE_TABLES_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it("у каждой пропорции есть статус сверки и понятное пояснение", () => {
+    // Статус ставится на уровне типов: забыть его нельзя. Здесь проверяется
+    // второе — что у каждой пропорции сказано, что именно не сверено.
+    const entries = proportionEntries();
+    expect(entries.length).toBeGreaterThan(0);
+    for (const entry of entries) {
+      expect(["sveren", "provisional"], entry.key).toContain(entry.status);
+      expect(entry.note.length, entry.key).toBeGreaterThan(10);
+    }
+  });
+
+  it("пропорции, которые в построении не участвуют, помечены", () => {
+    // Число, которое лежит в таблице без дела, — ловушка: его правят, а
+    // чертёж не меняется. Такие числа обязаны быть видны в статусе.
+    const entries = proportionEntries();
+    const unused = ["lapelWidthMm", "elbowTaperShare"];
+    for (const key of unused) {
+      const entry = entries.find((item) => item.key === key);
+      expect(entry, key).toBeDefined();
+      expect(entry?.note, key).toContain("не участвует");
+    }
+  });
+});
+
+describe("кривые: точка по длине дуги", () => {
+  /**
+   * Доля длины дуги, на которой стоит точка параметра `t`.
+   *
+   * Считается той же дискретизацией, что и `bezierParameterAtShare`, поэтому
+   * проверка получается обратной: параметр, найденный по доле дуги, должен
+   * снова дать эту долю.
+   */
+  function arcShareAt(segment: Segment, t: number, steps = 64): number {
+    const points = bezierPoints(segment, steps);
+    const total = bezierLength(segment, steps);
+    if (total <= 0) return 0;
+    const exact = Math.min(steps - 1, Math.max(0, t * steps));
+    const index = Math.floor(exact);
+    const within = exact - index;
+    let sum = 0;
+    for (let i = 1; i <= index; i += 1) {
+      sum += distance(points[i - 1], points[i]);
+    }
+    sum += within * distance(points[index], points[index + 1]);
+    return sum / total;
+  }
+
+  it("точка на заданной доле дуги стоит именно на этой доле", () => {
+    const segment: Segment = {
+      kind: "bezier",
+      a: { x: 0, y: 0 },
+      c1: { x: 40, y: 80 },
+      c2: { x: 90, y: 90 },
+      b: { x: 130, y: 20 },
+      name: "test",
+    };
+    for (const share of [0.1, 0.25, 0.5, 0.75, 0.9]) {
+      const t = bezierParameterAtShare(segment, share);
+      expect(arcShareAt(segment, t), `доля ${share}`).toBeCloseTo(share, 3);
+    }
+  });
+
+  it("доля дуги и доля хорды — это разные места", () => {
+    // Если бы точку ставили по доле хорды, тест выше проходил бы и при
+    // неверном построении. На этой кривой разница видна.
+    const segment: Segment = {
+      kind: "bezier",
+      a: { x: 0, y: 0 },
+      c1: { x: 40, y: 80 },
+      c2: { x: 90, y: 90 },
+      b: { x: 130, y: 20 },
+      name: "test",
+    };
+    expect(arcShareAt(segment, 0.5)).not.toBeCloseTo(0.5, 2);
+  });
+
+  it("вырез воротника стоит на горловине и на нужной доле её дуги", () => {
+    const front = pieceOf(jacket.pieces, "Полочка");
+    const notch = front.lapelNotch;
+    if (!notch) throw new Error("У полочки нет выреза воротника.");
+    const neckline = front.outline.filter((segment) => segment.name === "neck-front");
+    expect(neckline.length).toBeGreaterThan(0);
+    // Точка лежит на кривой, а не на хорде.
+    const closest = closestPointOnPath(neckline, notch.point);
+    expect(closest.distance).toBeLessThanOrEqual(0.01);
+    // И стоит на доле дуги, которая указана в таблице.
+    expect(notch.share).toBeCloseTo(TORSO_TABLE.lapelNotchShare, 2);
   });
 });

@@ -16,6 +16,7 @@
 
 import type { Dart, Grain, Notch, Segment } from "@shveyka/core/pattern/contracts";
 import {
+  bezierLength,
   bezierParameterAtShare,
   curve,
   curveThrough,
@@ -101,6 +102,14 @@ export type DraftPiece = {
    * припуска нет — припуск идёт по талии и обрывается у рта вытачки.
    */
   allowanceOverrides?: Record<string, number>;
+  /**
+   * Вырез воротника: точка и её доля длины дуги горловины.
+   *
+   * Доля считается по геометрии построенной кривой, а не берётся из таблицы:
+   * так контролёр может проверить, что вырез стоит на нужной доле дуги, а не
+   * там, где получилось.
+   */
+  lapelNotch?: { point: P; share: number };
 };
 
 /** Опорные точки построения: к ним привязываются остальные детали. */
@@ -193,7 +202,8 @@ export function draftTorso(measures: TorsoMeasures, options: TorsoOptions): Tors
   const isBodice = Math.abs(hemY) < 0.5;
 
   // ── 3. Горизонтальная сетка ──────────────────────────────────────────────
-  const neckWidth = measures.neckMm / 4;
+  // Ширина горловины — доля обхвата шеи (в таблице, со статусом сверки).
+  const neckWidth = measures.neckMm * t.neckWidthShare;
   const shoulderRun = (drop: number) =>
     Math.sqrt(Math.max(0, measures.shoulderMm ** 2 - drop ** 2));
   const backTipX = neckWidth + shoulderRun(shoulderLineY - backTipY);
@@ -376,12 +386,24 @@ function necklineBezier(shoulder: P, center: P, style: TorsoOptions["neckline"])
 }
 
 /**
+ * Доля длины дуги кривой, на которой стоит точка разделения.
+ *
+ * Считается по геометрии: длина первой половины делится на длину всей
+ * кривой. Это и есть «доля дуги», на которой стоит вырез воротника, — и
+ * именно её проверяет контролёр.
+ */
+function arcShare(left: BezierSegment, right: BezierSegment): number {
+  const leftLength = bezierLength(left);
+  const total = leftLength + bezierLength(right);
+  return total > 0 ? leftLength / total : 0;
+}
+
+/**
  * Вытачка: рот на талии, вершина — под точкой груди.
  *
  * Имя ребра вытачки не начинается с «waist» намеренно: рот вытачки в талию
  * не входит, и контроль суммы по талии не должен его считать.
- */
-function buildDart(intakeMm: number, centerX: number, apexY: number, edgeName: string): Dart {
+ */ function buildDart(intakeMm: number, centerX: number, apexY: number, edgeName: string): Dart {
   const half = Math.max(0, intakeMm / 2);
   return {
     apex: { x: centerX, y: apexY },
@@ -414,8 +436,12 @@ function buildFrontPiece(
   // Вырез воротника — точка на горловине переда. Он стоит на кривой, а не на
   // хорде: на кривой это разные места, поэтому «середина» здесь не годится.
   const notchParameter = options.lapel ? bezierParameterAtShare(neckline, t.lapelNotchShare) : 1;
-  const [neckSide] = splitBezier(neckline, notchParameter);
+  const [neckSide, neckRest] = splitBezier(neckline, notchParameter);
   const notchPoint = options.lapel ? neckSide.b : landmarks.frontNeckCenter;
+  // Доля дуги горловины, на которой стоит вырез, — по геометрии построенной
+  // кривой. Именно её проверяет контролёр: вырез должен стоять там, где
+  // говорит таблица, а не там, где получилось.
+  const notchShare = options.lapel ? arcShare(neckSide, neckRest) : 0;
   // Контур идёт от выреза (или от центра переда) вверх, к боку шеи.
   const neckPath = reverseSegments([neckSide]);
 
@@ -480,6 +506,7 @@ function buildFrontPiece(
     neckline: neckPath,
     waistSegments,
     allowanceOverrides: dartAllowance(darts),
+    lapelNotch: options.lapel ? { point: notchPoint, share: notchShare } : undefined,
   };
 }
 

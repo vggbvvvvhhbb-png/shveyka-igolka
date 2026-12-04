@@ -18,6 +18,8 @@ import {
 import { pathSelfIntersects, pathTouchesItself } from "../geometry/offset";
 import { baseEdgeName } from "../geometry/split";
 import { buildPieceAllowance, hasAllowance } from "../export/svg";
+import { checkCurves, checkLapelNotch, checkNeckAngle } from "./geometry";
+import { checkProportionStatuses } from "./proportions";
 import { checkTrouserSeams } from "./trousers";
 
 /**
@@ -707,6 +709,14 @@ export function runQc(
     measurements?: Record<string, number>;
     /** Пределы мерок рецепта. */
     sizeLimits?: SizeLimits;
+    /**
+     * Режим выпуска.
+     *
+     * В обычном режиме несверенные пропорции — предупреждение: шить можно.
+     * В режиме выпуска то же самое — ошибка: до релиза пропорции либо сверяют,
+     * либо подтверждают макетом.
+     */
+    release?: boolean;
   }
 ): QcReport {
   const issues: QcIssue[] = [
@@ -716,6 +726,10 @@ export function runQc(
     ...checkNotches(pieces),
     ...checkDartLegs(pieces),
     ...checkAllowance(pieces),
+    ...checkCurves(pieces),
+    ...checkNeckAngle(pieces),
+    ...checkLapelNotch(pieces),
+    ...checkProportionStatuses(spec.garment, { release: context?.release ?? false }),
     ...checkSleeveEase(pieces, spec),
     ...checkPleatMath(pieces),
     ...checkHemMin(pieces, hipMm, spec.silhouette, spec.garment),
@@ -775,3 +789,15 @@ export function notchPoint(piece: PatternPiece, edge: string, t: number) {
   if (!segment) return undefined;
   return segmentPointAt(segment, t);
 }
+
+export {
+  CURVE_REQUIRED_EDGES,
+  LAPEL_NOTCH_SHARE_TOLERANCE,
+  LAPEL_NOTCH_TOLERANCE_MM,
+  NECK_ANGLE_MAX_DEG,
+  NECK_ANGLE_MIN_DEG,
+  checkCurves,
+  checkLapelNotch,
+  checkNeckAngle,
+} from "./geometry";
+export { checkProportionStatuses } from "./proportions";

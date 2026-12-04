@@ -38,7 +38,26 @@ export type BuildPatternInput = {
   version?: number;
   /** Переопределение прибавок и припуска. */
   options?: Partial<RecipeOptions>;
+  /**
+   * Режим выпуска: несверенные пропорции базы блокируют выгрузку.
+   *
+   * Если не задан — берётся из переменной окружения `SHVEYKA_RELEASE`.
+   */
+  release?: boolean;
 };
+
+/**
+ * Режим выпуска из переменной окружения.
+ *
+ * В релизе несверенные пропорции — ошибка, а не предупреждение: до выпуска
+ * каждую пропорцию нужно либо сверить с референсом, либо подтвердить макетом.
+ * В браузере переменной нет, поэтому обычная сборка выкройки ведёт себя как
+ * всегда.
+ */
+function releaseMode(): boolean {
+  if (typeof process === "undefined") return false;
+  return process.env.SHVEYKA_RELEASE === "1";
+}
 
 /**
  * Строит комплект деталей.
@@ -71,6 +90,7 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
   const qc = runQc(pieces, input.spec, expectedWaist, input.measurements.hip, {
     measurements: input.measurements,
     sizeLimits: recipe.sizeLimits,
+    release: input.release ?? releaseMode(),
   });
 
   return {

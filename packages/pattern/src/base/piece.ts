@@ -58,5 +58,6 @@ export function toPatternPiece(
     recipeRef: meta.recipeRef ?? null,
     material: meta.material,
     materialLabel: meta.materialLabel,
+    lapelNotch: draft.lapelNotch,
   };
 }

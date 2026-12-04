@@ -19,6 +19,25 @@ export {
   TORSO_TABLE,
   TROUSERS_TABLE,
 } from "./tables";
+export {
+  GARMENT_PROPORTION_GROUPS,
+  PROPORTION_GROUPS,
+  proportionEntries,
+  type ProportionEntry,
+  type ProportionGroup,
+  type ProportionGroupId,
+  type ProportionNote,
+  type ProportionStatus,
+  type ProportionStatusMap,
+} from "./tables";
+export {
+  FREESEWING_CARD,
+  SOURCE_CARDS,
+  sourceCard,
+  type LicenseCode,
+  type Redistribution,
+  type SourceCard,
+} from "./sources";
 export { curveThrough, distance, line, polylineLength, type P } from "./curves";
 export {
   draftTorso,

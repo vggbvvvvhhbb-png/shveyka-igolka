@@ -94,9 +94,10 @@ export function draftTrousers(measures: TrousersMeasures, options: TrousersOptio
   const hemY = -measures.frontLengthMm;
   const hipY = crotchPoint.y + t.hipAboveCrotchMm;
 
-  // Ширина штанины по колену и по низу.
+  // Ширина штанины по колену и по низу. Доля ширины по колену — из таблицы
+  // (со статусом сверки), чтобы число не жило в коде отдельно от данных.
   const hemWidth = measures.bottomWidthMm / 2;
-  const kneeWidth = Math.max(hemWidth + 15, thighWidth * 0.95);
+  const kneeWidth = Math.max(hemWidth + 15, thighWidth * t.kneeOfThigh);
   // Низ может быть шире колена (широкая штанина) — тогда низ не сужаем.
 
   // ── Кривые сиденья ───────────────────────────────────────────────────────
