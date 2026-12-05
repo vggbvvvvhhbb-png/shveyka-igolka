@@ -114,4 +114,34 @@ describe("сборка на форме поставщика", () => {
     });
     expect(pattern.qc.issues.some((item) => item.code === "INCOMPLETE_SET")).toBe(false);
   });
+
+  it("одинаковое имя надсечки на разных деталях не создаёт шов", async () => {
+    // У свитера надсечка «armholePitch» стоит и на переда, и на спинке, но
+    // сшиваются они с рукавом: шва между ними в изделии нет. Если выводить
+    // пары по совпадению имён, граф получает несуществующий интерфейс, а
+    // комплект макета — неверный порядок сборки.
+    const pattern = await buildSupplierPattern({
+      spec: spec("sven"),
+      measurements: REFERENCE_BODY,
+    });
+    const falseSeam = pattern.seams.find(
+      (seam) =>
+        (seam.edgeA.piece.endsWith("front") && seam.edgeB.piece.endsWith("back")) ||
+        (seam.edgeB.piece.endsWith("front") && seam.edgeA.piece.endsWith("back"))
+    );
+    expect(falseSeam).toBeUndefined();
+    expect(pattern.warnings.some((warning) => warning.includes("пары швов не выведены"))).toBe(
+      true
+    );
+  });
+
+  it("пара из таблицы соответствия даёт шов", async () => {
+    // У рубашки Brian имена надсечек на рукаве и на пройме не совпадают, поэтому
+    // пара задана таблицей соответствия — и по ней шов выводится.
+    const pattern = await buildSupplierPattern({
+      spec: spec("brian"),
+      measurements: REFERENCE_BODY,
+    });
+    expect(pattern.seams.length).toBeGreaterThan(0);
+  });
 });

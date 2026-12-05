@@ -901,10 +901,10 @@ function attachNotches(
   internalSegments: Segment[],
   pairNames: Map<string, string>,
   warnings: string[]
-): Array<{ pair: string; edge: string }> {
+): Array<{ pair: string; edge: string; paired: boolean }> {
   const edges = collectNamedEdges(piece.outline);
   const notches: Notch[] = [];
-  const notchPairs: Array<{ pair: string; edge: string }> = [];
+  const notchPairs: Array<{ pair: string; edge: string; paired: boolean }> = [];
   /** Метки на внутренних линиях: в шов не идут, в отчёт — идут. */
   const labels: string[] = [];
   /** Надсечки, которым не нашлось ребра: их имена и расстояния. */
@@ -938,9 +938,19 @@ function attachNotches(
       orphans.push({ name: snippet.name, distance: bestDistance });
       continue;
     }
-    const pair = pairNames.get(snippet.name) ?? snippet.name;
+    // Пара шва берётся только из таблицы соответствия.
+    //
+    // Одинаковое имя надсечки у двух деталей ещё не значит, что эти детали
+    // сшиваются: у FreeSewing «armholePitch» стоит и на переда, и на спинке,
+    // а сшиваются они с рукавом. Если пары выводить по совпадению имён, в
+    // графе появляется шов, которого в изделии нет: человек будет искать
+    // несуществующий шов, а комплект макета укажет ему неверный порядок сборки.
+    // Поэтому без записи в таблице пара не выводится вовсе — остаётся честный
+    // статус «интерфейсы не выведены».
+    const mapped = pairNames.get(snippet.name);
+    const pair = mapped ?? snippet.name;
     notches.push({ edge: bestEdge, t: bestShare, pair });
-    notchPairs.push({ pair, edge: bestEdge });
+    notchPairs.push({ pair, edge: bestEdge, paired: mapped !== undefined });
   }
 
   if (labels.length > 0) {
@@ -1245,6 +1255,9 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
           warnings
         );
         for (const pair of pairs) {
+          // Пара без записи в таблице соответствия швом не является: надсечка
+          // остаётся меткой на детали, но интерфейс из неё не выводится.
+          if (!pair.paired) continue;
           const entries = notchIndex.get(pair.pair) ?? [];
           entries.push({ pieceId: converted.piece.id, edge: pair.edge });
           notchIndex.set(pair.pair, entries);
@@ -1260,6 +1273,15 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
        * проверка парности без заявленной прибавки не проверяет ничего.
        */
       const seams: GeometryBundle["seams"] = [];
+      if (links.length === 0) {
+        // Таблицы соответствия для этой основы нет — значит, пары швов не
+        // выводятся вовсе. Это честный статус, а не пустой граф: порядок
+        // сборки по такой форме берётся из инструкции дизайна.
+        warnings.push(
+          `Основа «${program.templateId}»: пары швов не выведены — таблица соответствия ` +
+            `надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем`
+        );
+      }
       for (const [pair, entries] of notchIndex) {
         if (entries.length !== 2) {
           warnings.push(
