@@ -2,6 +2,7 @@ import type { DesignSpec, PatternSet, SeamInterface } from "@shveyka/core/patter
 import type { SupplierProgram } from "@shveyka/core/supplier/contract";
 import { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError } from "../build";
 import { runQc } from "../qc";
+import { fitAllowance } from "./allowance";
 import { createFreesewingAdapter } from "./freesewing";
 
 /**
@@ -76,26 +77,60 @@ export async function buildSupplierPattern(
 
   const bundle = adapter.compile(program, mapped);
 
+  // Припуск вменяем в деталь: на узких деталях чужой формы общий припуск не
+  // помещается, и запрещать выгрузку из-за этого — значит отдать файл, который
+  // нельзя вырезать. Припуск наш, значит и вменять его нам (см.
+  // `supplier/allowance.ts`).
+  const warnings = [...bundle.warnings];
+  const pieces = bundle.pieces.map((piece) => {
+    const fitted = fitAllowance(piece, program.seamAllowanceMm);
+    if (fitted.reduced) {
+      warnings.push(
+        `Деталь «${piece.name}»: припуск уменьшен с ${program.seamAllowanceMm} мм до ${fitted.mm} мм — ` +
+          `больший в эту деталь не помещается` +
+          (fitted.atFloor ? " (ниже 3 мм кроить нечем)" : "")
+      );
+    }
+    return fitted.piece;
+  });
+
   // Контроль — наш, но в области «corpus»: у нашей базы нет рецепта для
   // чужого шаблона, и проверять «есть ли клапан кармана» по нашему списку
   // деталей бессмысленно. Проверяется наша геометрия: замкнутость контура и
   // припуск на швы. Проверки по нашим соглашениям об именах рёбер объявляются
   // неприменимыми, а не «пройденными».
-  const qc = runQc(bundle.pieces, input.spec, undefined, undefined, {
+  const qc = runQc(pieces, input.spec, undefined, undefined, {
     measurements: input.measurements,
     scope: "corpus",
   });
+
+  // Комплектность по факту выхода (FS-8, CT-12): поставщик отдал деталь, а мы
+  // не смогли её прочитать — контур у таких деталей лежит не в пути `seam`, а
+  // собран из смысловых путей. Такое изделие неполно: сшить его нельзя, и
+  // молча отдать его — значит отдать брак.
+  const dropped = bundle.droppedParts ?? [];
+  if (dropped.length > 0) {
+    qc.issues.push({
+      level: "error",
+      code: "INCOMPLETE_SET",
+      human:
+        `Поставщик отдал детали, которые мы не смогли прочитать: ${dropped.join(", ")}. ` +
+        `Комплект неполон, и сшить такое изделие нельзя.`,
+      pieces: [],
+    });
+    qc.passed = false;
+  }
 
   return {
     id: input.id ?? "supplier",
     spec: input.spec,
     measurementSetId: "measurements",
-    pieces: bundle.pieces,
+    pieces,
     version: input.version ?? 1,
     qc,
     provenance: bundle.provenance,
     seams: bundle.seams,
-    warnings: bundle.warnings,
+    warnings,
     achievedOptions: bundle.achievedOptions,
   };
 }

@@ -91,4 +91,27 @@ describe("сборка на форме поставщика", () => {
       buildSupplierPattern({ spec: alien, measurements: REFERENCE_BODY })
     ).rejects.toThrow(/не подключён/);
   });
+
+  it("неполный комплект поставщика не выдаётся", async () => {
+    // У Sarah контур собран из смысловых путей, а не из `seam`/`outline`, и мы
+    // такие детали не читаем. Отдавать изделие без них нельзя: сшить его не
+    // получится, а ошибка должна быть видна до выгрузки.
+    const pattern = await buildSupplierPattern({
+      spec: spec("sarah"),
+      measurements: REFERENCE_BODY,
+    });
+    const issue = pattern.qc.issues.find((item) => item.code === "INCOMPLETE_SET");
+    expect(issue).toBeDefined();
+    expect(issue?.level).toBe("error");
+    expect(issue?.human).toContain("sarah.front");
+    expect(pattern.qc.passed).toBe(false);
+  });
+
+  it("полный комплект поставщика проходит контроль", async () => {
+    const pattern = await buildSupplierPattern({
+      spec: spec("toni"),
+      measurements: REFERENCE_BODY,
+    });
+    expect(pattern.qc.issues.some((item) => item.code === "INCOMPLETE_SET")).toBe(false);
+  });
 });

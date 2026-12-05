@@ -28,11 +28,15 @@ import { repoRoot, readRegistry } from "../registry/paths";
  */
 
 /**
- * Ловушки FreeSewing: §4.1, сквозная нумерация FS-1…FS-19.
+ * Ловушки FreeSewing: §4.1, сквозная нумерация FS-1…FS-20.
  *
  * FS-19 найдена измерением в итерации 2, часть 3: путь шва поставщика может
  * закрываться отрезком нулевой длины, и вырожденное ребро ломает построение
  * припуска.
+ *
+ * FS-20 найдена измерением в итерации 2, часть 4: не у каждого шаблона
+ * контур детали лежит в одном пути — у части шаблонов нет ни `seam`, ни
+ * `outline`, и деталь теряется по дороге.
  */
 export const FREESEWING_TRAP_IDS = [
   "FS-1",
@@ -54,6 +58,7 @@ export const FREESEWING_TRAP_IDS = [
   "FS-17",
   "FS-18",
   "FS-19",
+  "FS-20",
 ] as const;
 
 export type FreesewingTrapId = (typeof FREESEWING_TRAP_IDS)[number];
