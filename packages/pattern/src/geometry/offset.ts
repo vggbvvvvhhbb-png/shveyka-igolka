@@ -9,6 +9,7 @@ import {
   gridCross,
   gridIntersectLines,
   gridPointOnSegment,
+  gridPointOnSegmentWithMargin,
   gridSegmentsProperlyCross,
   gridSnap,
   toGrid,
@@ -604,7 +605,7 @@ function findPrimitiveWithPoint(
   for (let i = from; i >= 0; i -= 1) {
     const primitive = primitives[i];
     if (primitive.kind !== "line") continue;
-    if (!gridPointOnSegment(primitive.a, primitive.b, point)) continue;
+    if (!gridPointOnSegmentWithMargin(primitive.a, primitive.b, point)) continue;
     return i;
   }
   return -1;
@@ -898,6 +899,11 @@ function ownersAreNeighbours(first: number, second: number, count: number): bool
  * Допуск здесь физический (0,05 мм), а не единица сетки: округление оставляет
  * на контуре микроперепады в доли миллиметра, и они не наложение. Считать их
  * наложением — значит ругаться на собственную погрешность.
+ *
+ * Точка считается лежащей на отрезке строго — между его концами. Допуск за
+ * концами (один процент длины) здесь недопустим: у длинного ребра это
+ * сантиметры, и наложением объявился бы соседний кусок того же контура —
+ * например, прямая, разбитая на части после развёртки кривой.
  */
 function segmentsTouch(a1: GridPoint, a2: GridPoint, b1: GridPoint, b2: GridPoint): boolean {
   if (gridSegmentsProperlyCross(a1, a2, b1, b2)) return true;
