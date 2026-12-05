@@ -13,6 +13,13 @@ import { CapabilityMatrixSchema, canonicalSettingsDigest } from "@shveyka/core/s
 import { mapMeasurementsToFreesewing } from "@shveyka/core/supplier/measure-map";
 import { readRegistry } from "@shveyka/core/registry/registry";
 import type { Notch, PatternPiece, Point, Segment } from "@shveyka/core/pattern/contracts";
+import {
+  distanceToSegment,
+  flattenSegment,
+  projectOnSegment,
+  segmentLength,
+} from "../geometry/path";
+import { nearestSegmentDistance, translateEdgeNames, type SupplierNamedPath } from "./edges";
 
 /**
  * Адаптер FreeSewing — первый поставщик формы (§2.2, §16.3).
@@ -263,6 +270,32 @@ function supplierCard(): { version: string | null; digest: string | null } | und
 /** Допуск совпадения точек, миллиметры. */
 const POINT_TOLERANCE_MM = 0.05;
 
+/**
+ * Допуск, в котором надсечка считается лежащей на ребре, миллиметры.
+ *
+ * Надсечка у поставщика может стоять чуть в стороне от контура: у FreeSewing
+ * она рисуется короткой чертой от точки, и сама точка прижата к линии шва.
+ * Полмиллиметра — щедро, но меньше расстояния до любой соседней линии: иначе
+ * метка на внутренней линии приклеилась бы к ребру.
+ */
+const NOTCH_ON_EDGE_TOLERANCE_MM = 0.5;
+
+/**
+ * Расстояние от точки до контура детали.
+ *
+ * Считается точно, до самой кривой: грубая оценка «по хорде» на длинной
+ * стороне расходилась с истиной на миллиметры, и надсечка на контуре
+ * объявлялась лежащей в стороне от него.
+ */
+function nearestContourDistance(segments: Segment[], point: Point): number {
+  let best = Number.POSITIVE_INFINITY;
+  for (const segment of segments) {
+    const delta = distanceToSegment(segment, point);
+    if (delta < best) best = delta;
+  }
+  return best;
+}
+
 /** Точки пути в порядке обхода. */
 function pathPoints(path: FsPath): FsPoint[] {
   const points: FsPoint[] = [];
@@ -337,95 +370,19 @@ function segmentEnd(segment: Segment): Point {
   return segment.b;
 }
 
-/** Расстояние от точки до отрезка. */
-function distanceToSegment(point: Point, a: Point, b: Point): number {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const lengthSq = dx * dx + dy * dy;
-  if (lengthSq === 0) return distance(point, a);
-  let t = ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSq;
-  t = Math.min(Math.max(t, 0), 1);
-  return distance(point, { x: a.x + t * dx, y: a.y + t * dy });
-}
-
 /**
- * Промежуточные точки кривой.
+ * Построительные пути поставщика — ребрами не считаются.
  *
- * Шаг выбран плотным: по этим точкам ищется положение надсечки, и при
- * редкой сетке расстояние до «ближайшей точки» оказывается в несколько
- * миллиметров — надсечка уходит с ребра, и шов не находится.
+ * У FreeSewing рядом с настоящими рёбрами лежат служебные пути: линия разреза
+ * (`pathToSplit`) и её половины (`split1`, `split2`). Они лежат на контуре и
+ * по геометрии от ребра не отличаются — отличаются только именем.
+ *
+ * Проверено измерением (FreeSewing 4.10.2, 05.12.2026, эталоное тело): линия
+ * разреза перекрывает контур детали на 52 % — это пересечение, а не ребро.
+ * Если считать её ребром, в отчёте появляется ребро с бессмысленным именем и
+ * ложная долевая на нём.
  */
-function segmentSamples(segment: Segment, steps = 160): Point[] {
-  if (segment.kind === "line") return [segment.a, segment.b];
-  if (segment.kind === "bezier") {
-    const out: Point[] = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const u = 1 - t;
-      out.push({
-        x:
-          u * u * u * segment.a.x +
-          3 * u * u * t * segment.c1.x +
-          3 * u * t * t * segment.c2.x +
-          t * t * t * segment.b.x,
-        y:
-          u * u * u * segment.a.y +
-          3 * u * u * t * segment.c1.y +
-          3 * u * t * t * segment.c2.y +
-          t * t * t * segment.b.y,
-      });
-    }
-    return out;
-  }
-  const out: Point[] = [];
-  const stepsArc = Math.max(8, Math.ceil((Math.abs(segment.to - segment.from) / Math.PI) * 60));
-  for (let i = 0; i <= stepsArc; i++) {
-    const angle = segment.from + ((segment.to - segment.from) * i) / stepsArc;
-    out.push({
-      x: segment.center.x + segment.r * Math.cos(angle),
-      y: segment.center.y + segment.r * Math.sin(angle),
-    });
-  }
-  return out;
-}
-
-/** Точки и длины рёбер контура: по имени ребра — ломаная с накопленной длиной. */
-function edgePolylines(
-  segments: Segment[]
-): Map<string, { points: Point[]; cumulative: number[] }> {
-  const map = new Map<string, { points: Point[]; cumulative: number[] }>();
-  for (const segment of segments) {
-    if (!segment.name) continue;
-    const samples = segmentSamples(segment);
-    const entry = map.get(segment.name) ?? { points: [], cumulative: [] };
-    const startIndex = entry.points.length === 0 ? 0 : 1;
-    for (let i = startIndex; i < samples.length; i++) {
-      const previous = entry.points[entry.points.length - 1];
-      const walked = previous
-        ? entry.cumulative[entry.cumulative.length - 1] + distance(previous, samples[i])
-        : 0;
-      entry.points.push(samples[i]);
-      entry.cumulative.push(walked);
-    }
-    map.set(segment.name, entry);
-  }
-  return map;
-}
-
-/** Название ребра в нашем словаре по названию у поставщика. */
-const EDGE_NAME_MAP: Record<string, string> = {
-  waist: "waist",
-  frontArmhole: "armhole-front",
-  backArmhole: "armhole-back",
-  sleevecap: "sleeveCap",
-  frontCollar: "neck-front",
-  backCollar: "neck-back",
-};
-
-/** Имя ребра в нашем словаре: переводим известные, остальные оставляем как есть. */
-function ourEdgeName(supplierName: string): string {
-  return EDGE_NAME_MAP[supplierName] ?? supplierName;
-}
+const FREESEWING_CONSTRUCTION_PATHS = ["pathToSplit", "split1", "split2"] as const;
 
 /** Имя детали в нашем словаре классов. */
 function pieceClassFor(supplierPartName: string): PatternPiece["pieceClass"] | undefined {
@@ -486,11 +443,128 @@ function pieceName(supplierPartName: string): string {
   return table[tail] ?? tail;
 }
 
+/** Именованное ребро детали: его сегменты и длины. */
+type NamedEdge = {
+  /** Имя ребра в нашем словаре. */
+  name: string;
+  /** Сегменты ребра — по порядку обхода. */
+  segments: Segment[];
+  /** Длина каждого сегмента. */
+  lengths: number[];
+  /** Суммарная длина ребра. */
+  total: number;
+};
+
+/**
+ * Именованные рёбра детали.
+ *
+ * Ребро — это один или несколько сегментов с одинаковым именем: у поставщика
+ * длинная сторона может состоять из нескольких отрезков. Надсечка привязывается
+ * к ребру целиком, поэтому доли считаются от начала ребра, а не от начала
+ * сегмента.
+ */
+function collectNamedEdges(segments: Segment[]): NamedEdge[] {
+  const map = new Map<string, NamedEdge>();
+  for (const segment of segments) {
+    if (!segment.name) continue;
+    const edge = map.get(segment.name) ?? {
+      name: segment.name,
+      segments: [],
+      lengths: [],
+      total: 0,
+    };
+    const length = segmentLength(segment);
+    edge.segments.push(segment);
+    edge.lengths.push(length);
+    edge.total += length;
+    map.set(segment.name, edge);
+  }
+  return [...map.values()];
+}
+
+/**
+ * Длина дуги от начала сегмента до точки на нём.
+ *
+ * Для прямой — точное произведение; для кривой — по развёрнутой ломаной:
+ * ошибка на порядок допуска сериализации, а не миллиметры.
+ */
+function arcLengthAt(segment: Segment, point: Point): number {
+  if (segment.kind === "line") {
+    const length = segmentLength(segment);
+    return length * projectOnSegment(segment, point).t;
+  }
+  const flat = flattenSegment(segment, 0.02);
+  let walked = 0;
+  let best = Number.POSITIVE_INFINITY;
+  let bestLength = 0;
+  for (let i = 0; i < flat.length; i++) {
+    if (i > 0) walked += Math.hypot(flat[i].x - flat[i - 1].x, flat[i].y - flat[i - 1].y);
+    const delta = Math.hypot(flat[i].x - point.x, flat[i].y - point.y);
+    if (delta < best) {
+      best = delta;
+      bestLength = walked;
+    }
+  }
+  return bestLength;
+}
+
+/**
+ * Где на ребре лежит точка: доля длины ребра и расстояние до него.
+ */
+function shareOnEdge(edge: NamedEdge, point: Point): { share: number; distance: number } {
+  let best = { distance: Number.POSITIVE_INFINITY, share: 0 };
+  let before = 0;
+  for (let i = 0; i < edge.segments.length; i++) {
+    const projection = projectOnSegment(edge.segments[i], point);
+    if (projection.distance < best.distance) {
+      best = {
+        distance: projection.distance,
+        share:
+          edge.total > 0
+            ? (before + arcLengthAt(edge.segments[i], projection.point)) / edge.total
+            : 0,
+      };
+    }
+    before += edge.lengths[i];
+  }
+  return best;
+}
+
+/**
+ * Именованные пути детали — кандидаты в рёбра контура.
+ *
+ * У поставщика контур собран одним путём `seam`, а смысловые пути лежат
+ * рядом отдельными объектами. Имена рёбер даются по геометрии: путь,
+ * закрывающий сегмент контура, называет его (см. `supplier/edges.ts`).
+ */
+function collectNamedPaths(paths: Record<string, FsPath>): SupplierNamedPath[] {
+  const named: SupplierNamedPath[] = [];
+  for (const [pathName, path] of Object.entries(paths)) {
+    if (pathName === "seam" || pathName === "saBase" || pathName === "sa") continue;
+    if (pathName.startsWith("__macro_")) continue;
+    const pathSegments = opsToSegments(path);
+    if (pathSegments.length === 0) continue;
+    named.push({ name: pathName, segments: pathSegments });
+  }
+  return named;
+}
+
 /** Деталь, собранная из данных FreeSewing. */
 type ConvertedPiece = {
+  /** Имя детали у поставщика: «brian.front». */
+  partName: string;
   piece: PatternPiece;
-  /** Пары надсечек, через которые выводится граф швов. */
-  notchPairs: Array<{ pair: string; edge: string }>;
+  /** Надсечки поставщика: привязываются к рёбрам после наследования имён. */
+  notchSnippets: NotchSnippet[];
+  /**
+   * Внутренние линии детали — полной геометрией.
+   *
+   * В контракте детали внутренние линии хранятся отрезком (начало, конец),
+   * а у поставщика они бывают кривыми: обтачка кармана — дуга. Для ответа на
+   * вопрос «лежит ли надсечка на внутренней линии» нужна настоящая кривая,
+   * иначе расстояние считается до хорды и метка не узнаётся.
+   */
+  internalSegments: Segment[];
 };
 
 /**
@@ -512,8 +586,7 @@ function convertPart(
   supplierPartName: string,
   data: FsPartData,
   seamAllowanceMm: number,
-  warnings: string[],
-  pairNames: Map<string, string>
+  warnings: string[]
 ): ConvertedPiece | null {
   const paths = data.paths ?? {};
   const seamPath = paths["seam"];
@@ -522,7 +595,7 @@ function convertPart(
     return null;
   }
 
-  const segments = opsToSegments(seamPath);
+  let segments = opsToSegments(seamPath);
   if (segments.length === 0) {
     warnings.push(`Деталь «${supplierPartName}»: линия шва пуста — деталь пропущена`);
     return null;
@@ -542,66 +615,35 @@ function convertPart(
     );
   }
 
-  // Вершины контура: начало и концы сегментов.
-  const vertices: Point[] = [];
-  for (const segment of segments) vertices.push(segmentStart(segment));
-  vertices.push(segmentEnd(segments[segments.length - 1]));
-
-  /** Имя ребра по индексу вершины. */
-  const findVertex = (point: Point): number =>
-    vertices.findIndex((v) => distance(v, point) <= POINT_TOLERANCE_MM);
-
   const internalLines: Array<{ from: Point; to: Point; kind?: string }> = [];
+  /** Внутренние линии полной геометрией: нужны, чтобы отличить метку от шовного знака. */
+  const internalPathSegments: Segment[] = [];
   const foldPaths: FsPath[] = [];
   const grainPaths: FsPath[] = [];
 
+  // Служебные пути (долевая, линия сгиба) — отдельно от рёбер.
   for (const [pathName, path] of Object.entries(paths)) {
-    if (pathName === "seam" || pathName === "saBase" || pathName === "sa") continue;
-    if (pathName.startsWith("__macro_grainline")) {
-      grainPaths.push(path);
-      continue;
-    }
-    if (pathName.startsWith("__macro_cutonfold")) {
-      foldPaths.push(path);
-      continue;
-    }
-    if (pathName.startsWith("__macro_")) continue;
+    if (pathName.startsWith("__macro_grainline")) grainPaths.push(path);
+    else if (pathName.startsWith("__macro_cutonfold")) foldPaths.push(path);
+  }
 
-    const points = pathPoints(path);
-    if (points.length < 2) continue;
-    const from = points[0];
-    const to = points[points.length - 1];
+  const namedPaths = collectNamedPaths(paths);
 
-    const fromIndex = findVertex(from);
-    const toIndex = findVertex(to);
-    if (fromIndex >= 0 && toIndex >= 0 && fromIndex !== toIndex) {
-      // Путь совпадает с участком контура: это имя ребра.
-      //
-      // Сегмент i идёт от вершины i к вершине i+1, поэтому путь от вершины
-      // `from` до вершины `to` закрывает сегменты from…to-1 по кругу. Сдвиг на
-      // одно ребро здесь означал бы, что имя достаётся не тому участку, а
-      // надсечки на нём перестают находиться.
-      const name = ourEdgeName(pathName);
-      const count = segments.length;
-      let index = fromIndex;
-      for (let step = 0; step < count; step++) {
-        const segment = segments[index];
-        if (!segment.name) segment.name = name;
-        index = (index + 1) % count;
-        if (index === toIndex) break;
-      }
-      continue;
-    }
+  const translation = translateEdgeNames(segments, namedPaths, {
+    ignore: FREESEWING_CONSTRUCTION_PATHS,
+  });
+  segments = translation.outline;
 
-    // Внутренняя линия: концы лежат на контуре, но не в вершинах.
-    const onContour = (point: Point): boolean =>
-      segments.some(
-        (segment) =>
-          distanceToSegment(point, segmentStart(segment), segmentEnd(segment)) <= POINT_TOLERANCE_MM
-      );
-    if (onContour(from) && onContour(to)) {
-      internalLines.push({ from, to, kind: pathName });
-    }
+  // Внутренние линии детали: линия груди, линия талии. Они не часть контура,
+  // но по ним считается долевая и они нужны человеку.
+  for (const path of namedPaths) {
+    if (!translation.internal.includes(path.name)) continue;
+    internalLines.push({
+      from: segmentStart(path.segments[0]),
+      to: segmentEnd(path.segments[path.segments.length - 1]),
+      kind: path.name,
+    });
+    internalPathSegments.push(...path.segments);
   }
 
   // Долевая: макрос, если он есть, иначе — перпендикуляр к линии талии.
@@ -650,38 +692,16 @@ function convertPart(
     foldLine = { from: foldPoints[0], to: foldPoints[foldPoints.length - 1] };
   }
 
-  // Надсечки: сниппеты с def «notch».
-  const polylines = edgePolylines(segments);
-  const notches: Notch[] = [];
-  const notchPairs: Array<{ pair: string; edge: string }> = [];
+  // Надсечки поставщика собираем отдельно: привязать их к ребру можно
+  // только после того, как итоговые имена рёбер известны, — а они становятся
+  // известны после наследования имён (см. `inheritEdgeNames`).
+  const notchSnippets: NotchSnippet[] = [];
   for (const [snippetName, snippet] of Object.entries(data.snippets ?? {})) {
     // У поставщика два вида надсечек: «notch» и «bnotch» (задний шов
     // переда). Оба — надсечки, и обе надо перенести.
     if (snippet.def !== "notch" && snippet.def !== "bnotch") continue;
     if (!snippet.anchor) continue;
-    let bestEdge: string | null = null;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    let bestShare = 0;
-    for (const [edgeName, polyline] of polylines) {
-      const total = polyline.cumulative[polyline.cumulative.length - 1] ?? 0;
-      if (total <= 0) continue;
-      for (let i = 0; i < polyline.points.length; i++) {
-        const delta = distance(polyline.points[i], snippet.anchor);
-        if (delta < bestDistance) {
-          bestDistance = delta;
-          bestEdge = edgeName;
-          bestShare = polyline.cumulative[i] / total;
-        }
-      }
-    }
-    if (!bestEdge || bestDistance > 1) {
-      warnings.push(
-        `Деталь «${supplierPartName}»: надсечка «${snippetName}» не нашла ребро (ближе ${bestDistance.toFixed(2)} мм) — пропущена`
-      );
-      continue;
-    }
-    notches.push({ edge: bestEdge, t: bestShare, pair: pairNames.get(snippetName) ?? snippetName });
-    notchPairs.push({ pair: pairNames.get(snippetName) ?? snippetName, edge: bestEdge });
+    notchSnippets.push({ name: snippetName, anchor: snippet.anchor });
   }
 
   const piece: PatternPiece = {
@@ -690,7 +710,7 @@ function convertPart(
     outline: segments,
     seamAllowance: { mm: seamAllowanceMm },
     grain,
-    notches,
+    notches: [],
     darts: [],
     cutCount: 1,
     onFold: Boolean(foldLine),
@@ -701,7 +721,133 @@ function convertPart(
     ...(pieceClassFor(supplierPartName) ? { pieceClass: pieceClassFor(supplierPartName) } : {}),
   };
 
-  return { piece, notchPairs };
+  return {
+    partName: supplierPartName,
+    piece,
+    notchSnippets,
+    internalSegments: internalPathSegments,
+  };
+}
+
+/**
+ * Надсечка поставщика: имя сниппета и точка на детали.
+ */
+type NotchSnippet = {
+  /** Имя сниппета: «armholePitch-notch». */
+  name: string;
+  /** Точка, к которой надсечка привязана. */
+  anchor: Point;
+};
+
+/**
+ * Привязка надсечек к рёбрам детали.
+ *
+ * Разделение смыслов:
+ *
+ * — надсечка на контуре — шовный знак: она привязывается к именованному
+ *   ребру и попадает в граф швов;
+ * — надсечка на внутренней линии — метка (обтачка кармана, линия расклада
+ *   кармана): шовным знаком она не является, и в граф швов не попадает.
+ *   Если принять её за шовный знак, в графе появится интерфейс, которого на
+ *   изделии нет, и человек будет искать несуществующий шов.
+ */
+function attachNotches(
+  piece: PatternPiece,
+  snippets: NotchSnippet[],
+  internalSegments: Segment[],
+  pairNames: Map<string, string>,
+  warnings: string[]
+): Array<{ pair: string; edge: string }> {
+  const edges = collectNamedEdges(piece.outline);
+  const notches: Notch[] = [];
+  const notchPairs: Array<{ pair: string; edge: string }> = [];
+  /** Метки на внутренних линиях: в шов не идут, в отчёт — идут. */
+  const labels: string[] = [];
+  /** Надсечки, которым не нашлось ребра: их имена и расстояния. */
+  const orphans: Array<{ name: string; distance: number }> = [];
+
+  for (const snippet of snippets) {
+    const anchor = snippet.anchor;
+
+    // Сначала смотрим, не метка ли это: точка на внутренней линии детали.
+    const toContour = nearestContourDistance(piece.outline, anchor);
+    const toInternal = nearestSegmentDistance(internalSegments, anchor);
+    if (toInternal <= NOTCH_ON_EDGE_TOLERANCE_MM && toContour > NOTCH_ON_EDGE_TOLERANCE_MM) {
+      labels.push(snippet.name);
+      continue;
+    }
+
+    // Ищем ближайшее именованное ребро: надсечка привязывается к ребру по
+    // имени, а не по номеру сегмента.
+    let bestEdge: string | null = null;
+    let bestDistance = Number.POSITIVE_INFINITY;
+    let bestShare = 0;
+    for (const edge of edges) {
+      const found = shareOnEdge(edge, anchor);
+      if (found.distance < bestDistance) {
+        bestDistance = found.distance;
+        bestEdge = edge.name;
+        bestShare = found.share;
+      }
+    }
+    if (!bestEdge || bestDistance > NOTCH_ON_EDGE_TOLERANCE_MM) {
+      orphans.push({ name: snippet.name, distance: bestDistance });
+      continue;
+    }
+    const pair = pairNames.get(snippet.name) ?? snippet.name;
+    notches.push({ edge: bestEdge, t: bestShare, pair });
+    notchPairs.push({ pair, edge: bestEdge });
+  }
+
+  if (labels.length > 0) {
+    warnings.push(
+      `Деталь «${piece.name}»: меток на внутренних линиях ${labels.length} ` +
+        `(${labels.join(", ")}) — шовными знаками не считаются`
+    );
+  }
+  if (orphans.length > 0) {
+    // Одно сообщение на деталь, а не по одному на надсечку: иначе отчёт
+    // превращается в список, где не видно главного — что часть надсечек
+    // выпала из-за отсутствия имён у рёбер.
+    const named = edges.length > 0;
+    const nearest = named ? Math.min(...orphans.map((orphan) => orphan.distance)) : null;
+    warnings.push(
+      `Деталь «${piece.name}»: надсечек без ребра ${orphans.length} ` +
+        `(${orphans.map((orphan) => orphan.name).join(", ")}) — ` +
+        (named
+          ? `ближайшее ребро в ${nearest?.toFixed(1)} мм, рёбра детали без смысловых имён`
+          : "у детали нет ни одного ребра с смысловым именем")
+    );
+  }
+
+  piece.notches = notches;
+  return notchPairs;
+}
+
+/**
+ * Наследование имён рёбер: готовая деталь против базовой.
+ *
+ * FreeSewing собирает сложные детали из базовых: жакет — это переработанная
+ * рубашка. Если ребро готовой детали геометрически совпадает с именованным
+ * ребром базы, имя наследуется — по геометрии, а не по догадке.
+ *
+ * Имена берутся из всех деталей набора, включая скрытые: скрытые детали —
+ * это база, и смысловые имена («пройма переда», «горловина переда») лежат
+ * именно в ней. Видимые детали набора — это уже переработанные версии, и
+ * собственных имён у них почти нет.
+ *
+ * Проверено измерением на FreeSewing 4.10.2 (05.12.2026): пройма спинки
+ * жакета совпадает с проймой базовой рубашки на 100 %, а перед жакета — уже
+ * переработан (вытачка и подрезка бока), и имя не наследуется: совпадения
+ * нет даже частичного.
+ */
+function inheritEdgeNames(pieces: PatternPiece[], candidates: SupplierNamedPath[]): void {
+  if (candidates.length === 0) return;
+  for (const piece of pieces) {
+    if (piece.outline.every((segment) => segment.name)) continue;
+    const translation = translateEdgeNames(piece.outline, candidates, { onlyUnnamed: true });
+    piece.outline = translation.outline;
+  }
 }
 
 // ============================================================================
@@ -883,6 +1029,8 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
 
       const setParts: Record<string, FsPartData> = drafted.parts?.[0] ?? {};
       const pieces: PatternPiece[] = [];
+      /** Собранные детали: их надсечки привязываются после наследования имён. */
+      const convertedParts: ConvertedPiece[] = [];
       /** Индекс надсечек по смысловой паре шва: пара → детали и рёбра. */
       const notchIndex = new Map<string, Array<{ pieceId: string; edge: string }>>();
       const links = FREESEWING_NOTCH_CORRESPONDENCE[program.templateId] ?? [];
@@ -910,13 +1058,42 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
           partName,
           partData,
           program.seamAllowanceMm,
-          warnings,
-          pairNamesFor(partName)
+          warnings
         );
         if (!converted) continue;
         converted.piece.pieceNumber = pieces.length + 1;
         pieces.push(converted.piece);
-        for (const pair of converted.notchPairs) {
+        convertedParts.push(converted);
+      }
+
+      // Наследование имён рёбер: готовая деталь против базовой (см.
+      // `inheritEdgeNames`). После этого известны итоговые имена рёбер, и
+      // только теперь надсечки можно привязать к ребру по имени.
+      const inherited: SupplierNamedPath[] = [];
+      for (const [, partData] of Object.entries(setParts)) {
+        const seamPath = partData.paths?.["seam"];
+        if (!seamPath) continue;
+        const own = opsToSegments(seamPath);
+        if (own.length === 0) continue;
+        const translation = translateEdgeNames(own, collectNamedPaths(partData.paths ?? {}), {
+          ignore: FREESEWING_CONSTRUCTION_PATHS,
+        });
+        for (const segment of translation.outline) {
+          if (!segment.name) continue;
+          inherited.push({ name: segment.name, ourName: segment.name, segments: [segment] });
+        }
+      }
+      inheritEdgeNames(pieces, inherited);
+
+      for (const converted of convertedParts) {
+        const pairs = attachNotches(
+          converted.piece,
+          converted.notchSnippets,
+          converted.internalSegments,
+          pairNamesFor(converted.partName),
+          warnings
+        );
+        for (const pair of pairs) {
           const entries = notchIndex.get(pair.pair) ?? [];
           entries.push({ pieceId: converted.piece.id, edge: pair.edge });
           notchIndex.set(pair.pair, entries);

@@ -729,6 +729,103 @@ export function closestPointOnSegment(
 }
 
 /**
+ * Проекция точки на сегмент — точно.
+ *
+ * Отдельная функция, потому что `closestPointOnSegment` для кривой ищет
+ * минимум перебором по 64 шагам: на длинной кривой (380 мм) шаг выходит
+ * около 6 мм, и расстояние определяется с ошибкой в миллиметры. Для ответа
+ * на вопрос «лежит ли эта точка на этом ребре» такая ошибка недопустима:
+ * внутренняя линия детали от контура отстоит на доли миллиметра, и грубый
+ * ответ «не лежит» отбрасывал бы её вместе с построительной геометрией.
+ *
+ * Здесь кривая ищется перебором по 64 шагам с последующим уточнением
+ * тернарным поиском — точность порядка 1e-9 по параметру.
+ */
+export function projectOnSegment(
+  segment: Segment,
+  target: Point
+): { point: Point; distance: number; t: number } {
+  if (segment.kind === "line") {
+    const dx = segment.b.x - segment.a.x;
+    const dy = segment.b.y - segment.a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) {
+      return {
+        point: segment.a,
+        distance: Math.hypot(target.x - segment.a.x, target.y - segment.a.y),
+        t: 0,
+      };
+    }
+    const raw = ((target.x - segment.a.x) * dx + (target.y - segment.a.y) * dy) / lengthSquared;
+    const t = Math.min(1, Math.max(0, raw));
+    const point = { x: segment.a.x + dx * t, y: segment.a.y + dy * t };
+    return { point, distance: Math.hypot(point.x - target.x, point.y - target.y), t };
+  }
+
+  if (segment.kind === "arc") {
+    const sweep = arcSweep(segment);
+    const dx = target.x - segment.center.x;
+    const dy = target.y - segment.center.y;
+    if (dx === 0 && dy === 0) {
+      const start = segmentPointAt(segment, 0);
+      return { point: start, distance: segment.r, t: 0 };
+    }
+    let diff = Math.atan2(dy, dx) - segment.from;
+    if (sweep >= 0) {
+      while (diff < 0) diff += Math.PI * 2;
+      while (diff > Math.PI * 2) diff -= Math.PI * 2;
+    } else {
+      while (diff > 0) diff -= Math.PI * 2;
+      while (diff < -Math.PI * 2) diff += Math.PI * 2;
+    }
+    const t = sweep === 0 ? 0 : Math.min(1, Math.max(0, diff / sweep));
+    const point = segmentPointAt(segment, t);
+    return { point, distance: Math.hypot(point.x - target.x, point.y - target.y), t };
+  }
+
+  // Кривая: грубый перебор, затем уточнение тернарным поиском вокруг лучшего
+  // параметра — так же, как в `segmentTAtPoint`.
+  const steps = 64;
+  let bestT = 0;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const point = segmentPointAt(segment, t);
+    const delta = Math.hypot(point.x - target.x, point.y - target.y);
+    if (delta < bestDistance) {
+      bestDistance = delta;
+      bestT = t;
+    }
+  }
+  let low = Math.max(0, bestT - 1 / steps);
+  let high = Math.min(1, bestT + 1 / steps);
+  for (let i = 0; i < 30; i += 1) {
+    const middle = (low + high) / 2;
+    const left = (low + middle) / 2;
+    const right = (middle + high) / 2;
+    const leftPoint = segmentPointAt(segment, left);
+    const rightPoint = segmentPointAt(segment, right);
+    const leftDistance = Math.hypot(leftPoint.x - target.x, leftPoint.y - target.y);
+    const rightDistance = Math.hypot(rightPoint.x - target.x, rightPoint.y - target.y);
+    if (leftDistance < rightDistance) high = middle;
+    else low = middle;
+  }
+  const t = (low + high) / 2;
+  const point = segmentPointAt(segment, t);
+  return { point, distance: Math.hypot(point.x - target.x, point.y - target.y), t };
+}
+
+/**
+ * Расстояние от точки до сегмента — точно.
+ *
+ * См. `projectOnSegment`: разница только в том, что здесь не нужен сам
+ * параметр и сама точка проекции.
+ */
+export function distanceToSegment(segment: Segment, target: Point): number {
+  return projectOnSegment(segment, target).distance;
+}
+
+/**
  * Сегмент по имени ребра.
  *
  * Имя ребра нужно, чтобы привязать надсечку к конкретному шву: у надсечки
