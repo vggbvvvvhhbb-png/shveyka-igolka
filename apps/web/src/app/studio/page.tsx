@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { PageShell } from "@/components/ui";
+import { href } from "@shveyka/core";
+import { PageShell, btnGhostCls } from "@/components/ui";
 import { StudioClient } from "./studio-client";
 import { SupplierStudio } from "./supplier-studio";
 
@@ -28,6 +29,11 @@ export default function StudioPage() {
       <StudioClient />
       <div className="mt-8">
         <SupplierStudio />
+      </div>
+      <div className="mt-8">
+        <a className={btnGhostCls} href={href("studioMockup")}>
+          Комплект макета: жакет, брюки, свитер
+        </a>
       </div>
     </PageShell>
   );
