@@ -1,5 +1,6 @@
 import { createRequestId } from "@shveyka/core";
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import { ownBaseAttribution } from "@shveyka/core/pattern/provenance";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { RECIPES } from "@shveyka/pattern";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
@@ -80,11 +81,18 @@ async function rebuildFromDatabase(runId: string): Promise<StudioPdf | undefined
 
     const params = printParamsFrom(version.print_params);
     const garment = garmentOf(version.spec_snapshot);
+    // Бейдж происхождения (гейт 26): в файле он должен быть, иначе выкройка
+    // неизвестного происхождения выглядит как брак. У своей базы строка
+    // известна заранее; у формы поставщика она лежит в параметрах печати, и
+    // если её там нет — файл честно не собирается.
+    const attribution = params.attribution ?? ownBaseAttribution();
+    if (isSupplierSpec(version.spec_snapshot) && !params.attribution) return undefined;
     const pdf = await buildPatternPdf({
       pieces: version.pieces as unknown as PatternPiece[],
       format: params.format,
       mirror: params.mirror,
       title: params.title ?? "Выкройка",
+      attribution,
       // Инструкция по пошиву — из рецепта того изделия, которое собрали.
       steps: garment ? RECIPES[garment]?.steps : undefined,
     });
@@ -106,4 +114,10 @@ async function rebuildFromDatabase(runId: string): Promise<StudioPdf | undefined
 function garmentOf(specSnapshot: Record<string, unknown> | null): string | null {
   const garment = specSnapshot?.garment;
   return typeof garment === "string" && garment.length > 0 ? garment : null;
+}
+
+/** Выкройка на форме поставщика: у неё своя строка происхождения. */
+function isSupplierSpec(specSnapshot: Record<string, unknown> | null): boolean {
+  const supplier = specSnapshot?.supplier;
+  return Boolean(supplier && typeof supplier === "object");
 }

@@ -135,11 +135,13 @@ export async function POST(request: Request): Promise<Response> {
             return { pdfUrl: "", pages: 0 };
           }
           try {
+            const attribution = info.provenance?.attribution;
             const pdf = await buildPatternPdf({
               pieces,
               format,
               mirror,
               title: info.garmentLabel.slice(0, 80),
+              ...(attribution ? { attribution } : {}),
             });
             studioPdfs.set(runId, {
               bytes: pdf.bytes,
@@ -166,6 +168,7 @@ export async function POST(request: Request): Promise<Response> {
       program: result.program,
       qc: result.pattern?.qc ?? null,
       pieces: result.pattern?.pieces ?? null,
+      provenance: result.pattern?.provenance ?? null,
       failure: result.failure,
     });
   } catch (cause) {

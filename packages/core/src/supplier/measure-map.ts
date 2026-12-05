@@ -1,4 +1,13 @@
 import type { MeasurementLoss } from "./contract";
+import type { MeasureDirection } from "./form";
+
+/**
+ * Направление мерки описано в общем контракте формы поставщика
+ * (`supplier/form.ts`): одно перечисление на оба словаря, иначе «длина» в
+ * карте и «длина» в форме — это два разных перечисления, которые разойдутся
+ * при первом же изменении.
+ */
+export type { MeasureDirection };
 
 /**
  * Карта мерок: наш словарь → словарь поставщика.
@@ -21,17 +30,6 @@ import type { MeasurementLoss } from "./contract";
  * перевод мерок — не перевод: смешение углов с дугами даёт выкройку, которая
  * проходит проверки и не сшивается.
  */
-
-/**
- * Что мерка значит по направлению.
- *
- * - `circumference` — обхват;
- * - `length` — длина по линии;
- * - `vertical` — вертикаль от точки отсчёта;
- * - `angle` — угол в градусах;
- * - `arc` — длина дуги.
- */
-export type MeasureDirection = "circumference" | "length" | "vertical" | "angle" | "arc";
 
 /** Как переведена наша мерка в мерку поставщика. */
 export type MeasureMapEntry = {

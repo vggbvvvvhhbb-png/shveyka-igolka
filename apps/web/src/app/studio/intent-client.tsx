@@ -17,6 +17,7 @@ import {
   type QcReport,
   type Trace,
 } from "@shveyka/core";
+import type { Provenance } from "@shveyka/core/pattern/provenance";
 import { RECIPES } from "@shveyka/pattern";
 import { btnCls, btnGhostCls, Card, NumberField, SelectField } from "@/components/ui";
 import { type DimensionLevel } from "./canvas-legibility";
@@ -25,6 +26,7 @@ import { MethodologyPanel } from "./methodology-panel";
 import { PatternCanvas } from "./PatternCanvas";
 import { opensMethodology, provenanceFromEvents } from "./provenance";
 import { SewingPanel, type SeamCatalogEntry } from "./sewing-panel";
+import { ProvenanceBadge } from "./supplier-badge";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -54,6 +56,7 @@ type IntentResponse = {
   program?: DraftingProgram | null;
   qc?: QcReport | null;
   pieces?: PatternPiece[] | null;
+  provenance?: Provenance | null;
   failure?: string | null;
   error?: string;
 };
@@ -64,6 +67,7 @@ type RebuildResponse = {
   qc?: QcReport | null;
   program?: DraftingProgram | null;
   garmentLabel?: string;
+  provenance?: Provenance | null;
   version?: number;
   pdfUrl?: string;
   error?: string;
@@ -105,6 +109,10 @@ export function IntentClient() {
   const [pieces, setPieces] = useState<PatternPiece[]>([]);
   const [qc, setQc] = useState<QcReport | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
+  // Откуда взялась выкройка: показывается бейджем рядом с чертежом (§3.3).
+  // Имя отличается от `provenance` методики: это разные provenance — происхождение
+  // формы и происхождение методики.
+  const [patternProvenance, setPatternProvenance] = useState<Provenance | null>(null);
 
   // План постройки: он нужен, чтобы перестроить чертёж без обращения к модели.
   const [plan, setPlan] = useState<DraftingPlan | null>(null);
@@ -240,6 +248,7 @@ export function IntentClient() {
     setPieces([]);
     setQc(null);
     setPdfUrl(null);
+    setPatternProvenance(null);
 
     try {
       const response = await fetch("/api/studio/intent", {
@@ -255,6 +264,7 @@ export function IntentClient() {
       setEvents(data?.trace ?? []);
       setPieces(data?.pieces ?? []);
       setQc(data?.qc ?? null);
+      setPatternProvenance(data?.provenance ?? null);
       setFailure(data?.failure ?? null);
       setPlan(data?.plan ?? null);
       setVersion(1);
@@ -301,6 +311,7 @@ export function IntentClient() {
       const changed = changedPieceIds(pieces, nextPieces);
       setPieces(nextPieces);
       setQc(data?.qc ?? null);
+      setPatternProvenance(data?.provenance ?? patternProvenance);
       const nextVersion = data?.version ?? (version ?? 1) + 1;
       setVersion(nextVersion);
       setBuiltAt(timeLabel());
@@ -427,6 +438,8 @@ export function IntentClient() {
               )} / бёдра ${Math.round(measured.hip ?? 0)}`}
             </p>
           )}
+          {/* Бейдж происхождения: чья это форма и по чему она построена (гейт 26). */}
+          {patternProvenance && <ProvenanceBadge provenance={patternProvenance} className="mb-3" />}
           <div className={stale ? "opacity-60" : undefined}>
             <PatternCanvas
               pieces={pieces}

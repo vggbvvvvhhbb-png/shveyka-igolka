@@ -28,6 +28,18 @@ export default [
     },
   },
   {
+    // Пакеты FreeSewing не публикуют типов: их описывает
+    // `packages/pattern/src/supplier/freesewing-modules.d.ts`. Этот файл —
+    // глобальный скрипт с ambient-объявлениями, импортировать его нельзя
+    // (модулем он не является), поэтому единственный способ подключить его
+    // к программе — ссылка triple-slash. Исключение точечное и только для
+    // этого файла.
+    files: ["packages/pattern/src/supplier/freesewing.ts"],
+    rules: {
+      "@typescript-eslint/triple-slash-reference": "off",
+    },
+  },
+  {
     // Скрипты на Node без TypeScript (например, подставной opensloper-cli в
     // тестах): это обычный JavaScript, и в нём есть глобалы Node.
     files: ["**/*.mjs", "**/*.cjs"],

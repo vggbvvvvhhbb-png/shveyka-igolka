@@ -10,6 +10,7 @@ import { RECIPES, buildHandles, buildPatternSet, MissingMeasurementsError } from
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { recipeVersionFor } from "@/lib/recipeVersion";
+import { DEFAULT_PRINT_PARAMS, printParamsTo } from "@/lib/studioPrint";
 import { rememberSubject, resolveSubject } from "@/lib/subject";
 
 /**
@@ -126,6 +127,7 @@ export async function POST(request: Request) {
       pieces: pattern.pieces,
       qc: pattern.qc,
       version: 1,
+      ...(pattern.provenance ? { attribution: pattern.provenance.attribution } : {}),
     });
 
     const recipe = RECIPES[spec.data.garment];
@@ -177,6 +179,8 @@ async function savePattern(input: {
   pieces: PatternPiece[];
   qc: QcReport;
   version: number;
+  /** Строка происхождения: она же уходит в PDF. */
+  attribution?: string;
 }): Promise<void> {
   if (!process.env.DATABASE_URL) return;
   try {
@@ -208,6 +212,14 @@ async function savePattern(input: {
       // Снимок спецификации: версия должна оставаться воспроизводимой, даже
       // если спецификация потом изменится.
       specSnapshot: input.spec,
+      // Параметры печати: по ним PDF собирается заново даже после перезапуска
+      // процесса. Вместе с ними — строка происхождения: без неё файл вышел бы
+      // без бейджа (гейт 26).
+      printParams: printParamsTo({
+        format: DEFAULT_PRINT_PARAMS.format,
+        mirror: false,
+        ...(input.attribution ? { attribution: input.attribution } : {}),
+      }),
       createdBy: "user",
     });
   } catch (err) {

@@ -1,5 +1,6 @@
 import type { DesignSpec, PatternSet, RecipeOptions } from "@shveyka/core/pattern/contracts";
 import { missingMeasurements } from "@shveyka/core/pattern/measurements";
+import { ownBaseProvenance } from "@shveyka/core/pattern/provenance";
 import { runQc } from "./qc";
 import { recipeFor } from "./recipes";
 
@@ -93,6 +94,15 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
     release: input.release ?? releaseMode(),
   });
 
+  // Provenance — обязательный атрибут выкройки (§3.3). У своей базы поставщик
+  // один — мы сами, поэтому строка говорит честное: основа — наша база, мерки
+  // — человека.
+  const provenance = ownBaseProvenance({
+    programId: recipe.id,
+    measurements: input.measurements,
+    options: { seamAllowanceMm: options.seamAllowanceMm },
+  });
+
   return {
     id: input.id ?? "pattern",
     spec: input.spec,
@@ -100,5 +110,6 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
     pieces,
     version: input.version ?? 1,
     qc,
+    provenance,
   };
 }

@@ -1,0 +1,103 @@
+{
+  "generator": "packages/pattern/scripts/supplier-probe.ts",
+  "generatorStatus": "measured",
+  "probedAt": "2026-12-05",
+  "status": "measured",
+  "version": "1.0.0",
+  "supplier": "freesewing@4.10.2",
+  "note": "Генерируется кодом, руками не редактируется. Сборка каждого измеренного шаблона на эталонном теле и ответ нашего контролёра на чужую форму.",
+  "builds": {
+    "brian": {
+      "pieces": 3,
+      "pieceNames": ["Спинка", "Перед", "Рукав"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Рубашка (Brian) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "d4fda4c1034f6c32",
+      "warnings": [
+        "Деталь «brian.back»: долевая не нарисована поставщиком — построена перпендикулярно линии талии",
+        "Деталь «brian.front»: долевая не нарисована поставщиком — построена перпендикулярно линии талии"
+      ]
+    },
+    "jaeger": {
+      "pieces": 17,
+      "pieceNames": [
+        "Перед",
+        "Подборт переда",
+        "Подкладка переда",
+        "chestPiece",
+        "side",
+        "Спинка",
+        "Стойка воротника",
+        "Воротник",
+        "Подкладка воротника",
+        "Карман",
+        "Подкладка кармана",
+        "Обтачка нагрудного кармана",
+        "Мешок нагрудного кармана",
+        "Верхняя часть рукава",
+        "Нижняя часть рукава",
+        "innerPocketBag",
+        "innerPocketWelt"
+      ],
+      "qcErrors": ["ALLOWANCE_COLLAPSE"],
+      "qcErrorTexts": [
+        "[ALLOWANCE_COLLAPSE] У детали «Стойка воротника» линия припуска пересекает сама себя: припуск на швы слишком велик для этой детали. Уменьшите припуск."
+      ],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "a82cfb440ad15849",
+      "warnings": [
+        "Деталь «jaeger.front»: надсечка «neck-notch» не нашла ребро (ближе 775.69 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «shoulder-notch» не нашла ребро (ближе 710.07 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «armholePitch-notch» не нашла ребро (ближе 604.33 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «chestPocketBottomLeft-notch» не нашла ребро (ближе 555.65 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «chestPocketBottomRight-notch» не нашла ребро (ближе 555.61 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «lapelBreakPoint-notch» не нашла ребро (ближе 434.81 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «notchMax-notch» не нашла ребро (ближе 717.04 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «notch-notch» не нашла ребро (ближе 723.11 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «innerPocketLeft-notch» не нашла ребро (ближе 449.35 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «innerPocketRight-notch» не нашла ребро (ближе 442.60 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «frontPocketTopLeft-notch» не нашла ребро (ближе 288.85 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «frontPocketBottomLeft-notch» не нашла ребро (ближе 129.85 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «armholeHollow-notch» не нашла ребро (ближе 513.64 мм) — пропущена",
+        "Деталь «jaeger.front»: надсечка «waist-notch» не нашла ребро (ближе 326.88 мм) — пропущена",
+        "Деталь «jaeger.side»: долевая не задана — взята первая сторона контура",
+        "Деталь «jaeger.side»: надсечка «sideNotchFront» не нашла ребро (ближе 326.88 мм) — пропущена",
+        "Деталь «jaeger.side»: надсечка «sideNotchBack» не нашла ребро (ближе 322.05 мм) — пропущена",
+        "Деталь «jaeger.back»: надсечка «neck-notch» не нашла ребро (ближе 602.44 мм) — пропущена",
+        "Деталь «jaeger.back»: надсечка «shoulder-notch» не нашла ребро (ближе 586.13 мм) — пропущена",
+        "Деталь «jaeger.back»: надсечка «armholePitch-notch» не нашла ребро (ближе 488.37 мм) — пропущена",
+        "Деталь «jaeger.back»: надсечка «cbWaist-notch» не нашла ребро (ближе 158.33 мм) — пропущена",
+        "Деталь «jaeger.back»: надсечка «waist-notch» не нашла ребро (ближе 279.78 мм) — пропущена",
+        "Деталь «jaeger.collarStand»: надсечка «collarstandCbBottom-notch» не нашла ребро (ближе Infinity мм) — пропущена",
+        "Деталь «jaeger.collarStand»: надсечка «collarstandCbTop-notch» не нашла ребро (ближе Infinity мм) — пропущена",
+        "Деталь «jaeger.collar»: надсечка «collarstandCbTop-notch» не нашла ребро (ближе Infinity мм) — пропущена",
+        "Деталь «jaeger.collar»: надсечка «notchTip-notch» не нашла ребро (ближе Infinity мм) — пропущена",
+        "Деталь «jaeger.collar»: надсечка «notchTipLeft-notch» не нашла ребро (ближе Infinity мм) — пропущена",
+        "Деталь «jaeger.underCollar»: долевая не задана — взята первая сторона контура",
+        "Деталь «jaeger.topsleeve»: надсечка «top-notch» не нашла ребро (ближе 557.04 мм) — пропущена",
+        "Деталь «jaeger.topsleeve»: надсечка «tsElbowLeft-notch» не нашла ребро (ближе 249.87 мм) — пропущена",
+        "Деталь «jaeger.topsleeve»: надсечка «elbowRight-notch» не нашла ребро (ближе 263.24 мм) — пропущена",
+        "Деталь «jaeger.undersleeve»: надсечка «top-notch» не нашла ребро (ближе 553.31 мм) — пропущена",
+        "Деталь «jaeger.undersleeve»: надсечка «usElbowLeft-notch» не нашла ребро (ближе 250.61 мм) — пропущена",
+        "Деталь «jaeger.undersleeve»: надсечка «elbowRight-notch» не нашла ребро (ближе 264.08 мм) — пропущена",
+        "Деталь «jaeger.innerPocketWelt»: долевая не задана — взята первая сторона контура"
+      ]
+    },
+    "bent": {
+      "pieces": 4,
+      "pieceNames": ["Спинка", "Перед", "Верхняя часть рукава", "Нижняя часть рукава"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Корпусной блок (Bent) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "9615345a62f32022",
+      "warnings": [
+        "Деталь «brian.back»: долевая не нарисована поставщиком — построена перпендикулярно линии талии",
+        "Деталь «brian.front»: долевая не нарисована поставщиком — построена перпендикулярно линии талии"
+      ]
+    }
+  }
+}

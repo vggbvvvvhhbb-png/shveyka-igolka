@@ -20,6 +20,7 @@ import {
   type ProvenanceSource,
 } from "@shveyka/core/pattern/program";
 import { withDerivedTrouserMeasures } from "@shveyka/core/pattern/trousers";
+import { ownBaseProvenance, type Provenance } from "@shveyka/core/pattern/provenance";
 import { MissingMeasurementsError, runProgram, runQc } from "@shveyka/pattern";
 import {
   missingTrouserMeasurements,
@@ -86,6 +87,14 @@ export type ProgramBuildResult = {
   garmentKey?: string;
   /** Шаги шитья для рецепта — если есть. */
   steps?: SewingStep[];
+  /**
+   * Откуда взялась выкройка (§3.3).
+   *
+   * Это наша база: форма построена по программе, а не взята из корпуса
+   * поставщика. Без provenance выгрузка заблокирована (гейт 26), поэтому
+   * строка едет вместе с деталями.
+   */
+  provenance: Provenance;
 };
 
 /** План не компилируется: замечания компилятора — по-русски. */
@@ -271,6 +280,11 @@ function buildTrousersFromPlan(
     garmentLabel: plan.garmentLabel,
     garmentKey: TROUSERS_GARMENT,
     ...(recipe.steps ? { steps: recipe.steps } : {}),
+    provenance: ownBaseProvenance({
+      programId: recipe.id,
+      measurements,
+      options: { seamAllowanceMm: recipeOptions.seamAllowanceMm },
+    }),
   };
 }
 
@@ -344,5 +358,9 @@ function buildArchetypesFromPlan(
     pieces: built.pieces,
     qc: built.qc,
     garmentLabel: plan.garmentLabel,
+    provenance: ownBaseProvenance({
+      programId: compiled.program.blueprintId ?? "own-base",
+      measurements,
+    }),
   };
 }

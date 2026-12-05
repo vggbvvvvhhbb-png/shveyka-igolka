@@ -21,6 +21,7 @@ import {
   type DraftingProgram,
 } from "@shveyka/core/pattern/program";
 import { buildBookQueries, type BookCitation } from "@shveyka/core/pattern/bookSearch";
+import { ownBaseProvenance, type Provenance } from "@shveyka/core/pattern/provenance";
 import { runProgram } from "@shveyka/pattern";
 import { CONTROLLER_AGENT, CONSTRUCTOR_AGENT } from "./orchestrator";
 import { buildRedThreadMessages, buildRedThreadRepairMessages } from "./red-thread-prompt";
@@ -93,7 +94,7 @@ export type RedThreadDeps = {
    */
   publish?: (
     pieces: PatternPiece[],
-    context: { garmentLabel: string; qc: QcReport }
+    context: { garmentLabel: string; qc: QcReport; provenance: Provenance | null }
   ) => Promise<{ pdfUrl: string; pages: number }>;
   /**
    * Поиск по историческим книгам: агент-«Учитель».
@@ -492,6 +493,12 @@ export async function runRedThread(
     pieces,
     version: 1,
     qc,
+    // Provenance: выкройка построена нашей базой по программе, а не взята из
+    // корпуса поставщика (§3.3). Без него выгрузка заблокирована (гейт 26).
+    provenance: ownBaseProvenance({
+      programId: program.blueprintId ?? "red-thread",
+      measurements,
+    }),
   };
 
   emit({
@@ -526,7 +533,11 @@ export async function runRedThread(
   let pdfUrl = "";
   let pages = 0;
   if (deps.publish) {
-    const published = await deps.publish(pieces, { garmentLabel: plan.garmentLabel, qc });
+    const published = await deps.publish(pieces, {
+      garmentLabel: plan.garmentLabel,
+      qc,
+      provenance: pattern.provenance ?? null,
+    });
     pdfUrl = published.pdfUrl;
     pages = published.pages;
   }

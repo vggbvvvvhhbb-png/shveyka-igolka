@@ -1,3 +1,5 @@
+/// <reference path="./freesewing-modules.d.ts" />
+
 import type {
   CapabilityMatrix,
   GeometryBundle,
@@ -294,7 +296,15 @@ function opsToSegments(path: FsPath): Segment[] {
       continue;
     }
     if (op.type === "close" && start) {
-      segments.push({ kind: "line", a: current, b: start });
+      // Замыкающий отрезок у поставщика бывает нулевой длины: путь уже пришёл
+      // в свою первую точку, и `close` добавляет вырожденное ребро. Такое
+      // ребро ломает построение припуска: на вырожденной вершине линия
+      // припуска «схлопывается» и пересекает сама себя (измерено 05.12.2026,
+      // FS-19: пять деталей жакета Jaeger — стойка воротника, карман, подкладка
+      // кармана, внутренний карман и его обтачка).
+      if (distance(current, start) > POINT_TOLERANCE_MM) {
+        segments.push({ kind: "line", a: current, b: start });
+      }
       current = start;
     }
   }

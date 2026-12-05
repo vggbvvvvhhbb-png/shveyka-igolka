@@ -32,6 +32,7 @@ import {
   TROUSERS_GARMENTS,
 } from "./studio-spec";
 import { SewingPanel, type SeamCatalogEntry } from "./sewing-panel";
+import { ProvenanceBadge } from "./supplier-badge";
 import { TraceChat } from "./TraceChat";
 
 /**
@@ -905,6 +906,10 @@ export function StudioClient() {
               <p className="mt-2 text-xs text-ink-3">
                 {`Версия выкройки: ${version}. Точки на чертеже — ручки: потяните их, чтобы изменить параметр.`}
               </p>
+            )}
+            {/* Бейдж происхождения: чья это форма и по чему она построена (гейт 26). */}
+            {"qc" in pattern && pattern.provenance && (
+              <ProvenanceBadge provenance={pattern.provenance} className="mt-3" />
             )}
             {correctedSpec && (
               <p className="mt-2 text-xs text-thread">

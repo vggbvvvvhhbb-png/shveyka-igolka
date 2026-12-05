@@ -77,6 +77,7 @@
 | 70  | [Ветка integer-grid слита в main](70-merge-integer-grid-into-main.md)                                      | §1.5        | `packages/pattern/src/base` + `registry/`                       |
 | 71  | [Контракт поставщика и адаптер FreeSewing](71-supplier-contract-freesewing-adapter.md)                     | §16.3       | `packages/core/src/supplier` + `packages/pattern/src/supplier`  |
 | 72  | [Сторожи ловушек, карта мерок, непрерывность](72-supplier-traps-and-lipschitz.md)                          | §16.3       | `packages/core/src/supplier` + `packages/pattern/scripts`       |
+| 73  | [Форма в словаре поставщика, бейдж происхождения, запрет выгрузки](73-supplier-studio-and-provenance.md)   | §16.3       | `packages/core/src/supplier` + `apps/web/src/app/studio`        |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
@@ -138,12 +139,15 @@ pnpm --filter @shveyka/pattern exec tsx scripts/doc-tokens.ts
 pnpm --filter @shveyka/pattern exec tsx scripts/license-scan.ts
 pnpm --filter @shveyka/pattern exec tsx scripts/capability-probe.ts --check
 pnpm --filter @shveyka/pattern exec tsx scripts/branch-probe.ts --check
+pnpm --filter @shveyka/pattern exec tsx scripts/supplier-probe.ts --check
 ```
 
-Матрица возможностей поставщиков (`registry/capabilities.json`) и карта
-ветвлений (`registry/branches.json`) генерируются кодом и руками не правятся:
-`capability-probe.ts --check` и `branch-probe.ts --check` в CI роняют сборку,
-если измеренное разошлось с лежащим в репозитории.
+Матрица возможностей поставщиков (`registry/capabilities.json`), карта
+ветвлений (`registry/branches.json`) и результат сборки на форме поставщика
+(`registry/supplier-builds.json`) генерируются кодом и руками не правятся:
+`capability-probe.ts --check`, `branch-probe.ts --check` и
+`supplier-probe.ts --check` в CI роняют сборку, если измеренное разошлось с
+лежащим в репозитории.
 
-Тесты: 7 пакетов, все зелёные (core 75 файла, pattern 35, db 21, web 22,
-bot 11, agents 8, admin-bot 2) — 1767 тестов.
+Тесты: 7 пакетов, все зелёные (core 77 файла, pattern 38, db 21, web 24,
+bot 11, agents 8, admin-bot 2) — 1805 тестов.

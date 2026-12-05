@@ -300,7 +300,7 @@
       "budgetRef": null,
       "status": "partial",
       "implementedBy": "packages/pattern/scripts/capability-probe.ts",
-      "note": "Матрица измерена для трёх шаблонов FreeSewing (brian, jaeger, bent) и лежит в registry/capabilities.json. UI матрицу ещё не читает — до этого поддержку заявлять нельзя."
+      "note": "Матрица измерена для трёх шаблонов FreeSewing (brian, jaeger, bent) и лежит в registry/capabilities.json. Студия читает измеренную матрицу и предлагает только измеренные основы (сторож §8.2-14). Не измерено: наша собственная база — её матрицы возможностей нет, поэтому гейт остаётся частичным. Сборка каждой измеренной основы на эталонном теле воспроизводится и записана в registry/supplier-builds.json (packages/pattern/scripts/supplier-probe.ts, сверка в CI)."
     },
     {
       "id": 25,
@@ -317,9 +317,9 @@
       "level": "error",
       "bearing": true,
       "budgetRef": null,
-      "status": "partial",
-      "implementedBy": "packages/core/src/supplier/contract.ts",
-      "note": "Provenance формируется в GeometryBundle (поставщик, версия, digest, программа-якорь, дельта, атрибуция). Бейдж в UI и в PDF и требование «без provenance не выгружаем» ещё не сделаны — итерация 2, часть 2."
+      "status": "implemented",
+      "implementedBy": "packages/core/src/pattern/provenance.ts",
+      "note": "Provenance обязателен у каждой выкройки: своя база заполняет его при сборке, форма поставщика — при компиляции. Бейдж показан в студии (интент, каталог, основа поставщика) и напечатан в PDF; выгрузка без provenance блокируется (PROVENANCE_MISSING, 409). Итерация 2, часть 3."
     },
     {
       "id": 27,
@@ -456,8 +456,9 @@
     {
       "id": 14,
       "title": "Poison capability: заявка без измеренной matrix не проходит в UI",
-      "status": "planned",
-      "note": "capabilities.json в статусе unprobed, UI матрицу не читает."
+      "status": "implemented",
+      "guard": "packages/pattern/src/supplier/form.ts",
+      "note": "Формы мерок берутся из измеренной registry/capabilities.json: неизмеренный шаблон не получает формы и не появляется в студии. Сборка измеренных основ на эталонном теле воспроизводится в CI (packages/pattern/scripts/supplier-probe.ts, запись в registry/supplier-builds.json)."
     },
     {
       "id": 15,
@@ -561,7 +562,51 @@
     },
     "registry/traps.json": {
       "status": "exists",
-      "note": "Карта 18 ловушек FreeSewing с указанием сторожа, его места и честного статуса закрытия."
+      "note": "Карта ловушек FreeSewing (FS-1…FS-19) с указанием сторожа, его места и честного статуса закрытия."
+    },
+    "packages/core/src/pattern/provenance.ts": {
+      "status": "exists",
+      "note": "Provenance выкройки (§3.3): обязательный атрибут, бейдж в UI и в PDF, гейт 26."
+    },
+    "packages/core/src/supplier/form.ts": {
+      "status": "exists",
+      "note": "Контракт формы мерок поставщика: ядро не знает словарей поставщиков, контракт общий."
+    },
+    "packages/pattern/src/supplier/freesewing-dictionary.ts": {
+      "status": "exists",
+      "note": "Словарь мерок FreeSewing на русском: подписи, единицы и «как мерить»."
+    },
+    "packages/pattern/src/supplier/form.ts": {
+      "status": "exists",
+      "note": "Формы мерок FreeSewing по измеренной матрице возможностей (гейт 24)."
+    },
+    "packages/pattern/src/supplier/build.ts": {
+      "status": "exists",
+      "note": "Сборка выкройки на форме поставщика: сервер, async, наш контракт деталей и наш контролёр."
+    },
+    "packages/pattern/src/qc/provenance.ts": {
+      "status": "exists",
+      "note": "Гейт provenance на границе выгрузки: без бейджа файл не отдаём."
+    },
+    "packages/pattern/scripts/supplier-probe.ts": {
+      "status": "exists",
+      "note": "Прогон сборки на форме поставщика: пишет registry/supplier-builds.json; --check в CI."
+    },
+    "registry/supplier-builds.json": {
+      "status": "exists",
+      "note": "Измеренный результат сборки каждой основы поставщика и ответ нашего контролёра."
+    },
+    "apps/web/src/app/studio/supplier-studio.tsx": {
+      "status": "exists",
+      "note": "Студия на форме поставщика: форма в словаре поставщика, бейдж, выгрузка."
+    },
+    "apps/web/src/app/studio/supplier-badge.tsx": {
+      "status": "exists",
+      "note": "Бейдж происхождения в интерфейсе (§3.3)."
+    },
+    "apps/web/src/app/api/studio/supplier/route.ts": {
+      "status": "exists",
+      "note": "Маршрут студии на форме поставщика: каталог основ и сборка."
     }
   },
   "slo": {

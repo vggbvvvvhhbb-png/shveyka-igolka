@@ -39,3 +39,7 @@ jobs:
       # новый разрыв в построении обязан быть заявлен, а не появиться молча.
       - name: карта ветвлений соответствует коду
         run: pnpm --filter @shveyka/pattern exec tsx scripts/branch-probe.ts --check
+      # Сборка на форме поставщика (итерация 2, часть 3): результат сборки и
+      # ответ контролёра на чужую форму — запись измерения, а не заявление.
+      - name: сборка на форме поставщика воспроизводится
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/supplier-probe.ts --check

@@ -186,6 +186,14 @@ export type BuildPdfInput = {
    * ткани, а инструкцию читают уже потом.
    */
   steps?: ProjectStep[];
+  /**
+   * Provenance-бейдж: на чём построена выкройка (§3.3, гейт 26).
+   *
+   * Строка печатается на страницах, которые остаются вместе с выкройкой, и
+   * пишется в свойства файла. Без неё файл не выгружается: выкройка
+   * неизвестного происхождения выглядит как брак.
+   */
+  attribution?: string;
 };
 
 /** Что получилось напечатать. */
@@ -212,6 +220,12 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   pdf.setTitle(input.title ?? "Выкройка");
   pdf.setProducer("Швейка");
   pdf.setCreator("Швейка");
+  // Provenance — и в свойствах файла: по ним файл узнаётся, даже если
+  // страницы с бейджем отрезали (гейт 26).
+  if (input.attribution) {
+    pdf.setSubject(input.attribution);
+    pdf.setKeywords([input.attribution, "выкройка", "provenance"]);
+  }
 
   const pieces = input.mirror ? input.pieces.map(mirrorPiece) : input.pieces;
   // Раскладка под печать: полотно подгоняется под целое число листов A4,
@@ -243,14 +257,14 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
   );
 
   // Схема сборки: как детали лежат на полотне.
-  drawMapPage(pdf, fonts, sheetPieces, sheet, input.title, format);
+  drawMapPage(pdf, fonts, sheetPieces, sheet, input.title, format, input.attribution);
 
   let tilePages = 0;
   if (format === "a4-butt" || format === "a4-bleed") {
     const print = tilePrintFor(format);
     // Схема листов: человек печатает стопку и должен знать, какой лист к
     // какому примыкает. Без неё стопку не собрать.
-    drawSheetSchemePage(pdf, fonts, sheetPieces, sheet, input.title, print);
+    drawSheetSchemePage(pdf, fonts, sheetPieces, sheet, input.title, print, input.attribution);
     tilePages = drawTiles(pdf, fonts, sheetPieces, sheet, print);
   } else if (format === "a0") {
     tilePages = drawA0(pdf, fonts, sheetPieces, sheet);
@@ -584,7 +598,8 @@ function drawMapPage(
   placed: PlacedPiece[],
   sheet: Sheet,
   title?: string,
-  format?: PatternFormat
+  format?: PatternFormat,
+  attribution?: string
 ): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
   const scale = Math.min(
@@ -663,6 +678,18 @@ function drawMapPage(
       color: COLOR_TEXT,
     });
   });
+
+  // Бейдж происхождения: на чём построена выкройка (гейт 26). Строка внизу
+  // страницы — она не мешает чертежу и остаётся вместе с выкройкой.
+  if (attribution) {
+    page.drawText(attribution, {
+      x: PAGE_MARGIN_MM * PT_PER_MM,
+      y: PAGE_MARGIN_MM * PT_PER_MM,
+      size: 8,
+      font: fonts.regular,
+      color: COLOR_DIMENSION,
+    });
+  }
 }
 
 /**
@@ -680,7 +707,8 @@ function drawSheetSchemePage(
   placed: PlacedPiece[],
   sheet: Sheet,
   title?: string,
-  print: TilePrint = tilePrintFor("a4-butt")
+  print: TilePrint = tilePrintFor("a4-butt"),
+  attribution?: string
 ): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
   const grid = tileGrid(sheet.width, sheet.height, print.spec);
@@ -787,6 +815,18 @@ function drawSheetSchemePage(
       color: COLOR_TEXT,
     });
   });
+
+  // Бейдж происхождения — на странице, которая остаётся вместе со стопкой
+  // листов (гейт 26).
+  if (attribution) {
+    page.drawText(attribution, {
+      x: PAGE_MARGIN_MM * PT_PER_MM,
+      y: PAGE_MARGIN_MM * PT_PER_MM,
+      size: 8,
+      font: fonts.regular,
+      color: COLOR_DIMENSION,
+    });
+  }
 }
 
 /** Что печатать дальше — короткое пояснение под схемой раскроя. */

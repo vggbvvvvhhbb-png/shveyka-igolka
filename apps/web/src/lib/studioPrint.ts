@@ -18,6 +18,14 @@ export type StudioPrintParams = {
   mirror: boolean;
   /** Заголовок документа. */
   title?: string;
+  /**
+   * Provenance-бейдж: строка «Основа: …» (§3.3, гейт 26).
+   *
+   * Хранится рядом с версией выкройки, потому что PDF собирается заново даже
+   * после перезапуска процесса: без этой строки файл вышел бы без бейджа, а
+   * выкройка неизвестного происхождения выглядит как брак.
+   */
+  attribution?: string;
 };
 
 /** Параметры по умолчанию: бумажный A4 листами встык. */
@@ -39,10 +47,15 @@ export function printParamsFrom(value: unknown): StudioPrintParams {
     typeof raw.title === "string" && raw.title.trim().length > 0
       ? raw.title.trim().slice(0, 120)
       : undefined;
+  const attribution =
+    typeof raw.attribution === "string" && raw.attribution.trim().length > 0
+      ? raw.attribution.trim().slice(0, 240)
+      : undefined;
   return {
     format: parsePatternFormat(raw.format),
     mirror: raw.mirror === true,
     ...(title ? { title } : {}),
+    ...(attribution ? { attribution } : {}),
   };
 }
 
@@ -52,5 +65,6 @@ export function printParamsTo(params: StudioPrintParams): Record<string, unknown
     format: params.format,
     mirror: params.mirror,
     ...(params.title ? { title: params.title } : {}),
+    ...(params.attribution ? { attribution: params.attribution } : {}),
   };
 }

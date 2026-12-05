@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { PageShell } from "@/components/ui";
 import { StudioClient } from "./studio-client";
+import { SupplierStudio } from "./supplier-studio";
 
 export const metadata: Metadata = {
   title: "Студия выкроек — Швейка",
@@ -13,6 +14,9 @@ export const metadata: Metadata = {
  * Мерки → чертёж → PDF 1:1, а рядом — чат с ходом работы агентов: план,
  * проверка контролёра и правки. По клику на замечание подсвечивается деталь
  * на чертеже.
+ *
+ * Две основы: своя база (рецепты каталога) и формы поставщика (словарь мерок
+ * поставщика). Обе показывают бейдж происхождения — чья это форма.
  */
 export default function StudioPage() {
   return (
@@ -22,6 +26,9 @@ export default function StudioPage() {
       latin="Officina · Patternum"
     >
       <StudioClient />
+      <div className="mt-8">
+        <SupplierStudio />
+      </div>
     </PageShell>
   );
 }

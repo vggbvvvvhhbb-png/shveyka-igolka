@@ -28,6 +28,12 @@ import { checkTrouserSeams } from "./trousers";
 import { checkCompleteness } from "./completeness";
 
 /**
+ * Гейт provenance живёт рядом с контролёром, но проверяет не геометрию, а
+ * выгрузку: без provenance файл не отдаём (гейт 26, §3.3).
+ */
+export { checkProvenance, withProvenanceGate } from "./provenance";
+
+/**
  * Контролёр: проверки выкройки кодом.
  *
  * Проверки живут в коде, потому что в миллиметрах LLM врёт уверенно. Модель
@@ -691,6 +697,38 @@ export function checkSizeLimit(
 const WAIST_IS_NOT_GIRTH = new Set(["bodice-sloper", "drawers-child", "drawers-adult"]);
 
 /**
+ * Область проверки.
+ *
+ * - `recipe` — наша база: проверяется всё, включая проверки, смысл которых
+ *   завязан на наши соглашения об именах рёбер и на наши рецепты;
+ * - `corpus` — форма из корпуса поставщика (§3.1, слой 1): у формы свои имена
+ *   рёбер и свой набор деталей, поэтому часть наших проверок к ней не
+ *   применима. Неприменимые проверки не молчат и не проходят: они объявляются
+ *   замечанием, и выкройка получает статус «проверено частично».
+ */
+export type QcScope = "recipe" | "corpus";
+
+/**
+ * Замечание о неприменимых проверках.
+ *
+ * Молчание здесь вредно: человек, увидевший «ошибок нет», решит, что форма
+ * проверена целиком. Правда в том, что часть проверок к чужой форме не
+ * относится.
+ */
+function corpusScopeNote(): QcIssue {
+  return {
+    level: "info",
+    code: "QC_SCOPE",
+    human:
+      "Форма взята из корпуса поставщика: проверены замкнутость контура и припуск на швы. " +
+      "Проверки по нашим соглашениям об именах рёбер (совпадение стачиваемых швов, долевая, " +
+      "кривые линии, угол выреза горловины) и по нашим рецептам (комплектность, сумма по талии, " +
+      "посадка оката) к такой форме не применимы и не выполнялись.",
+    pieces: [],
+  };
+}
+
+/**
  * Полная проверка выкройки.
  *
  * `expectedWaistMm` — талия изделия с прибавкой: именно та сумма, которую
@@ -717,31 +755,52 @@ export function runQc(
      * либо подтверждают макетом.
      */
     release?: boolean;
+    /**
+     * Область проверки.
+     *
+     * По умолчанию — `recipe`: это наша база, и к ней применимы все проверки.
+     * Для формы корпуса ставится `corpus`: там проверяется то, что зависит от
+     * нашей геометрии, а проверки по нашим соглашениям об именах рёбер и по
+     * нашим рецептам объявляются неприменимыми.
+     */
+    scope?: QcScope;
   }
 ): QcReport {
+  const corpus = context?.scope === "corpus";
+
   const issues: QcIssue[] = [
     ...checkClosed(pieces),
-    ...checkCompleteness(pieces, spec.garment),
-    ...walkSeams(pieces),
-    ...checkGrain(pieces),
-    ...checkNotches(pieces),
     ...checkDartLegs(pieces),
     ...checkAllowance(pieces),
     ...checkAllowanceTooWide(pieces),
-    ...checkCurves(pieces),
-    ...checkNeckAngle(pieces),
-    ...checkLapelNotch(pieces),
-    ...checkProportionStatuses(spec.garment, { release: context?.release ?? false }),
-    ...checkSleeveEase(pieces, spec),
     ...checkPleatMath(pieces),
-    ...checkHemMin(pieces, hipMm, spec.silhouette, spec.garment),
-    ...checkTrouserSeams(pieces),
     ...checkShrinkage(spec),
     ...checkSizeLimit(context?.measurements, context?.sizeLimits),
   ];
-  if (expectedWaistMm !== undefined && !WAIST_IS_NOT_GIRTH.has(spec.garment)) {
-    issues.push(...checkWaistSum(pieces, expectedWaistMm));
+
+  if (corpus) {
+    // Форма поставщика: проверки по нашим именам рёбер и нашим рецептам к ней
+    // не применимы, и говорить «проверено» было бы враньём.
+    issues.push(corpusScopeNote());
+  } else {
+    issues.push(
+      ...checkCompleteness(pieces, spec.garment),
+      ...walkSeams(pieces),
+      ...checkGrain(pieces),
+      ...checkNotches(pieces),
+      ...checkCurves(pieces),
+      ...checkNeckAngle(pieces),
+      ...checkLapelNotch(pieces),
+      ...checkProportionStatuses(spec.garment, { release: context?.release ?? false }),
+      ...checkSleeveEase(pieces, spec),
+      ...checkHemMin(pieces, hipMm, spec.silhouette, spec.garment),
+      ...checkTrouserSeams(pieces)
+    );
+    if (expectedWaistMm !== undefined && !WAIST_IS_NOT_GIRTH.has(spec.garment)) {
+      issues.push(...checkWaistSum(pieces, expectedWaistMm));
+    }
   }
+
   const passed = !issues.some((issue) => issue.level === "error");
   return { issues, passed };
 }

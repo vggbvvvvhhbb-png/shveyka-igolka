@@ -6,7 +6,9 @@ import {
   exportBlockers,
   exportBlockMessage,
   MissingMeasurementsError,
+  withProvenanceGate,
 } from "@shveyka/pattern";
+import { buildSupplierPattern } from "@shveyka/pattern/supplier/build";
 import { buildDxf } from "@shveyka/pattern/export/dxf";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
@@ -87,16 +89,26 @@ export async function POST(request: Request) {
   const title = typeof payload.title === "string" ? payload.title.slice(0, 120) : undefined;
 
   try {
-    const pattern = buildPatternSet({ spec: spec.data, measurements, id: "studio" });
+    // Основа выкройки: своя база или форма поставщика. Путь выбирает
+    // спецификация, а не клиент отдельной кнопкой: иначе чертёж на экране и
+    // файл на диске могут оказаться разными.
+    const pattern = spec.data.supplier
+      ? await buildSupplierPattern({ spec: spec.data, measurements, id: "studio" })
+      : buildPatternSet({ spec: spec.data, measurements, id: "studio" });
+
+    // Гейт provenance (гейт 26): у каждой выгрузки есть provenance-бейдж.
+    // Без него файл не отдаём — выкройка неизвестного происхождения выглядит
+    // как брак.
+    const qc = withProvenanceGate(pattern.qc, pattern.provenance);
 
     // Ошибка контролёра — это не «предупреждение»: крой по поперечной долевой
     // убивает изделие, а несовпадающие швы не сойдутся. Файл с такой выкройкой
     // отдавать нельзя.
-    const blockers = exportBlockers(pattern.qc);
+    const blockers = exportBlockers(qc);
     if (blockers.length > 0) {
       return NextResponse.json(
         {
-          error: `Выкройку нельзя выгрузить: ${exportBlockMessage(pattern.qc)}`,
+          error: `Выкройку нельзя выгрузить: ${exportBlockMessage(qc)}`,
           blockers: blockers.map((issue) => ({
             code: issue.code,
             human: issue.human,
@@ -106,6 +118,10 @@ export async function POST(request: Request) {
         { status: 409 }
       );
     }
+
+    // Строка атрибуции — в PDF и в свойства файла: по ней человек понимает,
+    // чья это форма (FS-18).
+    const attribution = pattern.provenance?.attribution;
 
     if (target === "svg") {
       const svg = piecesToSvg(pattern.pieces, { title: title ?? "Выкройка" });
@@ -136,6 +152,7 @@ export async function POST(request: Request) {
       format,
       mirror,
       title: title ?? "Выкройка",
+      ...(attribution ? { attribution } : {}),
     });
 
     return new NextResponse(Buffer.from(pdf.bytes), {

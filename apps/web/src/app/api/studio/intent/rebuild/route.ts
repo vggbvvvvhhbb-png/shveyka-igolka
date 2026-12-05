@@ -96,9 +96,11 @@ export async function POST(request: Request): Promise<Response> {
     if (exportBlockers(result.qc).length === 0) {
       try {
         const runId = crypto.randomUUID();
+        const attribution = result.provenance?.attribution;
         const pdf = await buildPatternPdf({
           pieces: result.pieces,
           title: result.garmentLabel.slice(0, 80),
+          ...(attribution ? { attribution } : {}),
         });
         studioPdfs.set(runId, {
           bytes: pdf.bytes,
@@ -119,6 +121,7 @@ export async function POST(request: Request): Promise<Response> {
       program: result.program,
       steps: result.steps ?? null,
       garmentLabel: result.garmentLabel,
+      provenance: result.provenance ?? null,
       version: nextVersion,
       pdfUrl,
     });

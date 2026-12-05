@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest";
+import type { DesignSpec } from "@shveyka/core/pattern/contracts";
+import { buildSupplierPattern } from "./build";
+import { REFERENCE_BODY } from "./fixtures/reference-body";
+
+/**
+ * Сборка выкройки на форме поставщика.
+ *
+ * Здесь проверяется то, что нельзя увидеть в коде: что чужая форма
+ * действительно собирается, что у результата есть provenance, и что перевод
+ * не оставляет в контуре вырожденных рёбер (FS-19).
+ */
+
+/** Спецификация изделия на форме поставщика. */
+function spec(templateId: string): DesignSpec {
+  return {
+    garment: "custom",
+    customLabel: "Жакет (Jaeger)",
+    silhouette: "straight",
+    waistFinish: "none",
+    dartPlacement: "none",
+    sleeve: "set-in-1",
+    collar: "none",
+    closure: "none",
+    lengthMm: 600,
+    easeProfile: "classic",
+    supplier: { supplierId: "freesewing", templateId },
+  };
+}
+
+describe("сборка на форме поставщика", () => {
+  it("собирает комплект деталей с provenance", async () => {
+    const pattern = await buildSupplierPattern({
+      spec: spec("brian"),
+      measurements: REFERENCE_BODY,
+    });
+    expect(pattern.pieces.length).toBeGreaterThan(0);
+    const provenance = pattern.provenance;
+    expect(provenance).toBeDefined();
+    expect(provenance?.supplierId).toBe("freesewing");
+    expect(provenance?.attribution ?? "").toContain("FreeSewing");
+    expect(provenance?.settingsDigest.length ?? 0).toBeGreaterThan(0);
+  });
+
+  it("в контуре нет вырожденных рёбер (FS-19)", async () => {
+    const pattern = await buildSupplierPattern({
+      spec: spec("jaeger"),
+      measurements: REFERENCE_BODY,
+    });
+    for (const piece of pattern.pieces) {
+      for (const segment of piece.outline) {
+        const length =
+          segment.kind === "arc"
+            ? segment.r * Math.abs(segment.to - segment.from)
+            : Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y);
+        expect(length, `вырожденное ребро в детали ${piece.name}`).toBeGreaterThan(0.01);
+      }
+    }
+  });
+
+  it("контроль говорит, что проверка формы частичная, а не полная", async () => {
+    const pattern = await buildSupplierPattern({
+      spec: spec("brian"),
+      measurements: REFERENCE_BODY,
+    });
+    const note = pattern.qc.issues.find((issue) => issue.code === "QC_SCOPE");
+    expect(note).toBeDefined();
+    expect(note?.level).toBe("info");
+  });
+
+  it("без мерок сборка падает с честным списком недостающих", async () => {
+    await expect(buildSupplierPattern({ spec: spec("brian"), measurements: {} })).rejects.toThrow(
+      /Не хватает мерок/
+    );
+  });
+
+  it("чужая основа без выбора не строится", async () => {
+    const broken = { ...spec("brian") };
+    delete (broken as { supplier?: unknown }).supplier;
+    await expect(
+      buildSupplierPattern({ spec: broken, measurements: REFERENCE_BODY })
+    ).rejects.toThrow(/основа/);
+  });
+
+  it("поставщик, которого нет, не подключается", async () => {
+    const alien = {
+      ...spec("brian"),
+      supplier: { supplierId: "garmentcode", templateId: "brian" },
+    };
+    await expect(
+      buildSupplierPattern({ spec: alien, measurements: REFERENCE_BODY })
+    ).rejects.toThrow(/не подключён/);
+  });
+});

@@ -2,6 +2,7 @@ import { z } from "zod";
 import type { GarmentType } from "../calculator/cutting";
 import type { ProjectStep } from "../schemas/knowledge";
 import type { HandleProvider } from "./handles";
+import type { Provenance } from "./provenance";
 
 /**
  * Шаг пошива переиспользуется из каталога проектов: формат один и тот же, чтобы
@@ -374,6 +375,22 @@ export const DesignSpecSchema = z.object({
   /** Складка и стрелка — если изделие их знает (брюки). */
   crease: CreaseSpecSchema.optional(),
   fabric: FabricSpecSchema.optional(),
+  /**
+   * Основа изделия: чья форма взята за образец.
+   *
+   * Поле выбирает человек, а всё остальное — версия, digest, лицензия и
+   * строка атрибуции — считает сервер: клиенту в этом не доверяем (§1.4-3).
+   * Поэтому в спецификации лежит только выбор, а подписанный provenance живёт
+   * в комплекте выкройки.
+   */
+  supplier: z
+    .object({
+      /** Поставщик: «freesewing». */
+      supplierId: z.string().min(1),
+      /** Шаблон поставщика: «brian», «jaeger», «bent». */
+      templateId: z.string().min(1),
+    })
+    .optional(),
 });
 
 export type DesignSpec = z.infer<typeof DesignSpecSchema>;
@@ -694,6 +711,16 @@ export interface PatternSet {
   pieces: PatternPiece[];
   version: number;
   qc: QcReport;
+  /**
+   * Откуда взята выкройка (§3.3).
+   *
+   * По смыслу поле обязательное: выкройка без provenance выглядит как брак, и
+   * выгружать её нельзя. По типу — необязательное: запись в хранилище могла
+   * появиться раньше, чем появилось само provenance, и тогда проверка
+   * контролёра («без provenance не выгружаем») срабатывает по-настоящему, а не
+   * молча пропускает файл.
+   */
+  provenance?: Provenance;
 }
 
 // ============================================================================
