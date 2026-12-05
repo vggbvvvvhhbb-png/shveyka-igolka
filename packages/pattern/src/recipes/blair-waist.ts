@@ -1,6 +1,7 @@
 import type {
   Dart,
   PatternPiece,
+  Point,
   Recipe,
   RecipeOptions,
   Segment,
@@ -286,6 +287,16 @@ export function buildTorsoPieces(
     { kind: "line", a: flip(backArm), b: flip(backSideWaist), name: "side" },
   ];
 
+  /**
+   * Внутренние линии детали.
+   *
+   * Деталь, которая идёт ниже талии, по талии не кроют: линия талии у неё
+   * внутри, а не на контуре. Так же устроена и наша новая база (см.
+   * `base/torso.ts`), и форма поставщика: внутренняя линия — это линия расклада
+   * или отметка, а не ребро.
+   */
+  const backInternalLines: Array<{ from: Point; to: Point; kind?: string }> = [];
+
   if (belowWaistIn > 0) {
     backOutline.push(
       // Бок ниже талии уходит наружу.
@@ -295,12 +306,20 @@ export function buildTorsoPieces(
       // Центр спинки ниже талии.
       { kind: "line", a: flip(backBottomCenter), b: flip(backCenterWaist), name: "back" }
     );
+    // Талия — внутри детали: от бока к спинке, двумя кусками.
+    backInternalLines.push(
+      { from: flip(backSideWaist), to: flip(backWaistStart), kind: "талия" },
+      { from: flip(backWaistStart), to: flip(backCenterWaist), kind: "талия" }
+    );
+  } else {
+    backOutline.push(
+      // Линия талии: от бока к спинке.
+      { kind: "line", a: flip(backSideWaist), b: flip(backWaistStart), name: "waist" },
+      { kind: "line", a: flip(backWaistStart), b: flip(backCenterWaist), name: "waist" }
+    );
   }
 
   backOutline.push(
-    // Линия талии: от бока к спинке.
-    { kind: "line", a: flip(backSideWaist), b: flip(backWaistStart), name: "waist" },
-    { kind: "line", a: flip(backWaistStart), b: flip(backCenterWaist), name: "waist" },
     // Центр спинки: от талии вверх, с лёгким заходом внутрь.
     flipSegment(curveIn(backCenterWaist, backNeck, 0.02))
   );
@@ -326,19 +345,30 @@ export function buildTorsoPieces(
   const frontBottomSide: P = { x: frontCutIn + (belowWaistIn > 0 ? 0.75 : 0), y: frontBottomY };
   const frontBottomCenter: P = { x: 0, y: frontBottomY };
 
-  const frontOutline: Segment[] = [
-    // Центр переда от горловины вниз.
-    { kind: "line", a: flip(frontNeckBottom), b: flip(frontWaistCenter), name: "front" },
-    // Линия талии полочки — с вытачками.
-    { kind: "line", a: flip(frontWaistCenter), b: flip(frontWaistSide), name: "waist" },
-  ];
+  const frontOutline: Segment[] = [];
+  const frontInternalLines: Array<{ from: Point; to: Point; kind?: string }> = [];
 
   if (belowWaistIn > 0) {
     frontOutline.push(
-      // Бок ниже талии уходит наружу.
-      { kind: "line", a: flip(frontWaistSide), b: flip(frontBottomSide), name: "side" },
+      // Центр переда от горловины вниз, мимо талии, до низа детали.
+      { kind: "line", a: flip(frontNeckBottom), b: flip(frontBottomCenter), name: "front" },
       // Низ детали.
-      { kind: "line", a: flip(frontBottomSide), b: flip(frontBottomCenter), name: "hem" }
+      { kind: "line", a: flip(frontBottomCenter), b: flip(frontBottomSide), name: "hem" },
+      // Бок ниже талии.
+      { kind: "line", a: flip(frontBottomSide), b: flip(frontWaistSide), name: "side" }
+    );
+    // Талия — внутри детали: по ней отмечают линию расклада, но не кроют.
+    frontInternalLines.push({
+      from: flip(frontWaistCenter),
+      to: flip(frontWaistSide),
+      kind: "талия",
+    });
+  } else {
+    frontOutline.push(
+      // Центр переда от горловины вниз.
+      { kind: "line", a: flip(frontNeckBottom), b: flip(frontWaistCenter), name: "front" },
+      // Линия талии полочки — с вытачками.
+      { kind: "line", a: flip(frontWaistCenter), b: flip(frontWaistSide), name: "waist" }
     );
   }
 
@@ -404,7 +434,7 @@ export function buildTorsoPieces(
     },
     grain: { from: flip({ x: 0, y: backWaistY }), to: flip({ x: 0, y: 0 }) },
     notches: [
-      { edge: "waist", t: 0.5, pair: "waist-back" },
+      ...(belowWaistIn > 0 ? [] : [{ edge: "waist", t: 0.5, pair: "waist-back" }]),
       { edge: "side", t: 0.5, pair: "side" },
     ],
     darts: [],
@@ -412,6 +442,9 @@ export function buildTorsoPieces(
     onFold: true,
     pieceNumber: firstNumber,
     recipeRef: { book: "Blair 1897", chapter: "Plain Waist", page },
+    // Долевая сверяется с низом детали: талии на контуре нет, она внутри.
+    ...(belowWaistIn > 0 ? { grainReference: { edge: "hem", perpendicular: true } } : {}),
+    ...(backInternalLines.length > 0 ? { internalLines: backInternalLines } : {}),
   };
 
   const front: PatternPiece = {
@@ -429,7 +462,7 @@ export function buildTorsoPieces(
     },
     grain: { from: flip({ x: 0, y: frontWaistY }), to: flip({ x: 0, y: 0 }) },
     notches: [
-      { edge: "waist", t: 0.5, pair: "waist-front" },
+      ...(belowWaistIn > 0 ? [] : [{ edge: "waist", t: 0.5, pair: "waist-front" }]),
       { edge: "side", t: 0.5, pair: "side" },
     ],
     darts,
@@ -437,6 +470,9 @@ export function buildTorsoPieces(
     onFold: true,
     pieceNumber: firstNumber + 1,
     recipeRef: { book: "Blair 1897", chapter: "Plain Waist", page: page + 2 },
+    // Долевая сверяется с низом детали: талии на контуре нет, она внутри.
+    ...(belowWaistIn > 0 ? { grainReference: { edge: "hem", perpendicular: true } } : {}),
+    ...(frontInternalLines.length > 0 ? { internalLines: frontInternalLines } : {}),
   };
 
   return [back, front];

@@ -88,6 +88,18 @@ describe("жакет по Blair", () => {
     // У жакета баска: деталь длиннее ниже талии.
     expect(jacketBox.height).toBeGreaterThan(waistBox.height);
   });
+
+  it("контуры замкнуты, а талия лежит внутри детали", () => {
+    // Деталь, которая идёт ниже талии, по талии не кроют: талия — внутренняя
+    // линия, а контур при этом остаётся замкнутым. Разорванный контур у жакета
+    // был ошибкой построения: рёбра талии стояли в контуре после низа детали.
+    const pieces = buildBlairJacket(MEASURES, null, OPTIONS);
+    for (const piece of pieces) {
+      expect(pathIsClosed(piece.outline)).toBe(true);
+      expect(piece.outline.some((segment) => segment.name === "waist")).toBe(false);
+      expect(piece.internalLines?.map((line) => line.kind)).toContain("талия");
+    }
+  });
 });
 
 describe("ночная рубашка по Blair", () => {
