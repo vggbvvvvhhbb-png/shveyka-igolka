@@ -152,6 +152,405 @@
       "piecesCount": 4,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
       "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 2,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 1.120154,
+      "medianStepResponseMm": 0.256507,
+      "piecesCount": 2,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": [
+        {
+          "atValueMm": 766,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 768,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 769,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 773,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 774,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 775,
+          "responseMm": 1.379995,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 776,
+          "responseMm": 2.018004,
+          "topologyChanged": false
+        }
+      ]
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 2,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "cornelius",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 7,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "cornelius",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.683596,
+      "medianStepResponseMm": 0.573916,
+      "piecesCount": 7,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "cornelius",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 7,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "shelly",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 4,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "shelly",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 4,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "shelly",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.25045,
+      "medianStepResponseMm": 0.25045,
+      "piecesCount": 4,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.947408,
+      "medianStepResponseMm": 0.219331,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.768647,
+      "medianStepResponseMm": 0.28,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sven",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 1.003246,
+      "medianStepResponseMm": 0.2875,
+      "piecesCount": 5,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": [
+        {
+          "atValueMm": 880,
+          "responseMm": 1.453638,
+          "topologyChanged": false
+        }
+      ]
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sven",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 5,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sven",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.918001,
+      "medianStepResponseMm": 0.918,
+      "piecesCount": 5,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 1.081403,
+      "medianStepResponseMm": 0.28,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": [
+        {
+          "atValueMm": 922,
+          "responseMm": 1.576783,
+          "topologyChanged": false
+        }
+      ]
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.295001,
+      "medianStepResponseMm": 0.295,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.255001,
+      "medianStepResponseMm": 0.255,
+      "piecesCount": 8,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.126001,
+      "medianStepResponseMm": 0.126,
+      "piecesCount": 8,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.270001,
+      "medianStepResponseMm": 0.27,
+      "piecesCount": 8,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sarah",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 0,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sarah",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 0,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sarah",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 0,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "opal",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 5,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "opal",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 1.14711,
+      "medianStepResponseMm": 1.147109,
+      "piecesCount": 5,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "opal",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 5,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
     }
   ],
   "branches": [
@@ -213,6 +612,96 @@
       "atValueMm": 926,
       "jumpMm": 1.621374,
       "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@766",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 766,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@768",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 768,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@769",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 769,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@773",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 773,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@774",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 774,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@775",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 775,
+      "jumpMm": 1.379995,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.256507 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "titan:waist@776",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "titan",
+      "measurement": "waist",
+      "atValueMm": 776,
+      "jumpMm": 2.018004,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.256507 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "sven:chest@880",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "sven",
+      "measurement": "chest",
+      "atValueMm": 880,
+      "jumpMm": 1.453638,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.2875 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@922",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 922,
+      "jumpMm": 1.576783,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.28 мм).",
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     }
   ]

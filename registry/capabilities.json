@@ -62,18 +62,25 @@
           "shoulderToWrist",
           "wrist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 3,
         "hasGrainline": true,
         "hasNotches": true,
-        "foldParts": ["brian.back", "brian.front"],
+        "foldParts": [
+          "brian.back",
+          "brian.front"
+        ],
         "envelopeStatus": "none"
       },
       "jaeger": {
         "saSupport": "partial",
         "expandHonored": true,
         "bustPlugin": true,
-        "optionsClamped": ["rollLineCollarHeight"],
+        "optionsClamped": [
+          "rollLineCollarHeight"
+        ],
         "optionsClampApplied": true,
         "optionsRangeNotEnforced": [
           "bicepsEase",
@@ -143,7 +150,9 @@
           "shoulderToWrist",
           "wrist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 17,
         "hasGrainline": true,
         "hasNotches": true,
@@ -189,11 +198,16 @@
           "shoulderToWrist",
           "wrist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 4,
         "hasGrainline": true,
         "hasNotches": true,
-        "foldParts": ["brian.back", "brian.front"],
+        "foldParts": [
+          "brian.back",
+          "brian.front"
+        ],
         "envelopeStatus": "none"
       },
       "titan": {
@@ -269,7 +283,10 @@
         "partsCount": 8,
         "hasGrainline": true,
         "hasNotches": true,
-        "foldParts": ["cornelius.waistband", "cornelius.zipperguard"],
+        "foldParts": [
+          "cornelius.waistband",
+          "cornelius.zipperguard"
+        ],
         "envelopeStatus": "none"
       },
       "shelly": {
@@ -307,11 +324,17 @@
           "wrist",
           "shoulderToWrist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 4,
         "hasGrainline": true,
         "hasNotches": true,
-        "foldParts": ["shelly.front", "shelly.back", "shelly.neckband"],
+        "foldParts": [
+          "shelly.front",
+          "shelly.back",
+          "shelly.neckband"
+        ],
         "envelopeStatus": "none"
       },
       "toni": {
@@ -464,11 +487,16 @@
           "shoulderToWrist",
           "wrist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 5,
         "hasGrainline": true,
         "hasNotches": true,
-        "foldParts": ["sven.front", "sven.back"],
+        "foldParts": [
+          "sven.front",
+          "sven.back"
+        ],
         "envelopeStatus": "none"
       },
       "teagan": {
@@ -530,11 +558,16 @@
           "shoulderToWrist",
           "wrist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 3,
         "hasGrainline": true,
         "hasNotches": true,
-        "foldParts": ["teagan.front", "teagan.back"],
+        "foldParts": [
+          "teagan.front",
+          "teagan.back"
+        ],
         "envelopeStatus": "none"
       },
       "wahid": {
@@ -576,7 +609,9 @@
           "hips",
           "waist"
         ],
-        "measurementsOptional": ["highBust"],
+        "measurementsOptional": [
+          "highBust"
+        ],
         "partsCount": 8,
         "hasGrainline": true,
         "hasNotches": true,
