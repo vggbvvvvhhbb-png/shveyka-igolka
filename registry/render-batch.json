@@ -19,7 +19,9 @@
       "pdfBytes": 257122,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": ["GRAIN"],
+      "qcWarnings": [
+        "GRAIN"
+      ],
       "downloadable": true
     },
     "own:circle-skirt": {
@@ -94,10 +96,12 @@
       "pieces": 3,
       "canvasPaths": 14,
       "pdfPages": 19,
-      "pdfBytes": 303536,
+      "pdfBytes": 303537,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": ["GRAIN"],
+      "qcWarnings": [
+        "GRAIN"
+      ],
       "downloadable": true
     },
     "own:waist": {
@@ -109,7 +113,11 @@
       "pdfPages": 10,
       "pdfBytes": 174308,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
-      "qcErrors": ["SEAM_MISMATCH", "SEAM_MISMATCH", "WAIST_SUM"],
+      "qcErrors": [
+        "SEAM_MISMATCH",
+        "SEAM_MISMATCH",
+        "WAIST_SUM"
+      ],
       "qcWarnings": [],
       "downloadable": false,
       "blockedBy": "SEAM_MISMATCH, SEAM_MISMATCH, WAIST_SUM"
@@ -124,7 +132,9 @@
       "pdfBytes": 16291433,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": ["PROPORTION_UNVERIFIED"],
+      "qcWarnings": [
+        "PROPORTION_UNVERIFIED"
+      ],
       "downloadable": true
     },
     "own:nightgown": {
@@ -134,10 +144,12 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 36,
-      "pdfBytes": 1652291,
+      "pdfBytes": 1652290,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": ["PROPORTION_UNVERIFIED"],
+      "qcWarnings": [
+        "PROPORTION_UNVERIFIED"
+      ],
       "downloadable": true
     },
     "own:slip": {
@@ -147,7 +159,7 @@
       "pieces": 3,
       "canvasPaths": 16,
       "pdfPages": 20,
-      "pdfBytes": 329539,
+      "pdfBytes": 329546,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -160,10 +172,12 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 24,
-      "pdfBytes": 914638,
+      "pdfBytes": 914637,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": ["PROPORTION_UNVERIFIED"],
+      "qcWarnings": [
+        "PROPORTION_UNVERIFIED"
+      ],
       "downloadable": true
     },
     "own:jacket-blair": {
@@ -175,8 +189,13 @@
       "pdfPages": 13,
       "pdfBytes": 287056,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
-      "qcErrors": ["SEAM_MISMATCH", "SEAM_MISMATCH"],
-      "qcWarnings": ["HEM_MIN"],
+      "qcErrors": [
+        "SEAM_MISMATCH",
+        "SEAM_MISMATCH"
+      ],
+      "qcWarnings": [
+        "HEM_MIN"
+      ],
       "downloadable": false,
       "blockedBy": "SEAM_MISMATCH, SEAM_MISMATCH"
     },
@@ -187,9 +206,13 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 76,
-      "pdfBytes": 1501932,
+      "pdfBytes": 1501933,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
-      "qcErrors": ["SEAM_MISMATCH", "SEAM_MISMATCH", "WAIST_SUM"],
+      "qcErrors": [
+        "SEAM_MISMATCH",
+        "SEAM_MISMATCH",
+        "WAIST_SUM"
+      ],
       "qcWarnings": [],
       "downloadable": false,
       "blockedBy": "SEAM_MISMATCH, SEAM_MISMATCH, WAIST_SUM"
@@ -201,10 +224,13 @@
       "pieces": 9,
       "canvasPaths": 30,
       "pdfPages": 34,
-      "pdfBytes": 1699825,
+      "pdfBytes": 1699826,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": ["TROUSERS_SIDE", "TROUSERS_CROTCH"],
+      "qcWarnings": [
+        "TROUSERS_SIDE",
+        "TROUSERS_CROTCH"
+      ],
       "downloadable": true
     },
     "freesewing:brian": {
@@ -227,7 +253,7 @@
       "pieces": 17,
       "canvasPaths": 52,
       "pdfPages": 36,
-      "pdfBytes": 5949565,
+      "pdfBytes": 5949568,
       "attribution": "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -240,7 +266,7 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 18,
-      "pdfBytes": 633782,
+      "pdfBytes": 633781,
       "attribution": "Основа: FreeSewing Корпусной блок (Bent) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -266,7 +292,7 @@
       "pieces": 7,
       "canvasPaths": 27,
       "pdfPages": 24,
-      "pdfBytes": 1053357,
+      "pdfBytes": 1053355,
       "attribution": "Основа: FreeSewing Велосипедные брюки (Cornelius) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -318,7 +344,7 @@
       "pieces": 3,
       "canvasPaths": 12,
       "pdfPages": 18,
-      "pdfBytes": 503875,
+      "pdfBytes": 503876,
       "attribution": "Основа: FreeSewing Футболка (Teagan) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -331,7 +357,7 @@
       "pieces": 8,
       "canvasPaths": 24,
       "pdfPages": 22,
-      "pdfBytes": 1575698,
+      "pdfBytes": 1575700,
       "attribution": "Основа: FreeSewing Жилет (Wahid) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -346,7 +372,9 @@
       "pdfPages": 4,
       "pdfBytes": 20442,
       "attribution": "Основа: FreeSewing Юбка (Sarah) v4.10.2, MIT, мерки ваши",
-      "qcErrors": ["INCOMPLETE_SET"],
+      "qcErrors": [
+        "INCOMPLETE_SET"
+      ],
       "qcWarnings": [],
       "downloadable": false,
       "blockedBy": "INCOMPLETE_SET"
@@ -358,9 +386,11 @@
       "pieces": 5,
       "canvasPaths": 15,
       "pdfPages": 14,
-      "pdfBytes": 399095,
+      "pdfBytes": 399097,
       "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
-      "qcErrors": ["INCOMPLETE_SET"],
+      "qcErrors": [
+        "INCOMPLETE_SET"
+      ],
       "qcWarnings": [],
       "downloadable": false,
       "blockedBy": "INCOMPLETE_SET"

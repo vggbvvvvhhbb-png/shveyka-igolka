@@ -302,6 +302,35 @@ function report(records: BatchRecord[]): void {
   }
 }
 
+/**
+ * Существо записи для сверки: всё, кроме размера PDF в байтах.
+ *
+ * Размер в байтах не сверяется: в PDF входит дата создания, и от прогона к
+ * прогону она меняет длину на байт-два. Геометрия и статус от даты не
+ * зависят — значит, сверять их можно, а байты нельзя: сверка падала бы
+ * сама по себе, без всякой правки кода.
+ */
+function comparableItems(items: unknown): unknown {
+  if (!items || typeof items !== "object") return items;
+  const out: Record<string, unknown> = {};
+  for (const [id, record] of Object.entries(items as Record<string, BatchRecord>)) {
+    out[id] = {
+      id: record.id,
+      label: record.label,
+      source: record.source,
+      pieces: record.pieces,
+      canvasPaths: record.canvasPaths,
+      pdfPages: record.pdfPages,
+      attribution: record.attribution,
+      qcErrors: record.qcErrors,
+      qcWarnings: record.qcWarnings,
+      downloadable: record.downloadable,
+      blockedBy: record.blockedBy ?? null,
+    };
+  }
+  return out;
+}
+
 async function main(): Promise<void> {
   const check = process.argv.includes("--check");
   const records = await measure();
@@ -338,7 +367,8 @@ async function main(): Promise<void> {
     // (версия, пояснение) меняются без изменения измерения.
     const same =
       JSON.stringify(current.dod) === JSON.stringify(payload.dod) &&
-      JSON.stringify(current.items) === JSON.stringify(payload.items);
+      JSON.stringify(comparableItems(current.items)) ===
+        JSON.stringify(comparableItems(payload.items));
     if (!same) {
       console.error("[batch-render] реестр разошёлся с кодом: пересоберите прогон");
       process.exitCode = 1;
