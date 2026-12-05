@@ -1,0 +1,11 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-05",
+  "decidedBy": "owner",
+  "note": "human-DoD итерации 2 (§16.3 конституции V5.1): выбрать 2–3 дизайна под физический макет. Решение владельца от 05.12.2026: жакет Jaeger, брюки Cornelius, свитер Sven. Файл принадлежит владельцу: пробник его не переписывает, а только проверяет, что выбранные дизайны собираются в комплект макета.",
+  "requirements": {
+    "designsMin": 2,
+    "designsMax": 3
+  },
+  "designs": ["freesewing:jaeger", "freesewing:cornelius", "freesewing:sven"]
+}

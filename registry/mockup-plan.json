@@ -1,0 +1,117 @@
+{
+  "version": "1.0.0",
+  "generator": "packages/pattern/scripts/mockup-probe.ts",
+  "generatorStatus": "measured",
+  "note": "Измеренный комплект макета по дизайнам, выбранным владельцем: детали, раскрой, порядок сборки, объём протокола и файла. Дизайн без блокеров контролёра комплектом макета не считается.",
+  "selection": {
+    "decidedBy": "owner",
+    "decidedAt": "2026-12-05",
+    "designs": [
+      "freesewing:jaeger",
+      "freesewing:cornelius",
+      "freesewing:sven"
+    ],
+    "source": "human-DoD итерации 2 (§16.3 конституции V5.1): выбрать 2–3 дизайна под физический макет. Решение владельца от 05.12.2026: жакет Jaeger, брюки Cornelius, свитер Sven. Файл принадлежит владельцу: пробник его не переписывает, а только проверяет, что выбранные дизайны собираются в комплект макета."
+  },
+  "dod": {
+    "designsRequired": 2,
+    "designsReady": 3,
+    "designsTotal": 3
+  },
+  "designs": {
+    "freesewing:jaeger": {
+      "id": "freesewing:jaeger",
+      "label": "Жакет (Jaeger)",
+      "source": "freesewing",
+      "attribution": "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
+      "pieces": 17,
+      "assemblySteps": 0,
+      "assemblySource": "not-derived",
+      "unverifiableSteps": 0,
+      "unattachedPieces": 17,
+      "cutMaterials": 1,
+      "fabricLengthMm": 1413,
+      "patternPages": 35,
+      "kitPages": 4,
+      "totalPages": 40,
+      "pdfBytes": 5964355,
+      "checklistItems": 19,
+      "blockers": [],
+      "warnings": [
+        "Деталь «jaeger.side»: долевая не задана — взята первая сторона контура",
+        "Деталь «jaeger.underCollar»: долевая не задана — взята первая сторона контура",
+        "Деталь «jaeger.innerPocketWelt»: долевая не задана — взята первая сторона контура",
+        "Деталь «Перед»: метки на внутренних линиях (frontPocketTopLeft-notch, frontPocketBottomLeft-notch) — шовными знаками не считаются",
+        "Деталь «Перед»: надсечек без ребра (neck-notch, shoulder-notch, armholePitch-notch, chestPocketBottomLeft-notch, chestPocketBottomRight-notch, lapelBreakPoint-notch, notchMax-notch, notch-notch, innerPocketLeft-notch, innerPocketRight-notch, armholeHollow-notch, waist-notch) — ближайшее ребро в 326.9 мм, рёбра детали без смысловых имён",
+        "Деталь «side»: надсечки без ребра (sideNotchFront, sideNotchBack) — ближайшее ребро в 322.0 мм, рёбра детали без смысловых имён",
+        "Деталь «Спинка»: надсечки без ребра (neck-notch, cbWaist-notch, waist-notch) — ближайшее ребро в 135.0 мм, рёбра детали без смысловых имён",
+        "Деталь «Стойка воротника»: надсечки без ребра (collarstandCbBottom-notch, collarstandCbTop-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «Воротник»: надсечки без ребра (collarstandCbTop-notch, notchTip-notch, notchTipLeft-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «Верхняя часть рукава»: надсечки без ребра (top-notch, tsElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «Нижняя часть рукава»: надсечки без ребра (top-notch, usElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Основа «jaeger»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем",
+        "Деталь «Стойка воротника»: припуск уменьшен с 10 мм до 6 мм — больший в эту деталь не помещается"
+      ],
+      "ready": true
+    },
+    "freesewing:cornelius": {
+      "id": "freesewing:cornelius",
+      "label": "Велосипедные брюки (Cornelius)",
+      "source": "freesewing",
+      "attribution": "Основа: FreeSewing Велосипедные брюки (Cornelius) v4.10.2, MIT, мерки ваши",
+      "pieces": 7,
+      "assemblySteps": 0,
+      "assemblySource": "not-derived",
+      "unverifiableSteps": 0,
+      "unattachedPieces": 7,
+      "cutMaterials": 1,
+      "fabricLengthMm": 924,
+      "patternPages": 23,
+      "kitPages": 3,
+      "totalPages": 27,
+      "pdfBytes": 1066932,
+      "checklistItems": 19,
+      "blockers": [],
+      "warnings": [
+        "Деталь «cornelius.legband»: долевая не задана — взята первая сторона контура",
+        "Деталь «cornelius.legbandKeystone»: поставщик не нарисовал её в этой сборке — деталь пустая",
+        "Деталь «cornelius.waistband»: линия шва у поставщика разомкнута — замкнули прямой стороной (40.8 мм)",
+        "Деталь «cornelius.waistband»: долевая не задана — взята первая сторона контура",
+        "Деталь «cornelius.pocket»: долевая не задана — взята первая сторона контура",
+        "Деталь «cornelius.zipperguard»: линия шва у поставщика разомкнута — замкнули прямой стороной (163.5 мм)",
+        "Деталь «cornelius.zipperguard»: долевая не задана — взята первая сторона контура",
+        "Деталь «legband»: надсечки без ребра (n1, n2, n3) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «waistband»: надсечка без ребра (n1) — ближайшее ребро в 220.0 мм, рёбра детали без смысловых имён",
+        "Основа «cornelius»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+      ],
+      "ready": true
+    },
+    "freesewing:sven": {
+      "id": "freesewing:sven",
+      "label": "Свитер (Sven)",
+      "source": "freesewing",
+      "attribution": "Основа: FreeSewing Свитер (Sven) v4.10.2, MIT, мерки ваши",
+      "pieces": 5,
+      "assemblySteps": 0,
+      "assemblySource": "not-derived",
+      "unverifiableSteps": 0,
+      "unattachedPieces": 5,
+      "cutMaterials": 1,
+      "fabricLengthMm": 881,
+      "patternPages": 27,
+      "kitPages": 3,
+      "totalPages": 31,
+      "pdfBytes": 850421,
+      "checklistItems": 19,
+      "blockers": [],
+      "warnings": [
+        "Деталь «sven.front»: долевая не задана — взята первая сторона контура",
+        "Деталь «sven.back»: долевая не задана — взята первая сторона контура",
+        "Деталь «sven.cuff»: долевая не задана — взята первая сторона контура",
+        "Деталь «sven.waistband»: долевая не задана — взята первая сторона контура",
+        "Основа «sven»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+      ],
+      "ready": true
+    }
+  }
+}
