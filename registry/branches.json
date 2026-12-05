@@ -1,7 +1,219 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "updatedAt": "2026-12-05",
-  "branches": [],
-  "note": "Реестр задекларированных ветвлений построения и скачков J_class (§5.8). Абсолютный Lipschitz на обвязке невозможен: snap, min/max и переключение топологии делают геометрию разрывной по построению. Гейт 11 проверяет не «нет скачков», а «нет незадекларированных скачков»: сканирование мерки с шагом 1 мм даёт карту ветвлений, и каждое ветвление должно быть здесь — иначе error. Реестр заполняется измерением (итерация 1+), поэтому сейчас пуст.",
-  "measurementStatus": "not-measured"
+  "note": "Карта ветвлений и констант Липшица (§5.8). Заполняется измерением: скан мерки с шагом 1 мм даёт отклик геометрии на каждом шаге; отклик, превышающий jumpFactor × медиану, объявляется скачком и должен быть заявлен здесь — иначе гейт 11 считает его незадекларированным. Константа Липшица класса — это максимальный отклик внутри ветки: за её пределами построение разрывно по построению, и разрыв должен быть назван.",
+  "measurementStatus": "measured",
+  "scans": [
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "brian",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 1.003246,
+      "medianStepResponseMm": 0.2875,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": [
+        {
+          "atValueMm": 888,
+          "responseMm": 1.453638,
+          "topologyChanged": false
+        }
+      ]
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "brian",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "brian",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 1.661296,
+      "medianStepResponseMm": 0.481437,
+      "piecesCount": 17,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.091201,
+      "medianStepResponseMm": 0.0912,
+      "piecesCount": 17,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.138909,
+      "medianStepResponseMm": 0.138908,
+      "piecesCount": 17,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0.270001,
+      "medianStepResponseMm": 0.27,
+      "piecesCount": 4,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": [
+        {
+          "atValueMm": 871,
+          "responseMm": 1.557485,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 885,
+          "responseMm": 1.573217,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 899,
+          "responseMm": 1.589108,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 913,
+          "responseMm": 1.661296,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 926,
+          "responseMm": 1.621374,
+          "topologyChanged": false
+        }
+      ]
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 4,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 4,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    }
+  ],
+  "branches": [
+    {
+      "id": "brian:chest@888",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "brian",
+      "measurement": "chest",
+      "atValueMm": 888,
+      "jumpMm": 1.453638,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.2875 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "bent:chest@871",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "atValueMm": 871,
+      "jumpMm": 1.557485,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "bent:chest@885",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "atValueMm": 885,
+      "jumpMm": 1.573217,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "bent:chest@899",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "atValueMm": 899,
+      "jumpMm": 1.589108,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "bent:chest@913",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "atValueMm": 913,
+      "jumpMm": 1.661296,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "bent:chest@926",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "atValueMm": 926,
+      "jumpMm": 1.621374,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    }
+  ]
 }

@@ -35,3 +35,7 @@ jobs:
       # изменился, а матрица в репозитории нет — заявлять поддержку нельзя.
       - name: матрица возможностей соответствует коду
         run: pnpm --filter @shveyka/pattern exec tsx scripts/capability-probe.ts --check
+      # Карта ветвлений и константа Липшица — тоже измерение (§5.8, гейт 11):
+      # новый разрыв в построении обязан быть заявлен, а не появиться молча.
+      - name: карта ветвлений соответствует коду
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/branch-probe.ts --check

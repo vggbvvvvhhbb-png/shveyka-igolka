@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { runContractKit, type ContractFixture } from "@shveyka/core/supplier/contract-kit";
+import { readBranchMap, lipschitzFor } from "@shveyka/core/supplier/branch-map";
 import type { SupplierProgram } from "@shveyka/core/supplier/contract";
 import { createFreesewingAdapter } from "./freesewing";
+import { REFERENCE_BODY } from "./fixtures/reference-body";
 
 /**
  * Контрактные тесты адаптера FreeSewing.
@@ -10,38 +12,11 @@ import { createFreesewingAdapter } from "./freesewing";
  * подключается к нему параметризованно. Проверки, которые нечем проверять
  * (нет источника нормы), возвращаются отдельным списком: они не «зелёные»,
  * они — честно непроверенные (§2.4).
- */
-
-/**
- * Мерки для шаблона Brian.
  *
- * Наш словарь покрывает пять мерок FreeSewing (обхват груди, талии, бёдер,
- * шеи, руки); остальные девять берутся в словаре поставщика — форма студии
- * их пока не спрашивает (см. решение 71, раздел «Что осталось»).
+ * Мерки берутся из эталонного тела: с тем же телом, на котором измерены
+ * матрица возможностей и карта ветвлений. Иначе числа разных прогонов
+ * несравнимы, а проверка непрерывности ловила бы сама себя.
  */
-const MEASUREMENTS: Record<string, number> = {
-  // Наш словарь.
-  bust: 900,
-  waist: 780,
-  hip: 960,
-  neckGirth: 360,
-  armGirth: 320,
-  underarmLength: 200,
-  waistToKnee: 560,
-  waistToFloor: 1050,
-  // Словарь поставщика, которого у нас пока нет.
-  chest: 900,
-  biceps: 320,
-  hpsToBust: 280,
-  hpsToWaistBack: 440,
-  neck: 360,
-  shoulderToShoulder: 400,
-  shoulderSlope: 25,
-  waistToArmpit: 200,
-  waistToHips: 200,
-  shoulderToWrist: 560,
-  wrist: 160,
-};
 
 const PROGRAM: SupplierProgram = {
   supplierId: "freesewing",
@@ -53,18 +28,21 @@ const PROGRAM: SupplierProgram = {
 /**
  * Ожидание по комплекту — снято заранее, а не взято из выхода поставщика
  * (иначе проверка комплектности была бы тавтологией, §2.4 CT-12).
+ *
+ * Идентификаторы деталей у поставщика не уникальны между шаблонами, поэтому
+ * у нас они с именем шаблона: «brian:brian.front».
  */
 const FIXTURE: ContractFixture = {
-  measurements: MEASUREMENTS,
+  measurements: REFERENCE_BODY,
   program: PROGRAM,
   expectedPieces: [
-    { id: "brian.back", minSegments: 4 },
-    { id: "brian.front", minSegments: 4 },
-    { id: "library.sleeve", minSegments: 4 },
+    { id: "brian:brian.back", minSegments: 4 },
+    { id: "brian:brian.front", minSegments: 4 },
+    { id: "brian:library.sleeve", minSegments: 4 },
   ],
   clampToleranceMm: 0.01,
   lipschitzMeasurement: "chest",
-  asymmetricPairs: [["brian.front", "brian.back"]],
+  asymmetricPairs: [["brian:brian.front", "brian:brian.back"]],
 };
 
 describe("Адаптер FreeSewing", () => {
@@ -74,16 +52,25 @@ describe("Адаптер FreeSewing", () => {
     expect(report.violations.map((v) => `${v.code}: ${v.detail}`)).toEqual([]);
     // Проверки, которые нечем проверять, перечисляем явно: молчаливый
     // «unverifiable» — это спрятанный провал.
-    expect(report.unverifiable.map((v) => v.code)).toContain("CT-7");
-    // Парность швов и совпадение надсечек: у FreeSewing нет ни источника
-    // прибавки, ни машинно-читаемого соответствия точек шва.
+    // Парность швов: у FreeSewing нет источника заявленной прибавки.
     expect(report.unverifiable.map((v) => v.code)).toContain("CT-2");
+    // Совпадение надсечек: у поставщика нет машинно-читаемого соответствия
+    // точек шва, и совпадение имён надсечек — не соответствие.
     expect(report.unverifiable.map((v) => v.code)).toContain("CT-3");
   });
 
-  it("передаёт мерки в словарь поставщика и помечает потерю точности", async () => {
+  it("переводит наши мерки в словарь поставщика и помечает потерю точности", async () => {
     const adapter = await createFreesewingAdapter();
-    const mapped = adapter.mapMeasurements(MEASUREMENTS, PROGRAM);
+    // Тело в нашем словаре: перевод нужен, а прямых значений поставщика нет.
+    const ourMeasurements = {
+      bust: 900,
+      waist: 780,
+      hip: 960,
+      neckGirth: 360,
+      armGirth: 320,
+      underarmLength: 200,
+    };
+    const mapped = adapter.mapMeasurements(ourMeasurements, PROGRAM);
     expect(mapped.mapped.chest).toBe(900);
     expect(mapped.mapped.waist).toBe(780);
     expect(mapped.mapped.hips).toBe(960);
@@ -94,6 +81,14 @@ describe("Адаптер FreeSewing", () => {
     expect(mapped.mapped.seatFrontArc).toBeUndefined();
     // Потеря точности зафиксирована явно.
     expect(mapped.lossy.some((loss) => loss.to === "chest")).toBe(true);
+  });
+
+  it("не даёт переводу перебить мерку, заданную в словаре поставщика", async () => {
+    const adapter = await createFreesewingAdapter();
+    const mapped = adapter.mapMeasurements({ ...REFERENCE_BODY, chest: 940, bust: 900 }, PROGRAM);
+    // Значение, заданное прямо в словаре поставщика, важнее нашего перевода.
+    expect(mapped.mapped.chest).toBe(940);
+    expect(mapped.mapped.bust).toBe(940);
   });
 
   it("не строит шаблон, если не хватает обязательных мерок", async () => {
@@ -109,7 +104,7 @@ describe("Адаптер FreeSewing", () => {
       ...PROGRAM,
       options: { chestEase: 5 },
     };
-    const mapped = adapter.mapMeasurements(MEASUREMENTS, program);
+    const mapped = adapter.mapMeasurements(REFERENCE_BODY, program);
     const bundle = adapter.compile(program, mapped);
     // FreeSewing 4.10.2 диапазон не применяет: 500 % припуска дают мусор.
     // Значит клампить обязаны мы.
@@ -119,13 +114,15 @@ describe("Адаптер FreeSewing", () => {
 
   it("объявляет происхождение и единственного владельца припуска", async () => {
     const adapter = await createFreesewingAdapter();
-    const mapped = adapter.mapMeasurements(MEASUREMENTS, PROGRAM);
+    const mapped = adapter.mapMeasurements(REFERENCE_BODY, PROGRAM);
     const bundle = adapter.compile(PROGRAM, mapped);
     expect(bundle.allowanceOwner).toBe("own");
     expect(bundle.provenance.supplierId).toBe("freesewing");
     expect(bundle.provenance.baseProgramId).toBe("brian");
     expect(bundle.provenance.status).toBe("corpus");
     expect(bundle.provenance.attribution).toContain("FreeSewing");
+    // Дайджест входа покрывает весь вход, а не одну мерку (FS-15).
+    expect(bundle.provenance.settingsDigest).toMatch(/^[0-9a-f]{16}$/);
     // Припуск задан один раз: у всех деталей он наш.
     for (const piece of bundle.pieces) {
       expect(piece.seamAllowance.mm).toBe(10);
@@ -134,9 +131,9 @@ describe("Адаптер FreeSewing", () => {
 
   it("задаёт деталям наши имена рёбер, а не чужие", async () => {
     const adapter = await createFreesewingAdapter();
-    const mapped = adapter.mapMeasurements(MEASUREMENTS, PROGRAM);
+    const mapped = adapter.mapMeasurements(REFERENCE_BODY, PROGRAM);
     const bundle = adapter.compile(PROGRAM, mapped);
-    const front = bundle.pieces.find((piece) => piece.id === "brian.front");
+    const front = bundle.pieces.find((piece) => piece.id === "brian:brian.front");
     expect(front).toBeDefined();
     const names = new Set(front?.outline.map((segment) => segment.name));
     // Пройма и горловина — ребра контура, и мы переводим их в наш словарь.
@@ -146,5 +143,56 @@ describe("Адаптер FreeSewing", () => {
     expect(names.has("frontCollar")).toBe(false);
     // Талия у рубашки — не ребро контура, а внутренняя линия.
     expect(front?.internalLines?.map((line) => line.kind)).toContain("waist");
+  });
+
+  it("из одной и той же мерки даёт одну и ту же геометрию", async () => {
+    // FS-5: plugin-bust меняет смысл мерок груди. Если подмена сработала бы,
+    // геометрия разошлась бы с той, что получена без явного bust.
+    const adapter = await createFreesewingAdapter();
+    const withBust = adapter.mapMeasurements({ ...REFERENCE_BODY, bust: 900 }, PROGRAM);
+    const withoutBust = adapter.mapMeasurements(
+      { ...REFERENCE_BODY, bust: undefined as unknown as number },
+      PROGRAM
+    );
+    const a = adapter.compile(PROGRAM, withBust);
+    const b = adapter.compile(PROGRAM, withoutBust);
+    expect(a.pieces.length).toBe(b.pieces.length);
+    for (let i = 0; i < a.pieces.length; i++) {
+      expect(a.pieces[i].outline.length).toBe(b.pieces[i].outline.length);
+      expect(JSON.stringify(a.pieces[i].outline)).toBe(JSON.stringify(b.pieces[i].outline));
+    }
+  });
+
+  it("различает шаблоны, детали которых названы одинаково", async () => {
+    // Bent собран на деталях Brian, поэтому у поставщика имена деталей
+    // совпадают. У нас идентификатор обязан различать шаблоны.
+    const adapter = await createFreesewingAdapter();
+    const bentProgram: SupplierProgram = { ...PROGRAM, templateId: "bent" };
+    const bent = adapter.compile(bentProgram, adapter.mapMeasurements(REFERENCE_BODY, bentProgram));
+    const brian = adapter.compile(PROGRAM, adapter.mapMeasurements(REFERENCE_BODY, PROGRAM));
+    const bentIds = bent.pieces.map((piece) => piece.id);
+    const brianIds = brian.pieces.map((piece) => piece.id);
+    expect(bentIds.some((id) => brianIds.includes(id))).toBe(false);
+    expect(bent.pieces.length).toBe(4);
+  });
+
+  it("проверяет непрерывность по измеренной константе Липшица", async () => {
+    // Константа и карта скачков измерены тем же измерителем, что и эта
+    // проверка, — но на карте, лежащей в репозитории: новый разрыв в
+    // построении не совпадёт с заявленным и будет пойман.
+    const map = readBranchMap();
+    const lipschitzL = lipschitzFor(map, "brian", "chest");
+    expect(lipschitzL).not.toBeNull();
+    const adapter = await createFreesewingAdapter();
+    const report = runContractKit(adapter, {
+      ...FIXTURE,
+      lipschitzL: lipschitzL ?? undefined,
+      branchMap: map,
+      lipschitzStepMm: 1,
+      lipschitzRangeMm: 30,
+    });
+    expect(report.violations.map((v) => `${v.code}: ${v.detail}`)).toEqual([]);
+    // Непрерывность проверена по-настоящему, а не объявлена.
+    expect(report.passed).toContain("CT-7");
   });
 });

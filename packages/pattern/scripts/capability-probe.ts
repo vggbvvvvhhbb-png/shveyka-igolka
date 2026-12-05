@@ -15,53 +15,16 @@ import { join } from "node:path";
 
 import { repoRoot } from "@shveyka/core/registry/paths";
 import { loadFreesewingTemplates, type FsDesign } from "../src/supplier/freesewing";
+import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
 
 /**
  * Мерки для прогона.
  *
- * Значения правдоподобны и не привязаны к конкретной фигуре: матрица
- * измеряет возможности шаблона, а не посадку конкретного человека.
+ * Берётся эталонное тело из фикстуры: один набор мерок для всех измерителей
+ * (матрица возможностей, карта ветвлений, константа Липшица). Иначе числа
+ * разных прогонов несравнимы между собой.
  */
-const MEASUREMENTS: Record<string, number> = {
-  ankle: 230,
-  biceps: 320,
-  bustFront: 430,
-  bustPointToUnderbust: 250,
-  bustSpan: 180,
-  chest: 900,
-  crossSeam: 720,
-  crossSeamFront: 280,
-  crotchDepth: 280,
-  head: 560,
-  heel: 250,
-  highBust: 880,
-  highBustFront: 430,
-  hips: 960,
-  hpsToBust: 280,
-  hpsToWaistBack: 440,
-  hpsToWaistFront: 420,
-  inseam: 780,
-  knee: 550,
-  neck: 360,
-  seat: 960,
-  seatBack: 500,
-  shoulderSlope: 25,
-  shoulderToElbow: 300,
-  shoulderToShoulder: 400,
-  shoulderToWrist: 560,
-  underbust: 780,
-  upperLeg: 560,
-  waist: 780,
-  waistBack: 400,
-  waistToArmpit: 200,
-  waistToFloor: 1050,
-  waistToHips: 200,
-  waistToKnee: 560,
-  waistToSeat: 200,
-  waistToUnderbust: 350,
-  waistToUpperLeg: 200,
-  wrist: 160,
-};
+const MEASUREMENTS: Record<string, number> = REFERENCE_BODY;
 
 /** Часть данных шаблона после построения. */
 type PartData = {

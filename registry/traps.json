@@ -1,0 +1,206 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-05",
+  "note": "Карта ловушек поставщика формы (§4.1). Каждая ловушка FreeSewing должна быть закрыта сторожем: кодом, проверкой, измерением или записью реестра. Сторож, файла которого нет, сторожем не считается — это проверяется тестом. Статусы различают «закрыто», «закрыто частично» и «отложено с причиной»: частично закрытая ловушка не выдаётся за закрытую.",
+  "traps": [
+    {
+      "id": "FS-1",
+      "title": "sa=false по умолчанию; наличие припуска — решение дизайнера, не библиотеки",
+      "danger": "часть дизайнов припуск просто не рисует",
+      "guard": "Измеритель прогоняет шаблон с sa:0 и sa:10 и сравнивает контуры: если разницы нет — saSupport: none. Адаптер строит всегда с sa:0 и объявляет владельца припуска.",
+      "guardKind": "probe",
+      "guardLocation": "packages/pattern/scripts/capability-probe.ts",
+      "status": "guarded",
+      "evidence": "Измерено 05.12.2026 на 4.10.2: saSupport=none у brian, jaeger и bent; при sa>0 поставщик строит saBase.offset(sa) сам.",
+      "ctRefs": ["CT-5"]
+    },
+    {
+      "id": "FS-2",
+      "title": "Семантика complete↔sa менялась между версиями",
+      "danger": "тихая смена поведения при бампе",
+      "guard": "Версия поставщика запинена точным числом в каталоге зависимостей, digest измерен и лежит в карточке поставщика; комплектность построения проверяется CT-12 при фиксированной связке complete:true и sa:0.",
+      "guardKind": "registry",
+      "guardLocation": "registry/suppliers.json",
+      "status": "guarded",
+      "evidence": "Каталог pnpm-workspace: @freesewing/* 4.10.2 — точный пин, не диапазон. Digest sha512 пакета измерен и записан в карточку.",
+      "ctRefs": ["CT-12"]
+    },
+    {
+      "id": "FS-3",
+      "title": "expand=true, но решает дизайн; при false прямоугольные детали опускаются",
+      "danger": "комплектность ломается молча",
+      "guard": "Адаптер форсит expand:true и complete:true при каждой сборке; число деталей сверяется с ожиданием, снятым заранее (CT-12).",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "В адаптере задано expand:true, complete:true; комплектность brian — 3 детали, jaeger — 17, bent — 4 (измерено).",
+      "ctRefs": ["CT-12"]
+    },
+    {
+      "id": "FS-4",
+      "title": "absoluteOptions генерируется, а не задаётся; выход за диапазон — молчаливый кламп",
+      "danger": "прибавка в мм превращается в обратную задачу",
+      "guard": "Кламп делаем мы: значение ограничивается диапазоном самого шаблона, факт срезания попадает в warnings и в read-back achievedOptions; CT-9 сверяет achieved с запрошенным.",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "Измерено 05.12.2026: chestEase=5 (500 %) даёт absoluteOptions 4500 мм; диапазоны не применяются у brian и bent, применяются у jaeger. Кламп и read-back — в адаптере.",
+      "ctRefs": ["CT-9"]
+    },
+    {
+      "id": "FS-5",
+      "title": "plugin-bust подменяет смысл мерок: bust := chest, chest := highBust",
+      "danger": "ошибка 5–10 см, проходящая все гейты",
+      "guard": "Карточка bustPlugin измерена; обхват груди передаётся явно и под обоими именами (chest и bust), поэтому подмена не срабатывает; тест «одина и та же мерка → одна и та же геометрия» сверяет сборку с bust и без него.",
+      "guardKind": "test",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.test.ts",
+      "status": "guarded",
+      "evidence": "Измерено 05.12.2026: подмена срабатывает только если включён draftForHighBust И задана highBust И НЕ задана bust. Мы всегда передаём bust.",
+      "ctRefs": []
+    },
+    {
+      "id": "FS-6",
+      "title": "plugin-measurements выводит seatFront, seatBackArc, waistFrontArc, crossSeamBack",
+      "danger": "инъекция производных = они пересчитываются",
+      "guard": "Карта мерок помечает роль каждой мерки (base|derived) и единицу/направление; производные мерки не инъецируются никогда, а перевод пропускает их явно.",
+      "guardKind": "code",
+      "guardLocation": "packages/core/src/supplier/measure-map.ts",
+      "status": "guarded",
+      "evidence": "Исходник plugin-measurements 4.10.2, хук preDraft: плагин сам перезаписывает семь мерок (seat − seatBack и половины дуг) — инъекция была бы стёрта молча.",
+      "ctRefs": []
+    },
+    {
+      "id": "FS-7",
+      "title": "Словарь мерок ≠ ISO 8559 ≠ наши 33: shoulderSlope — в градусах, crossSeam — дуга",
+      "danger": "смешение углов, дуг и вертикалей",
+      "guard": "Карта мерок хранит unit, direction, derivation, lossiness и tolerance для каждой записи; раунд-трип проверяется CT-8.",
+      "guardKind": "code",
+      "guardLocation": "packages/core/src/supplier/measure-map.ts",
+      "status": "guarded",
+      "evidence": "Карта заполнена для 12 наших мерок с указанием единицы и направления; «наклон плеча» не переводится вовсе — у нас длина, у них угол.",
+      "ctRefs": ["CT-8"]
+    },
+    {
+      "id": "FS-8",
+      "title": "only и part.hide() дают частичный чертёж",
+      "danger": "висячие интерфейсы",
+      "guard": "Комплектность сверяется по факту выхода с ожиданием, снятым заранее (CT-12): лишние и недостающие детали — нарушение, а не предупреждение.",
+      "guardKind": "test",
+      "guardLocation": "packages/core/src/supplier/contract-kit.ts",
+      "status": "guarded",
+      "evidence": "CT-12 реализован; набор проверяет сам себя — сломанная сборка обязана ломать CT-12.",
+      "ctRefs": ["CT-12"]
+    },
+    {
+      "id": "FS-9",
+      "title": "layout=true — их раскладка деталей",
+      "danger": "конфликт с нашим nesting",
+      "guard": "Адаптер всегда строит с layout:false и берёт только геометрию деталей; позиции раскладки поставщика не читаются вовсе.",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "layout:false задан в адаптере; раскладка считается нашим кодом.",
+      "ctRefs": []
+    },
+    {
+      "id": "FS-10",
+      "title": "idPrefix='fs-', scale, units, margin влияют на SVG",
+      "danger": "коллизии DOM-id; масштаб ≠ 1:1",
+      "guard": "SVG поставщика не импортируется: мы берём геометрию деталей в миллиметрах, поэтому параметры вывода поставщика на нас не действуют. Своя печать калибруется сторонами 100 мм (CT-10 → печатные тесты).",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "В выдаче адаптера нет SVG поставщика — только наши PatternPiece в миллиметрах; норма калибровки printCalibration заведена в реестре бюджетов.",
+      "ctRefs": ["CT-10"]
+    },
+    {
+      "id": "FS-11",
+      "title": "locale — подписи локализованы",
+      "danger": "ключевание PieceClass по строке = мина",
+      "guard": "Класс детали определяется по внутреннему идентификатору детали (хвост id), а не по подписи поставщика; в таблице нет ни одной строки из локализации.",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "Таблица соответствия классов построена по хвосту идентификатора (front, back, sleeve, collar) — это внутренние id, не подписи.",
+      "ctRefs": []
+    },
+    {
+      "id": "FS-12",
+      "title": "Пути помечены классами оформления; служебные линии — не геометрия",
+      "danger": "импорт построительных линий как контур",
+      "guard": "Контур детали берётся только из пути seam; остальные пути фильтруются программно: макросы долевой и сгиба отделяются, пути, не совпавшие с вершинами контура, в выдачу не попадают. CT-1 проверяет замкнутость.",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "Фильтр по ролям путей реализован в конвертере детали; CT-1 зелёный на всех трёх шаблонах.",
+      "ctRefs": ["CT-1"]
+    },
+    {
+      "id": "FS-13",
+      "title": "«Резать 2», «по сгибу» — атрибуты и сниппеты, а не геометрия",
+      "danger": "парные длины не сходятся",
+      "guard": "В нашем контракте раскрой выражен явно: cutCount, onFold и foldLine; CT-4 требует их согласованности (по сгибу — значит есть линия сгиба, и наоборот).",
+      "guardKind": "test",
+      "guardLocation": "packages/core/src/pattern/contracts.ts",
+      "status": "guarded",
+      "evidence": "Линия сгиба переносится из макроса cutonfold поставщика; CT-4 реализован и проверяет обе стороны условия.",
+      "ctRefs": ["CT-4"]
+    },
+    {
+      "id": "FS-14",
+      "title": "Их припуск — от линии шва; наш offset потом ещё раз",
+      "danger": "двойной припуск",
+      "guard": "Адаптер всегда строит с sa:0 и объявляет allowanceOwner: own — владелец припуска ровно один; CT-5 падает при двойном припуске.",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "guarded",
+      "evidence": "sa:0 задан в адаптере, allowanceOwner: own в выдаче; CT-5 реализован.",
+      "ctRefs": ["CT-5"]
+    },
+    {
+      "id": "FS-15",
+      "title": "Multisets: разные детали разными мерками (асимметрия)",
+      "danger": "хэш не покрывает вход",
+      "guard": "Вход поставщика хэшируется целиком: канонический дайджест сортированного по ключам набора мерок и опций входит в provenance, поэтому два разных входа не скрываются под одним ключом.",
+      "guardKind": "code",
+      "guardLocation": "packages/core/src/supplier/contract.ts",
+      "status": "guarded",
+      "evidence": "Канонизация: ключи сортируются, значения приводятся к строке с фиксированной точностью; дайджест кладётся в provenance и в чек-поинт сборки.",
+      "ctRefs": ["CT-11"]
+    },
+    {
+      "id": "FS-16",
+      "title": "Pattern.sample() и curated-сеты реальных мерок",
+      "danger": "—",
+      "guard": "Для измерений используется эталонное тело, лежащее в репозитории как фикстура: по нему считаются матрица возможностей, карта ветвлений и константа Липшица. Curated-сеты реальных мерок недоступны: сеть к backend3.freesewing.org из этой среды не отвечает (проверено 05.12.2026), поэтому эталон — собственный, и это отмечено в карте.",
+      "guardKind": "registry",
+      "guardLocation": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "status": "partial",
+      "evidence": "Эталонное тело зафиксировано в репозитории и используется всеми измерителями; отличие от реального тела не измерено.",
+      "ctRefs": []
+    },
+    {
+      "id": "FS-17",
+      "title": "Драфт — синхронный CPU",
+      "danger": "блокирует event loop Next.js",
+      "guard": "Драфт поставщика не вызывается из рантайма веба: адаптер подключён к набору проверок и измерителям, а в студии будет вызываться из отдельного воркера с пулом.",
+      "guardKind": "code",
+      "guardLocation": "packages/pattern/src/supplier/freesewing.ts",
+      "status": "deferred",
+      "evidence": "Замер времени сборки есть (health(): p95 и холодный старт), но воркер ещё не сделан.",
+      "ctRefs": [],
+      "deferredReason": "Сторож (воркер с пулом) нужен вместе с подключением поставщика к студии — это итерация 2, часть 3. Пока драфт не вызывается из event loop, ловушка не срабатывает."
+    },
+    {
+      "id": "FS-18",
+      "title": "MIT: атрибуция обязательна; имена дизайнов не выдавать за свои",
+      "danger": "юридически и репутационно",
+      "guard": "Provenance обязателен в контракте выдачи: поставщик, версия, digest, программа-якорь и строка атрибуции. Бейдж в интерфейсе и в PDF ещё не выведен.",
+      "guardKind": "code",
+      "guardLocation": "packages/core/src/supplier/contract.ts",
+      "status": "partial",
+      "evidence": "Строка атрибуции формируется и едет в выдаче («Основа: FreeSewing …, MIT, мерки ваши»); бейдж в UI и PDF — часть 3.",
+      "ctRefs": []
+    }
+  ]
+}

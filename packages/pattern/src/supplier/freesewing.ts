@@ -7,7 +7,7 @@ import type {
   SupplierHealth,
   SupplierProgram,
 } from "@shveyka/core/supplier/contract";
-import { CapabilityMatrixSchema } from "@shveyka/core/supplier/contract";
+import { CapabilityMatrixSchema, canonicalSettingsDigest } from "@shveyka/core/supplier/contract";
 import { mapMeasurementsToFreesewing } from "@shveyka/core/supplier/measure-map";
 import { readRegistry } from "@shveyka/core/registry/registry";
 import type { Notch, PatternPiece, Point, Segment } from "@shveyka/core/pattern/contracts";
@@ -92,8 +92,14 @@ export type FreesewingTemplate = {
   id: string;
   /** Название для человека. */
   label: string;
-  /** Класс изделия в нашем словаре. */
-  garmentClass: "shirt" | "jacket" | "pants";
+  /**
+   * Класс изделия в нашем словаре.
+   *
+   * `block` — корпусной блок (мерочный каркас), а не изделие: именно такой
+   * шаблон FreeSewing называется «body block». Путать его с изделием нельзя:
+   * блок — это основа, из которой потом строят изделие.
+   */
+  garmentClass: "shirt" | "jacket" | "pants" | "block";
   /** Загрузчик шаблона. */
   load: () => Promise<FsDesign>;
 };
@@ -119,8 +125,13 @@ export const FREESEWING_TEMPLATES: FreesewingTemplate[] = [
   },
   {
     id: "bent",
-    label: "Брюки (Bent)",
-    garmentClass: "pants",
+    // Bent — это не брюки: такого шаблона у FreeSewing нет. «Bent body
+    // block» — корпусной блок (мерочный каркас мужской сорочки) с
+    // двухдетальным рукавом, собранный на деталях Brian с другими опциями
+    // (проверено по исходнику пакета @freesewing/bent 4.10.2, 05.12.2026).
+    // Название «Брюки» было нашей ошибкой — исправлено в решении 72.
+    label: "Корпусной блок (Bent)",
+    garmentClass: "block",
     load: async () => (await import("@freesewing/bent")).Bent as unknown as FsDesign,
   },
 ];
@@ -429,6 +440,9 @@ function pieceClassFor(supplierPartName: string): PatternPiece["pieceClass"] | u
     cuff: { klass: "cuff" },
     placket: { klass: "placket" },
     waistband: { klass: "waistband" },
+    // Двухдетальный рукав (Bent): верхняя и нижняя часть.
+    topsleeve: { klass: "sleeve" },
+    undersleeve: { klass: "sleeve" },
   };
   const found = table[tail];
   if (!found) return undefined;
@@ -455,6 +469,9 @@ function pieceName(supplierPartName: string): string {
     chestPocketBag: "Мешок нагрудного кармана",
     topSleeve: "Верхняя часть рукава",
     underSleeve: "Нижняя часть рукава",
+    // Двухдетальный рукав (Bent) — имена деталей у поставщика строчные.
+    topsleeve: "Верхняя часть рукава",
+    undersleeve: "Нижняя часть рукава",
   };
   return table[tail] ?? tail;
 }
@@ -474,8 +491,14 @@ type ConvertedPiece = {
  * если концы лежат на контуре, но не в вершинах — внутренняя линия
  * (линия груди, линия талии). Всё остальное — вспомогательная геометрия
  * построения, и в выдачу не попадает.
+ *
+ * Идентификатор детали — с именем шаблона впереди: у поставщика идентификаторы
+ * деталей не уникальны между шаблонами (Bent собран на деталях Brian, поэтому
+ * его детали называются `brian.front` и `brian.back` — те же имена, что у
+ * рубашки Brian). Без префикса два разных изделия делили бы один ключ.
  */
 function convertPart(
+  templateId: string,
   supplierPartName: string,
   data: FsPartData,
   seamAllowanceMm: number,
@@ -652,7 +675,7 @@ function convertPart(
   }
 
   const piece: PatternPiece = {
-    id: supplierPartName,
+    id: `${templateId}:${supplierPartName}`,
     name: pieceName(supplierPartName),
     outline: segments,
     seamAllowance: { mm: seamAllowanceMm },
@@ -873,6 +896,7 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
         // Скрытые детали — зависимости построения, а не детали раскроя.
         if (partData.hidden) continue;
         const converted = convertPart(
+          program.templateId,
           partName,
           partData,
           program.seamAllowanceMm,
@@ -928,6 +952,14 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
           supplierVersion: "4.10.2",
           supplierDigest: adapter.digest,
           baseProgramId: program.templateId,
+          // Дайджест покрывает весь вход: мерки и применённые опции целиком
+          // (FS-15). Хэш одной мерки не покрыл бы multisets, где разные детали
+          // строятся разными мерками.
+          settingsDigest: canonicalSettingsDigest({
+            programId: program.templateId,
+            measurements: mapped.mapped,
+            options,
+          }),
           delta: program.options,
           status: "corpus",
           attribution: `Основа: FreeSewing ${entry.template.label} v4.10.2, MIT, мерки ваши`,

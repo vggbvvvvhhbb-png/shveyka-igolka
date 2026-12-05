@@ -5,6 +5,8 @@ import type {
   SupplierAdapter,
   SupplierProgram,
 } from "./contract";
+import type { BranchMap } from "./branch-map";
+import { declaredBranchAt } from "./branch-map";
 
 /**
  * Contract Test Kit — единый набор проверок для любого поставщика (§2.4).
@@ -56,6 +58,18 @@ export type ContractFixture = {
   lipschitzL?: number;
   /** Мерка, которую двигают при проверке непрерывности (CT-7). */
   lipschitzMeasurement?: string;
+  /**
+   * Карта ветвлений (CT-7).
+   *
+   * Без неё скачок, превышающий константу Липшица, считается незадекларированным
+   * и роняет проверку: «скачок есть, но никто его не заявил» — это ровно тот
+   * случай, который гейт 11 ловит (§5.8).
+   */
+  branchMap?: BranchMap;
+  /** Шаг сканирования непрерывности, миллиметры (CT-7). */
+  lipschitzStepMm?: number;
+  /** Полуразмах сканирования непрерывности, миллиметры (CT-7). */
+  lipschitzRangeMm?: number;
   /**
    * Пары асимметричных деталей (CT-11): идентификаторы деталей.
    *
@@ -217,6 +231,38 @@ export function pieceBounds(piece: PatternPiece): {
     }
   }
   return { minX, maxX, minY, maxY };
+}
+
+/**
+ * Пиковая мерка студии: обхват груди.
+ *
+ * От неё зависят и длина, и ширина изделия, поэтому она лучше всего показывает
+ * разрывы построения: там, где смена мерки меняет топологию, реагирует всё.
+ */
+export const SCAN_ANCHOR_MEASUREMENT = "chest";
+
+/** Максимальный сдвиг геометрии между двумя сборками, миллиметры. */
+export function maxGeometryShift(a: GeometryBundle, b: GeometryBundle): number {
+  // Разное число деталей или разные идентификаторы — это смена топологии,
+  // то есть разрыв, а не сдвиг. Возвращаем бесконечность: значение «бесконечно
+  // большой сдвиг» проверка трактует как разрыв и ищет на него объявление.
+  if (a.pieces.length !== b.pieces.length) return Number.POSITIVE_INFINITY;
+  let worst = 0;
+  for (let i = 0; i < a.pieces.length; i++) {
+    const pieceA = a.pieces[i];
+    const pieceB = b.pieces[i];
+    if (pieceA.id !== pieceB.id) return Number.POSITIVE_INFINITY;
+    if (pieceA.outline.length !== pieceB.outline.length) return Number.POSITIVE_INFINITY;
+    for (let s = 0; s < pieceA.outline.length; s++) {
+      const pa = segmentPoints(pieceA.outline[s]);
+      const pb = segmentPoints(pieceB.outline[s]);
+      const steps = Math.min(pa.length, pb.length);
+      for (let k = 0; k < steps; k++) {
+        worst = Math.max(worst, distance(pa[k], pb[k]));
+      }
+    }
+  }
+  return worst;
 }
 
 // ============================================================================
@@ -526,7 +572,24 @@ const ct6: ContractCase = {
   },
 };
 
-/** CT-7: кусочный Липшиц. */
+/**
+ * CT-7: кусочный Липшиц.
+ *
+ * Проверка идёт по факту, а не по формулировке: мерка двигается с шагом
+ * 1 мм в обе стороны, и на каждом шаге измеряется, насколько сдвинулась
+ * геометрия (§5.8).
+ *
+ * Два состояния честно различаются:
+ *
+ * — отклик не больше константы Липшица — внутри ветки, всё в порядке;
+ * — отклик больше константы — построение разрывно, и этот разрыв обязан быть
+ *   заявленным в карте ветвлений. Не заявлен — ошибка.
+ *
+ * Проверка «одна точка с шагом 1 мм» была бы тождеством: константа
+ * измерена на той же точке, поэтому превысить её можно только на другой мерке.
+ * Сканирование диапазона даёт проверке настоящую силу: разрыв, возникший
+ * после правки кода, попадает в новое значение мерки, которого в карте нет.
+ */
 const ct7: ContractCase = {
   id: "CT-7",
   title: "Кусочный Липшиц",
@@ -556,34 +619,53 @@ const ct7: ContractCase = {
         },
       ];
     }
-    const baseMapped = adapter.mapMeasurements(fixture.measurements, fixture.program);
-    const baseBundle = adapter.compile(fixture.program, baseMapped);
-    const shifted = { ...fixture.measurements, [measurement]: base + 1 };
-    const shiftedBundle = adapter.compile(
-      fixture.program,
-      adapter.mapMeasurements(shifted, fixture.program)
-    );
-    let worst = 0;
-    for (let i = 0; i < Math.min(baseBundle.pieces.length, shiftedBundle.pieces.length); i++) {
-      const a = baseBundle.pieces[i];
-      const b = shiftedBundle.pieces[i];
-      const boundsA = pieceBounds(a);
-      const boundsB = pieceBounds(b);
-      worst = Math.max(
-        worst,
-        Math.abs(boundsA.minX - boundsB.minX),
-        Math.abs(boundsA.maxX - boundsB.maxX),
-        Math.abs(boundsA.minY - boundsB.minY),
-        Math.abs(boundsA.maxY - boundsB.maxY)
-      );
+
+    const stepMm = fixture.lipschitzStepMm ?? 1;
+    const rangeMm = fixture.lipschitzRangeMm ?? 5;
+    const limit = fixture.lipschitzL;
+
+    const build = (valueMm: number): GeometryBundle => {
+      const shifted = { ...fixture.measurements, [measurement]: valueMm };
+      return adapter.compile(fixture.program, adapter.mapMeasurements(shifted, fixture.program));
+    };
+
+    // Значения мерки: от base − range до base + range с шагом stepMm.
+    const values: number[] = [];
+    const steps = Math.round((rangeMm * 2) / stepMm);
+    for (let i = 0; i <= steps; i++) {
+      values.push(Number((base - rangeMm + i * stepMm).toFixed(6)));
     }
-    if (worst > fixture.lipschitzL) {
+
+    let previous = build(values[0]);
+    for (let i = 1; i < values.length; i++) {
+      const current = build(values[i]);
+      const shift = maxGeometryShift(previous, current);
+      previous = current;
+      // Сравнение с эпсилоном: константа измерена тем же способом, что и
+      // отклик, и без эпсилона равенство на границе читалось бы как превышение.
+      if (shift <= limit + 1e-9) continue;
+
+      // Отклик больше константы: построение разрывно. Такой разрыв обязан быть
+      // заявленным — иначе это тот самый «незадекларированный скачок», который
+      // гейт 11 ловит.
+      const declared = fixture.branchMap
+        ? declaredBranchAt(
+            fixture.branchMap,
+            fixture.program.templateId,
+            measurement,
+            values[i],
+            stepMm
+          )
+        : undefined;
+      if (declared) continue;
+
       violations.push({
         code: "CT-7",
         kind: "fail",
         detail:
-          `Мерка «${measurement}» +1 мм сдвинула геометрию на ${worst.toFixed(2)} мм, ` +
-          `заявленный предел ${fixture.lipschitzL} мм`,
+          `Мерка «${measurement}» ${values[i - 1]} → ${values[i]} мм сдвинула геометрию на ` +
+          `${Number.isFinite(shift) ? shift.toFixed(2) : "бесконечность"} мм ` +
+          `(заявленный предел ${limit} мм), и этот скачок не заявлен в карте ветвлений`,
       });
     }
     return violations;

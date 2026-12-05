@@ -15,18 +15,46 @@ import type { MeasurementLoss } from "./contract";
  * — всё, что переводится с потерей, помечаем явно, с допуском;
  * — всё, что не переводится, остаётся `unmapped` и блокирует построение;
  * — производные мерки поставщика не инъецируем никогда (FS-6).
+ *
+ * У каждой записи шесть полей (§4.1, FS-7): `unit`, `direction`, `derivation`,
+ * `lossiness`, `tolerance`, `role`. Без них перевод — это таблица строк, а
+ * перевод мерок — не перевод: смешение углов с дугами даёт выкройку, которая
+ * проходит проверки и не сшивается.
  */
+
+/**
+ * Что мерка значит по направлению.
+ *
+ * - `circumference` — обхват;
+ * - `length` — длина по линии;
+ * - `vertical` — вертикаль от точки отсчёта;
+ * - `angle` — угол в градусах;
+ * - `arc` — длина дуги.
+ */
+export type MeasureDirection = "circumference" | "length" | "vertical" | "angle" | "arc";
 
 /** Как переведена наша мерка в мерку поставщика. */
 export type MeasureMapEntry = {
   /** Ключ у поставщика. */
   supplierKey: string;
   /**
+   * Роль мерки.
+   *
+   * `base` — мерка тела, её задаёт человек; `derived` — мерку выводит
+   * поставщик (FS-6). Производные не инъецируются никогда.
+   */
+  role: "base" | "derived";
+  /** Единица измерения. */
+  unit: "mm" | "degree";
+  /** Что мерка означает. */
+  direction: MeasureDirection;
+  /**
    * Способ перевода:
    * — `direct` — то же самое, другое имя;
-   * — `renamed` — то же самое, но у поставщика другое имя.
+   * — `renamed` — то же самое, но у поставщика другое имя;
+   * — `derived` — поставщик выводит мерку сам.
    */
-  derivation: "direct" | "renamed";
+  derivation: "direct" | "renamed" | "derived";
   /** Чем теряем точность. Не задано — перевод точный. */
   loss?: {
     kind: "unit" | "direction" | "approximation";
@@ -43,12 +71,16 @@ export type MeasureMapEntry = {
 /**
  * Наши мерки, которые переводятся в словарь FreeSewing.
  *
- * Ключ — наша мерка, значение — куда она идёт и чем при этом теряется.
+ * Ключ — наша мерка, значение — куда она идёт, в какой единице, что означает
+ * и чем при этом теряется.
  */
 export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
   // Обхваты: у нас и у них это обхваты, расхождение только в названии.
   bust: {
     supplierKey: "chest",
+    role: "base",
+    unit: "mm",
+    direction: "circumference",
     derivation: "direct",
     loss: {
       kind: "direction",
@@ -61,14 +93,41 @@ export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
       toleranceRef: "measureMapChest",
     },
   },
-  waist: { supplierKey: "waist", derivation: "direct" },
-  hip: { supplierKey: "hips", derivation: "renamed" },
-  neckGirth: { supplierKey: "neck", derivation: "renamed" },
-  armGirth: { supplierKey: "biceps", derivation: "renamed" },
+  waist: {
+    supplierKey: "waist",
+    role: "base",
+    unit: "mm",
+    direction: "circumference",
+    derivation: "direct",
+  },
+  hip: {
+    supplierKey: "hips",
+    role: "base",
+    unit: "mm",
+    direction: "circumference",
+    derivation: "renamed",
+  },
+  neckGirth: {
+    supplierKey: "neck",
+    role: "base",
+    unit: "mm",
+    direction: "circumference",
+    derivation: "renamed",
+  },
+  armGirth: {
+    supplierKey: "biceps",
+    role: "base",
+    unit: "mm",
+    direction: "circumference",
+    derivation: "renamed",
+  },
 
   // Длины: у нас и у них — длина, но считается по-разному.
   underarmLength: {
     supplierKey: "waistToArmpit",
+    role: "base",
+    unit: "mm",
+    direction: "length",
     derivation: "renamed",
     loss: {
       kind: "approximation",
@@ -78,10 +137,25 @@ export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
       toleranceRef: "measureMapWaistToArmpit",
     },
   },
-  waistToKnee: { supplierKey: "waistToKnee", derivation: "direct" },
-  waistToFloor: { supplierKey: "waistToFloor", derivation: "direct" },
+  waistToKnee: {
+    supplierKey: "waistToKnee",
+    role: "base",
+    unit: "mm",
+    direction: "length",
+    derivation: "direct",
+  },
+  waistToFloor: {
+    supplierKey: "waistToFloor",
+    role: "base",
+    unit: "mm",
+    direction: "length",
+    derivation: "direct",
+  },
   trouserInseamLength: {
     supplierKey: "inseam",
+    role: "base",
+    unit: "mm",
+    direction: "length",
     derivation: "renamed",
     loss: {
       kind: "approximation",
@@ -93,6 +167,9 @@ export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
   },
   trouserCrotchDepth: {
     supplierKey: "crotchDepth",
+    role: "base",
+    unit: "mm",
+    direction: "length",
     derivation: "renamed",
     loss: {
       kind: "approximation",
@@ -104,6 +181,9 @@ export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
   },
   trouserKneeLength: {
     supplierKey: "waistToKnee",
+    role: "base",
+    unit: "mm",
+    direction: "length",
     derivation: "renamed",
     loss: {
       kind: "approximation",
@@ -113,6 +193,9 @@ export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
   },
   backLength: {
     supplierKey: "hpsToWaistBack",
+    role: "base",
+    unit: "mm",
+    direction: "length",
     derivation: "renamed",
     loss: {
       kind: "approximation",
@@ -129,16 +212,60 @@ export const FREESEWING_MEASURE_MAP: Record<string, MeasureMapEntry> = {
  *
  * Их нельзя инъецировать: поставщик пересчитает наше значение по-своему, и
  * расхождение будет выглядеть как «точность», а на деле — как ошибка (FS-6).
+ *
+ * Формулы — из исходника плагина 4.10.2 (проверено 05.12.2026): плагин
+ * перезаписывает эти мерки в хуке `preDraft`, поэтому инъекция всё равно была
+ * бы стёрта — но молча, и человек увидел бы чужую форму, а не свою.
  */
-export const FREESEWING_DERIVED_MEASUREMENTS = [
-  "seatFront",
-  "seatBackArc",
-  "seatFrontArc",
-  "waistFront",
-  "waistBackArc",
-  "waistFrontArc",
-  "crossSeamBack",
-] as const;
+export type DerivedMeasurementSpec = {
+  /** Все производные мерки — дуги в миллиметрах. */
+  unit: "mm";
+  direction: "arc";
+  /** Формула вывода поставщиком. */
+  formula: string;
+  /** Мерки, из которых мерка выводится. */
+  inputs: string[];
+};
+
+export const FREESEWING_DERIVED_MEASURE_MAP: Record<string, DerivedMeasurementSpec> = {
+  seatFront: {
+    unit: "mm",
+    direction: "arc",
+    formula: "seat − seatBack",
+    inputs: ["seat", "seatBack"],
+  },
+  seatBackArc: { unit: "mm", direction: "arc", formula: "seatBack ÷ 2", inputs: ["seatBack"] },
+  seatFrontArc: { unit: "mm", direction: "arc", formula: "seatFront ÷ 2", inputs: ["seatFront"] },
+  waistFront: {
+    unit: "mm",
+    direction: "arc",
+    formula: "waist − waistBack",
+    inputs: ["waist", "waistBack"],
+  },
+  waistBackArc: { unit: "mm", direction: "arc", formula: "waistBack ÷ 2", inputs: ["waistBack"] },
+  waistFrontArc: {
+    unit: "mm",
+    direction: "arc",
+    formula: "waistFront ÷ 2",
+    inputs: ["waistFront"],
+  },
+  crossSeamBack: {
+    unit: "mm",
+    direction: "arc",
+    formula: "crossSeam − crossSeamFront",
+    inputs: ["crossSeam", "crossSeamFront"],
+  },
+};
+
+/**
+ * Список производных мерок.
+ *
+ * Источник истины — карта выше: список выводится из неё, чтобы две записи не
+ * разошлись (как разошлись бы «в коде одно, в реестре другое»).
+ */
+export const FREESEWING_DERIVED_MEASUREMENTS: readonly string[] = Object.keys(
+  FREESEWING_DERIVED_MEASURE_MAP
+);
 
 /**
  * Наши мерки, которые в словарь FreeSewing не переводятся.
@@ -195,10 +322,31 @@ export function mapMeasurementsToFreesewing(
   const mapped: Record<string, number> = {};
   const lossy: MeasureMapping["lossy"] = [];
 
+  // Шаг первый: мерки, уже записанные в словаре поставщика, идут как есть.
+  //
+  // Они точнее перевода: если человек задал «chest» сам, то наш «bust» не
+  // должен его перебивать. Иначе перевод молча заменяет прямое значение,
+  // а это ровно тот случай, когда значение уехало бы, а отчёт об этом
+  // промолчал.
+  const supplierKeys = new Set(
+    Object.values(FREESEWING_MEASURE_MAP).map((entry) => entry.supplierKey)
+  );
+  for (const [key, value] of Object.entries(measurements)) {
+    if (!supplierKeys.has(key)) continue;
+    if (!Number.isFinite(value)) continue;
+    mapped[key] = value;
+  }
+
+  // Шаг второй: наши мерки переводятся в словарь поставщика, но только туда,
+  // где ещё ничего нет.
   for (const [ourKey, value] of Object.entries(measurements)) {
     const entry = FREESEWING_MEASURE_MAP[ourKey];
     if (!entry) continue;
+    // Производная мерка в нашем словаре — брак карты: её нельзя переводить
+    // (FS-6), и молчаливый пропуск здесь был бы незаметной поломкой.
+    if (entry.role === "derived") continue;
     if (!Number.isFinite(value)) continue;
+    if (mapped[entry.supplierKey] !== undefined) continue;
     mapped[entry.supplierKey] = value;
     if (entry.loss) {
       const toleranceMm = entry.loss.toleranceRef ? tolerances[entry.loss.toleranceRef] : undefined;

@@ -4,6 +4,7 @@ import type {
   CapabilityMatrix,
   GeometryBundle,
   MappedMeasurements,
+  Provenance,
   SupplierAdapter,
   SupplierProgram,
 } from "./contract";
@@ -73,6 +74,20 @@ const FIXTURE: ContractFixture = {
   expectedPieces: [{ id: "front", minSegments: 3 }],
 };
 
+/** Provenance заведомого поставщика: форма не важна, важно его наличие. */
+function fakeProvenance(): Provenance {
+  return {
+    supplierId: "fake",
+    supplierVersion: "0",
+    supplierDigest: "fake",
+    baseProgramId: "fake",
+    settingsDigest: "0000000000000000",
+    delta: {},
+    status: "extrapolated",
+    attribution: "тест",
+  };
+}
+
 describe("Contract Test Kit", () => {
   it("перечисляет все двенадцать проверок каталога", () => {
     expect(CONTRACT_CASES.map((contractCase) => contractCase.id)).toEqual([
@@ -99,15 +114,7 @@ describe("Contract Test Kit", () => {
         pieces: [broken],
         seams: [],
         allowanceOwner: "own",
-        provenance: {
-          supplierId: "fake",
-          supplierVersion: "0",
-          supplierDigest: "fake",
-          baseProgramId: "fake",
-          delta: {},
-          status: "extrapolated",
-          attribution: "тест",
-        },
+        provenance: fakeProvenance(),
         achievedOptions: {},
         warnings: [],
       })),
@@ -123,15 +130,7 @@ describe("Contract Test Kit", () => {
         pieces: [broken],
         seams: [],
         allowanceOwner: "own",
-        provenance: {
-          supplierId: "fake",
-          supplierVersion: "0",
-          supplierDigest: "fake",
-          baseProgramId: "fake",
-          delta: {},
-          status: "extrapolated",
-          attribution: "тест",
-        },
+        provenance: fakeProvenance(),
         achievedOptions: {},
         warnings: [],
       })),
@@ -147,15 +146,7 @@ describe("Contract Test Kit", () => {
         pieces: [piece("front")],
         seams: [],
         allowanceOwner: "supplier",
-        provenance: {
-          supplierId: "fake",
-          supplierVersion: "0",
-          supplierDigest: "fake",
-          baseProgramId: "fake",
-          delta: {},
-          status: "extrapolated",
-          attribution: "тест",
-        },
+        provenance: fakeProvenance(),
         achievedOptions: {},
         warnings: [],
       })),
@@ -177,15 +168,7 @@ describe("Contract Test Kit", () => {
           pieces: [broken],
           seams: [],
           allowanceOwner: "own",
-          provenance: {
-            supplierId: "fake",
-            supplierVersion: "0",
-            supplierDigest: "fake",
-            baseProgramId: "fake",
-            delta: {},
-            status: "extrapolated",
-            attribution: "тест",
-          },
+          provenance: fakeProvenance(),
           achievedOptions: {},
           warnings: [],
         };
@@ -201,15 +184,7 @@ describe("Contract Test Kit", () => {
         pieces: [piece("front")],
         seams: [],
         allowanceOwner: "own",
-        provenance: {
-          supplierId: "fake",
-          supplierVersion: "0",
-          supplierDigest: "fake",
-          baseProgramId: "fake",
-          delta: {},
-          status: "extrapolated",
-          attribution: "тест",
-        },
+        provenance: fakeProvenance(),
         // Просили 0.15, а получили 0.35 — молчаливый кламп.
         achievedOptions: { chestEase: 0.35 },
         warnings: [],
@@ -225,15 +200,7 @@ describe("Contract Test Kit", () => {
         pieces: [],
         seams: [],
         allowanceOwner: "own",
-        provenance: {
-          supplierId: "fake",
-          supplierVersion: "0",
-          supplierDigest: "fake",
-          baseProgramId: "fake",
-          delta: {},
-          status: "extrapolated",
-          attribution: "тест",
-        },
+        provenance: fakeProvenance(),
         achievedOptions: {},
         warnings: [],
       })),
@@ -257,15 +224,7 @@ describe("Contract Test Kit", () => {
           },
         ],
         allowanceOwner: "own",
-        provenance: {
-          supplierId: "fake",
-          supplierVersion: "0",
-          supplierDigest: "fake",
-          baseProgramId: "fake",
-          delta: {},
-          status: "extrapolated",
-          attribution: "тест",
-        },
+        provenance: fakeProvenance(),
         achievedOptions: {},
         warnings: [],
       })),

@@ -18,12 +18,14 @@
       "verifiedSource": "npm registry, dist-tags.latest = 4.10.2 (§18)",
       "integrationStatus": "partial",
       "plannedIteration": 2,
-      "integrationNote": "Адаптер собран (packages/pattern/src/supplier/freesewing.ts), Contract Test Kit зелёный на brian, capability matrix измерена для brian, jaeger и bent. В студии не подключён: форма мерок не спрашивает словарь поставщика, бейдж provenance в UI/PDF не выведен. Итерация 2, часть 2.",
+      "integrationNote": "Адаптер собран (packages/pattern/src/supplier/freesewing.ts), Contract Test Kit зелёный на brian, capability matrix измерена для brian, jaeger и bent, карта ветвлений заполнена измерением. В студии не подключён: форма мерок не спрашивает словарь поставщика, бейдж provenance в UI/PDF не выведен. Итерация 2, часть 3.",
       "constraints": [
         "sa=false по умолчанию (FS-1) — припуск решает дизайн",
         "expand решает дизайн (FS-3)",
         "absoluteOptions клампится молча (FS-4) — нужен read-back",
         "plugin-bust меняет смысл chest/bust (FS-5) — костыль fs-bust-inversion",
+        "идентификаторы деталей не уникальны между шаблонами: Bent собран на деталях Brian, поэтому его детали называются brian.front и brian.back — у нас идентификатор с префиксом шаблона",
+        "построение оката рукава разрывно по мерке: отклик ступенчатый (измерено 05.12.2026) — костыль не нужен, скачок заявлен в registry/branches.json",
         "MIT: атрибуция обязательна, имена дизайнов не выдавать за свои (FS-18)"
       ],
       "verifiedFor": ["параметрический DSL", "каталог 74 позиций", "curated-сеты реальных мерок"],

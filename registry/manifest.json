@@ -169,9 +169,9 @@
       "level": "error",
       "bearing": false,
       "budgetRef": "lipschitz",
-      "status": "planned",
-      "implementedBy": null,
-      "note": "Кусочный Lipschitz и реестр ветвлений (§5.8). Несущий список §8.1 гейт 11 к несущим не относит."
+      "status": "partial",
+      "implementedBy": "packages/pattern/scripts/branch-probe.ts",
+      "note": "Карта ветвлений заполнена измерением для трёх шаблонов FreeSewing (решение 72): сканирование мерки с шагом 1 мм, константа Липшица класса и шесть заявленных скачков. CT-7 проверяет, что новых незаявленных скачков нет. Не измерено: наша собственная база построения и градация."
     },
     {
       "id": 12,
@@ -290,7 +290,7 @@
       "budgetRef": null,
       "status": "partial",
       "implementedBy": "packages/core/src/supplier/contract-kit.ts",
-      "note": "Набор CT-1…CT-12 реализован и проверяет сам себя (control.test.ts: каждая проверка обязана ловить свою поломку). Адаптер FreeSewing зелёный на brian. CT-2, CT-3 и CT-7 — unverifiable: у FreeSewing нет ни источника прибавки шва, ни машинно-читаемого соответствия точек шва, ни измеренной константы Липшица по классу."
+      "note": "Набор CT-1…CT-12 реализован и проверяет сам себя (contract.test.ts: каждая проверка обязана ловить свою поломку). Адаптер FreeSewing зелёный на brian. CT-7 стал настоящей проверкой: константа Липшица измерена, скачки объявлены. CT-2 и CT-3 — unverifiable: у FreeSewing нет ни источника прибавки шва, ни машинно-читаемого соответствия точек шва."
     },
     {
       "id": 24,
@@ -404,8 +404,9 @@
     {
       "id": 6,
       "title": "Контрактный тест поставщика падает при бампе версии",
-      "status": "planned",
-      "note": "Поставщиков в main нет — карточки заведены, интеграция — итерация 2."
+      "status": "partial",
+      "guard": "packages/pattern/src/supplier/freesewing.test.ts",
+      "note": "Версия поставщика запинена точным числом, digest измерен, набор CT зелёный. Автоматической проверки «сломалось на новой версии» нет: бамп версии требует ручного пересчёта матрицы возможностей и карты ветвлений."
     },
     {
       "id": 7,
@@ -461,8 +462,9 @@
     {
       "id": 15,
       "title": "Раунд-трип мерок и кламп-детектор на каждом прогоне адаптера",
-      "status": "planned",
-      "note": "Адаптера в main нет."
+      "status": "implemented",
+      "guard": "packages/pattern/src/supplier/freesewing.test.ts",
+      "note": "CT-8 (раунд-трип) и CT-9 (кламп-детектор) работают; потеря точности перевода помечается явно, а прямое значение из словаря поставщика не перебивается переводом."
     },
     {
       "id": 16,
@@ -540,6 +542,26 @@
     "packages/pattern/scripts/capability-probe.ts": {
       "status": "exists",
       "note": "Прогон capability matrix — итерация 2 (§4.0). Пишет registry/capabilities.json и digest поставщика в карточку."
+    },
+    "packages/core/src/supplier/traps.ts": {
+      "status": "exists",
+      "note": "Карта ловушек поставщика (§4.1): каждая ловушка закрыта сторожем — кодом, проверкой, измерением или записью реестра."
+    },
+    "packages/core/src/supplier/branch-map.ts": {
+      "status": "exists",
+      "note": "Карта ветвлений и констант Липшица (§5.8): скачки построения должны быть заявлены."
+    },
+    "packages/pattern/scripts/branch-probe.ts": {
+      "status": "exists",
+      "note": "Сканирование мерки с шагом 1 мм: измеряет константу Липшица и находит скачки. Пишет registry/branches.json; --check в CI."
+    },
+    "packages/pattern/src/supplier/fixtures/reference-body.ts": {
+      "status": "exists",
+      "note": "Эталонное тело для измерений: один набор мерок для всех измерителей, иначе числа несравнимы."
+    },
+    "registry/traps.json": {
+      "status": "exists",
+      "note": "Карта 18 ловушек FreeSewing с указанием сторожа, его места и честного статуса закрытия."
     }
   },
   "slo": {

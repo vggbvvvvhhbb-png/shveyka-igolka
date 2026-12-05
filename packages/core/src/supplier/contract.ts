@@ -30,6 +30,14 @@ export const ProvenanceSchema = z.object({
   supplierDigest: z.string().min(1),
   /** Программа-якорь в корпусе поставщика: «brian», «jaeger». */
   baseProgramId: z.string().min(1),
+  /**
+   * Канонический дайджест входа: мерки и опции целиком (FS-15).
+   *
+   * Дайджест покрывает весь массив сеттингов, а не одну мерку: у поставщика
+   * разные детали могут строиться разными мерками (multisets), и хэш,
+   * покрывающий часть входа, даёт два разных изделия под одним ключом.
+   */
+  settingsDigest: z.string().min(1),
   /** Применённая дельта параметров относительно якоря. */
   delta: z.record(z.string(), z.number()),
   /**
@@ -44,6 +52,72 @@ export const ProvenanceSchema = z.object({
 });
 
 export type Provenance = z.infer<typeof ProvenanceSchema>;
+
+/**
+ * Вход, который описывает одну сборку поставщика.
+ *
+ * Мерки — те, что ушли поставщику; опции — те, что реально применились
+ * (после нашего клампа): именно они определили геометрию, поэтому и
+ * хэшируются.
+ */
+export type CanonicalSettingsInput = {
+  /** Программа якоря: «brian», «jaeger», «bent». */
+  programId: string;
+  /** Мерки в словаре поставщика, миллиметры. */
+  measurements: Record<string, number>;
+  /** Применённые опции в словаре поставщика. */
+  options: Record<string, number>;
+};
+
+/**
+ * Приведение числа к каноническому виду.
+ *
+ * Шесть знаков: миллиметры с точностью до микрона и доли опций в одном
+ * формате. Фиксированная точность нужна, чтобы 900 и 900.0 не давали разные
+ * дайджесты.
+ */
+function canonicalNumber(value: number): string {
+  if (!Number.isFinite(value)) return "nonfinite";
+  return value.toFixed(6);
+}
+
+/**
+ * FNV-1a, 64 бита.
+ *
+ * Хэш считается в коде, а не библиотекой: ядро работает и в браузере, где
+ * `node:crypto` недоступен. Для ключа кэша выкройки достаточно стойкости к
+ * случайным совпадениям, а не криптостойкости.
+ */
+function fnv1a64(text: string): string {
+  const offset = 0xcbf29ce484222325n;
+  const prime = 0x100000001b3n;
+  const mask = 0xffffffffffffffffn;
+  let hash = offset;
+  for (let i = 0; i < text.length; i++) {
+    hash ^= BigInt(text.charCodeAt(i));
+    hash = (hash * prime) & mask;
+  }
+  return hash.toString(16).padStart(16, "0");
+}
+
+/**
+ * Канонический дайджест входа поставщика (FS-15).
+ *
+ * Ключи сортируются, числа приводятся к фиксированной точности: порядок
+ * полей в объекте не должен менять идентичность сборки. Значение нечисловое
+ * помечается словом `nonfinite` — выкройка с такой меркой не должна молча
+ * делить ключ с нормальной.
+ */
+export function canonicalSettingsDigest(input: CanonicalSettingsInput): string {
+  const lines: string[] = [`program=${input.programId}`];
+  for (const key of Object.keys(input.measurements).sort()) {
+    lines.push(`m:${key}=${canonicalNumber(input.measurements[key])}`);
+  }
+  for (const key of Object.keys(input.options).sort()) {
+    lines.push(`o:${key}=${canonicalNumber(input.options[key])}`);
+  }
+  return fnv1a64(lines.join("\n"));
+}
 
 /**
  * Чем теряем точность при сопоставлении мерок.
