@@ -79,6 +79,7 @@
 | 72  | [Сторожи ловушек, карта мерок, непрерывность](72-supplier-traps-and-lipschitz.md)                          | §16.3       | `packages/core/src/supplier` + `packages/pattern/scripts`       |
 | 73  | [Форма в словаре поставщика, бейдж происхождения, запрет выгрузки](73-supplier-studio-and-provenance.md)   | §16.3       | `packages/core/src/supplier` + `apps/web/src/app/studio`        |
 | 74  | [Ширина каталога, вменяемый припуск, пакетный рендер](74-supplier-width-and-batch-render.md)               | §16.3       | `packages/pattern/src/supplier` + `packages/pattern/scripts`    |
+| 75  | [Комплект макета: выбор, протокол, порядок сборки, журнал](75-mockup-kit-selection-and-protocol.md)        | §16.3 §8.5  | `packages/core/src/mockup` + `packages/pattern/src/mockup`      |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
@@ -94,10 +95,13 @@
 Итерация 0 закрыта решением 69: реестры в `registry/`, гейты в CI, первый
 прогон gate-efficacy, три быстрых фикса живого кода.
 
-Итерация 2 («Адаптер FreeSewing (ширина)») идёт частями 71–74. Машинный DoD
+Итерация 2 («Адаптер FreeSewing (ширина)») идёт частями 71–75. Машинный DoD
 закрыт: 22 изделия проходят через наш канвас и наш PDF, у каждого provenance и
 статус, матрица возможностей и карта ветвлений измерены на двенадцати
-шаблонах. Human-DoD (выбрать 2–3 дизайна под макет) не закрыт.
+шаблонах. Human-DoD закрыт: владелец выбрал под макет жакет, брюки и свитер, а
+комплект макета измерен по трём дизайнам — протокол, раскрой и журнал готовы,
+порядок сборки не выведен (граф швов форм поставщика пуст, это следующая
+задача).
 
 Итерации 1/5/7 не стартуют, пока не закрыт блокирующий human-DoD: 3 оценщика
 и 1 ателье (цена, формат отчёта, срок).
@@ -147,15 +151,19 @@ pnpm --filter @shveyka/pattern exec tsx scripts/capability-probe.ts --check
 pnpm --filter @shveyka/pattern exec tsx scripts/branch-probe.ts --check
 pnpm --filter @shveyka/pattern exec tsx scripts/supplier-probe.ts --check
 pnpm --filter @shveyka/pattern exec tsx scripts/batch-render.ts --check
+pnpm --filter @shveyka/pattern exec tsx scripts/mockup-probe.ts --check
 ```
 
 Матрица возможностей поставщиков (`registry/capabilities.json`), карта
 ветвлений (`registry/branches.json`), результат сборки на форме поставщика
-(`registry/supplier-builds.json`) и результат пакетного рендера
-(`registry/render-batch.json`) генерируются кодом и руками не правятся:
+(`registry/supplier-builds.json`), результат пакетного рендера
+(`registry/render-batch.json`) и измеренный комплект макета
+(`registry/mockup-plan.json`) генерируются кодом и руками не правятся:
 `capability-probe.ts --check`, `branch-probe.ts --check`,
-`supplier-probe.ts --check` и `batch-render.ts --check` в CI роняют сборку,
-если измеренное разошлось с лежащим в репозитории.
+`supplier-probe.ts --check`, `batch-render.ts --check` и `mockup-probe.ts
+--check` в CI роняют сборку, если измеренное разошлось с лежащим в
+репозитории. Решение владельца о выборе под макет лежит отдельно, в
+`registry/mockup-selection.json`, и пробником не переписывается.
 
 Тесты: 7 пакетов, все зелёные (core 77 файла, pattern 40, db 21, web 24,
 bot 11, agents 8, admin-bot 2) — 1830 тестов.
