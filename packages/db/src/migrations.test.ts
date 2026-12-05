@@ -39,6 +39,7 @@ const PENDING = [
   "0011_versioning_qc.sql",
   "0012_studio_print_params.sql",
   "0013_fit_identity.sql",
+  "0014_mockup_journal.sql",
 ];
 
 const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta.url));

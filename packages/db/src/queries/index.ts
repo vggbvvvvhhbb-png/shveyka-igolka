@@ -21,3 +21,4 @@ export * from "./printJobs";
 export * from "./bookChunks";
 export * from "./patterns";
 export * from "./identity";
+export * from "./mockup";
