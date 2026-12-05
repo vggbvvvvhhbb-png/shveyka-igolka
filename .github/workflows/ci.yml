@@ -31,3 +31,7 @@ jobs:
         run: pnpm --filter @shveyka/pattern exec tsx scripts/doc-tokens.ts
       - name: скан лицензий
         run: pnpm --filter @shveyka/pattern exec tsx scripts/license-scan.ts
+      # Матрица возможностей поставщика измеряется кодом (§4.0): если код
+      # изменился, а матрица в репозитории нет — заявлять поддержку нельзя.
+      - name: матрица возможностей соответствует коду
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/capability-probe.ts --check

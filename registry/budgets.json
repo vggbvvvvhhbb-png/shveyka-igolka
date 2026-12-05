@@ -223,6 +223,60 @@
       "unit": "mm, deg, ratio",
       "sourceSystem": "Конституция V5.1 §8.6, каталог мутаций",
       "derived": "Параметры дефектов, которые подкладываются под заведомо хорошие выкройки. Величины из прозы: сдвиг надсечки 5 мм, поворот долевой 30°, укорочение шва 3 мм, удвоение припуска, масштаб ×1,02. Сдвиг вытачки на 5 мм и коэффициент 0,4 — величины прогона: в прозе они не названы."
+    },
+    "measureMapChest": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "row": "chest",
+      "value": 0,
+      "unit": "mm",
+      "sourceSystem": "FreeSewing 4.10.2, plugin-bust: bust := chest, chest := highBust",
+      "derived": "Перевод нашего обхвата груди в `chest` точен, если `bust` передаётся явно: подмена смысла мерок тогда не срабатывает."
+    },
+    "measureMapWaistToArmpit": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "row": "waistToArmpit",
+      "value": 20,
+      "unit": "mm",
+      "sourceSystem": "FreeSewing 4.10.2: armpit — середина проймы",
+      "derived": "Допуск на разницу подмышечной линии и `waistToArmpit`."
+    },
+    "measureMapInseam": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "row": "inseam",
+      "value": 15,
+      "unit": "mm",
+      "sourceSystem": "FreeSewing 4.10.2: inseam от вилка до пола",
+      "derived": "Допуск на разницу нашего внутреннего шва и `inseam` поставщика."
+    },
+    "measureMapCrotchDepth": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "row": "crotchDepth",
+      "value": 15,
+      "unit": "mm",
+      "sourceSystem": "FreeSewing 4.10.2: crotchDepth по сидящей фигуре",
+      "derived": "Допуск на разницу глубины посадки сиденья."
+    },
+    "measureMapWaistToKnee": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "row": "waistToKnee",
+      "value": 20,
+      "unit": "mm",
+      "sourceSystem": "FreeSewing 4.10.2: waistToKnee по боку",
+      "derived": "Допуск на разницу линий отсчёта до колена."
+    },
+    "measureMapHpsToWaistBack": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "row": "hpsToWaistBack",
+      "value": 50,
+      "unit": "mm",
+      "sourceSystem": "FreeSewing 4.10.2: hpsToWaistBack от плеча, у нас — от шеи",
+      "derived": "Допуск на разницу длины спины: от шеи до плеча около 40 мм."
     }
   },
   "tables": {
@@ -231,6 +285,13 @@
       "version": "1.0.0",
       "source": "registry/ease-tables/cap-ease.json",
       "rows": ["woven", "knit", "rigid"]
+    },
+    "measureMap": {
+      "table": "measure-map",
+      "version": "1.0.0",
+      "source": "packages/core/src/supplier/measure-map.ts",
+      "rows": ["chest", "waistToArmpit", "inseam", "crotchDepth", "waistToKnee", "hpsToWaistBack"],
+      "note": "Допуски потери точности при переводе наших мерок в словарь FreeSewing. Код ссылается на строки, числа живут здесь (§17.4)."
     }
   },
   "settings": {

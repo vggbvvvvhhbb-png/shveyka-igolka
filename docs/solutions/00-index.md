@@ -2,7 +2,7 @@
 
 Одно решение — один файл, один коммит. Порядок применения совпадает с
 нумерацией. Решения 60–68 влиты в `main` (решение владельца); следующий свободный
-номер — 71.
+номер — 72.
 
 | №   | Решение                                                                                                    | Закрывает   | Ядро (`packages/core`)                                          |
 | --- | ---------------------------------------------------------------------------------------------------------- | ----------- | --------------------------------------------------------------- |
@@ -75,6 +75,7 @@
 | 68  | [Сигнал «припуск шире возможностей детали»](68-allowance-too-wide-signal.md)                               | V4.3 §7     | `packages/pattern/qc/allowance` + `geometry/path`               |
 | 69  | [Итерация 0: конституция V5.1, реестры, первая честная цифра](69-iteration-0-constitution-registry.md)     | §16.1       | `packages/core/src/registry` + `registry/`                      |
 | 70  | [Ветка integer-grid слита в main](70-merge-integer-grid-into-main.md)                                      | §1.5        | `packages/pattern/src/base` + `registry/`                       |
+| 71  | [Контракт поставщика и адаптер FreeSewing](71-supplier-contract-freesewing-adapter.md)                     | §16.3       | `packages/core/src/supplier` + `packages/pattern/src/supplier`  |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
@@ -134,7 +135,12 @@ DATABASE_URL=                                  # без него студия р
 pnpm typecheck && pnpm lint && pnpm test && pnpm build
 pnpm --filter @shveyka/pattern exec tsx scripts/doc-tokens.ts
 pnpm --filter @shveyka/pattern exec tsx scripts/license-scan.ts
+pnpm --filter @shveyka/pattern exec tsx scripts/capability-probe.ts --check
 ```
 
-Тесты: 7 пакетов, все зелёные (core 72 файла, pattern 27, db 21, web 22,
-bot 11, agents 8, admin-bot 2).
+Матрица возможностей поставщиков (`registry/capabilities.json`) генерируется кодом
+и руками не правится: `capability-probe.ts --check` в CI роняет сборку, если
+измеренное разошлось с лежащим в репозитории.
+
+Тесты: 7 пакетов, все зелёные (core 73 файла, pattern 35, db 21, web 22,
+bot 11, agents 8, admin-bot 2) — 1753 теста.

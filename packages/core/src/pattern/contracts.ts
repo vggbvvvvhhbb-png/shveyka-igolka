@@ -528,6 +528,84 @@ export const PieceClassSchema = z.object({
 
 export type PieceClass = z.infer<typeof PieceClassSchema>;
 
+/**
+ * Тип шва: из него выводится припуск.
+ *
+ * Тип шва — не украшение: `felled` и `french` требуют другого припуска, чем
+ * `overlock`, а `welt` добавляет кромку. Один и тот же припуск на все швы —
+ * как раз тот случай, когда выкройка проходит внутренние проверки, но не
+ * сшивается.
+ */
+export const SeamConstructionSchema = z.enum([
+  "plain",
+  "felled",
+  "french",
+  "overlock",
+  "bound",
+  "welt",
+  "none",
+]);
+
+export type SeamConstruction = z.infer<typeof SeamConstructionSchema>;
+
+/**
+ * Ребро детали в графе швов.
+ *
+ * Ссылка двусоставная: деталь + имя ребра. Одного имени мало — у рубашки есть
+ * и перед, и спинка, и оба называют «бок».
+ */
+export const SeamEdgeSchema = z.object({
+  piece: z.string().min(1),
+  edge: z.string().min(1),
+});
+
+export type SeamEdge = z.infer<typeof SeamEdgeSchema>;
+
+/**
+ * Интерфейс шва: явная пара рёбер.
+ *
+ * Это то, чего не хватало старому `walkSeams`: группировка по имени ребра
+ * не знает, какие рёбра действительно сшиваются, и пропускает висячий шов.
+ * Здесь пара объявлена явно, а прибавка — заявлена до измерения, иначе
+ * проверка превращается в тождество.
+ */
+export const SeamInterfaceSchema = z.object({
+  /** Что сшивают: две стороны одного шва. */
+  edgeA: SeamEdgeSchema,
+  edgeB: SeamEdgeSchema,
+  /**
+   * Заявленная прибавка, миллиметры.
+   *
+   * Значение обязано прийти извне (из бюджета прибавок или из режима шитья),
+   * а не из разности длин: иначе проверка «|L1−L2| ≤ declaredEase» всегда
+   * выполняется и ничего не проверяет.
+   */
+  declaredEaseMm: z.number().min(-60).max(2000),
+  /**
+   * Откуда взялась заявленная прибавка.
+   *
+   * Если источника нет — прибавку нечем подтвердить, и проверка парности не
+   * может считаться пройденной: она превращается в тождество «|L1−L2| ≤
+   * |L1−L2|». Такой интерфейс получает статус `unverifiable`, а не `pass`.
+   */
+  declaredEaseSource: z.string().nullable().optional(),
+  /** Тип шва — из него выводится припуск. */
+  seamType: SeamConstructionSchema.default("plain"),
+  /** Как соответствуют друг другу точки шва. */
+  mode: z.enum(["arc-length", "eased", "gathered"]).default("arc-length"),
+  /**
+   * Откуда взято соответствие точек шва.
+   *
+   * У поставщиков вроде FreeSewing граф швов не задан: есть только надсечки,
+   * и какая надсечка парная — знает дизайн, а не геометрия. Без источника
+   * соответствия проверять совпадение надсечек нельзя: сравниваются
+   * несравнимые точки. Такой шов получает статус `unverifiable`.
+   */
+  correspondenceSource: z.string().nullable().optional(),
+});
+
+export type SeamInterface = z.infer<typeof SeamInterfaceSchema>;
+
 /** Деталь выкройки — главный артефакт системы. */
 export interface PatternPiece {
   id: string;

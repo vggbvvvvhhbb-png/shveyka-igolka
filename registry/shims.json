@@ -46,14 +46,50 @@
     {
       "id": "fs-bust-inversion",
       "supplier": "freesewing@4.10.2",
-      "reason": "plugin-bust меняет смысл мерок: bust := chest, chest := highBust (FS-5).",
+      "reason": "plugin-bust меняет смысл мерок: bust := chest, chest := highBust (FS-5). Измерено на 4.10.2: подмена срабатывает ТОЛЬКО если включён draftForHighBust И задана highBust И НЕ задана bust. Поэтому мы всегда передаём bust явно и никогда не передаём highBust без нужды.",
       "location": "packages/core/src/supplier/measure-map.ts",
-      "guardTest": "packages/core/src/supplier/contract.test.ts",
+      "guardTest": "packages/pattern/src/supplier/freesewing.test.ts",
       "diesWhen": "поставщик разделит имена или мы уйдём с дизайна",
       "reviewBy": "2027-03-01",
       "risk": "silent-5cm",
-      "status": "planned",
-      "note": "Адаптера FreeSewing в main ещё нет; запись заведена заранее, чтобы костыль не появился без карточки (§14.3)."
+      "status": "active",
+      "note": "Ошибка 5–10 см прошла бы все внутренние гейты: подмена меняет смысл мерки, а не геометрию."
+    },
+    {
+      "id": "fs-option-clamp",
+      "supplier": "freesewing@4.10.2",
+      "reason": "Поставщик не применяет объявленные диапазоны процентных опций: измерено, что запрос chestEase = 5 (500 %) даёт absoluteOptions 4500 мм. Часть шаблонов (jaeger) диапазоны применяет, часть (brian, bent) — нет.",
+      "location": "packages/pattern/src/supplier/freesewing.ts",
+      "guardTest": "packages/pattern/src/supplier/freesewing.test.ts",
+      "diesWhen": "поставщик начнёт срезать опции до диапазона сам",
+      "reviewBy": "2027-03-01",
+      "risk": "wild-geometry",
+      "status": "active",
+      "note": "Ограничиваем опции мы — по диапазонам самого шаблона; факт срезания попадает в отчёт и в warnings."
+    },
+    {
+      "id": "fs-edge-names",
+      "supplier": "freesewing@4.10.2",
+      "reason": "У поставщика свои имена рёбер (seam, frontArmhole, backArmhole, sleevecap, frontCollar), а наши гейты и QC смотрят на наш словарь (waist, armhole-front, sleeveCap, neck-front). Имена рёбер восстанавливаются по совпадению концов пути с вершинами контура.",
+      "location": "packages/pattern/src/supplier/freesewing.ts",
+      "guardTest": "packages/pattern/src/supplier/freesewing.test.ts",
+      "diesWhen": "граф швов будет знать соответствия рёбер без таблицы имён",
+      "reviewBy": "2027-03-01",
+      "risk": "wrong-edge",
+      "status": "active",
+      "note": "Таблица соответствия имён — в адаптерном слое; ядро о чужой грязи не знает (§14.2)."
+    },
+    {
+      "id": "fs-missing-transitive-deps",
+      "supplier": "freesewing@4.10.2",
+      "reason": "Пакеты FreeSewing не объявляют часть своих зависимостей: @freesewing/plugin-annotations импортирует @freesewing/config, а @freesewing/core-plugins — @freesewing/plugin-transform. В их монорепо это работает из-за подъёма всех пакетов, в pnpm — нет: без явной установки дизайны не грузятся.",
+      "location": "pnpm-workspace.yaml",
+      "guardTest": "packages/pattern/src/supplier/freesewing.test.ts",
+      "diesWhen": "поставщик объявит эти зависимости у себя",
+      "reviewBy": "2027-03-01",
+      "risk": "missing-module",
+      "status": "active",
+      "note": "Проверено 05.12.2026: без @freesewing/config и @freesewing/plugin-transform импорт падает с ERR_MODULE_NOT_FOUND."
     }
   ]
 }

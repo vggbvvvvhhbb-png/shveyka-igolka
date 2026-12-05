@@ -9,6 +9,7 @@
     "./print/*": "./src/print/*.ts",
     "./recipes/*": "./src/recipes/*.ts",
     "./qc/*": "./src/qc/*.ts",
+    "./supplier/*": "./src/supplier/*.ts",
     "./export/*": "./src/export/*.ts"
   },
   "scripts": {
@@ -18,6 +19,12 @@
     "build:font": "node scripts/build-font.mjs"
   },
   "dependencies": {
+    "@freesewing/bent": "catalog:",
+    "@freesewing/brian": "catalog:",
+    "@freesewing/config": "catalog:",
+    "@freesewing/core": "catalog:",
+    "@freesewing/jaeger": "catalog:",
+    "@freesewing/plugin-transform": "catalog:",
     "@pdf-lib/fontkit": "catalog:",
     "@shveyka/core": "workspace:*",
     "pdf-lib": "catalog:"

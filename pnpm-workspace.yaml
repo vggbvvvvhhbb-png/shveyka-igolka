@@ -28,3 +28,11 @@ catalog:
   dotenv: ^16.4.0
   tsx: ^4.23.15
   js-tiktoken: ^1.0.21
+  # Версия поставщика — часть продукта (§1.4-3): пин точный, не диапазон.
+  '@freesewing/core': 4.10.2
+  '@freesewing/brian': 4.10.2
+  '@freesewing/jaeger': 4.10.2
+  '@freesewing/bent': 4.10.2
+  # Не объявлены в своих пакетах, но импортируются: без них дизайны не грузятся.
+  '@freesewing/config': 4.10.2
+  '@freesewing/plugin-transform': 4.10.2

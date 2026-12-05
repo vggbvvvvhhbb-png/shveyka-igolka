@@ -288,9 +288,9 @@
       "level": "error",
       "bearing": true,
       "budgetRef": null,
-      "status": "planned",
-      "implementedBy": null,
-      "note": "Поставщиков в main нет — итерация 2."
+      "status": "partial",
+      "implementedBy": "packages/core/src/supplier/contract-kit.ts",
+      "note": "Набор CT-1…CT-12 реализован и проверяет сам себя (control.test.ts: каждая проверка обязана ловить свою поломку). Адаптер FreeSewing зелёный на brian. CT-2, CT-3 и CT-7 — unverifiable: у FreeSewing нет ни источника прибавки шва, ни машинно-читаемого соответствия точек шва, ни измеренной константы Липшица по классу."
     },
     {
       "id": 24,
@@ -299,8 +299,8 @@
       "bearing": true,
       "budgetRef": null,
       "status": "partial",
-      "implementedBy": null,
-      "note": "capabilities.json в статусе unprobed; UI матрицу ещё не читает."
+      "implementedBy": "packages/pattern/scripts/capability-probe.ts",
+      "note": "Матрица измерена для трёх шаблонов FreeSewing (brian, jaeger, bent) и лежит в registry/capabilities.json. UI матрицу ещё не читает — до этого поддержку заявлять нельзя."
     },
     {
       "id": 25,
@@ -317,8 +317,9 @@
       "level": "error",
       "bearing": true,
       "budgetRef": null,
-      "status": "planned",
-      "implementedBy": null
+      "status": "partial",
+      "implementedBy": "packages/core/src/supplier/contract.ts",
+      "note": "Provenance формируется в GeometryBundle (поставщик, версия, digest, программа-якорь, дельта, атрибуция). Бейдж в UI и в PDF и требование «без provenance не выгружаем» ещё не сделаны — итерация 2, часть 2."
     },
     {
       "id": 27,
@@ -517,16 +518,28 @@
       "note": "Каталог base/ — в main: ветка feat/stage-N-integer-grid слита по решению владельца (решения 60–68)."
     },
     "packages/core/src/supplier/contract.ts": {
-      "status": "planned",
-      "note": "Контракт поставщика — итерация 2 (§2.3)."
+      "status": "exists",
+      "note": "Контракт поставщика — итерация 2 (§2.3): провинение, карта мерок, capability matrix, граф швов."
+    },
+    "packages/core/src/supplier/contract-kit.ts": {
+      "status": "exists",
+      "note": "Contract Test Kit: CT-1…CT-12, общий для всех поставщиков (§2.4)."
+    },
+    "packages/core/src/supplier/measure-map.ts": {
+      "status": "exists",
+      "note": "Карта мерок нашего словаря в словарь поставщика; потери точности — в registry/budgets.json (таблица measure-map)."
+    },
+    "packages/pattern/src/supplier/freesewing.ts": {
+      "status": "exists",
+      "note": "Адаптер FreeSewing: линия шва → наши детали, рёбра по геометрии, надсечки, долевая, provenance."
     },
     "packages/pattern/src/geometry/boolean.ts": {
       "status": "exists",
       "note": "Слой над clipper2-ts: слит с веткой feat/stage-N-integer-grid (решения 66–67); гейт 18 проверяет припуск после объединения."
     },
-    "scripts/capability-probe.ts": {
-      "status": "planned",
-      "note": "Прогон capability matrix — итерация 2 (§4.0)."
+    "packages/pattern/scripts/capability-probe.ts": {
+      "status": "exists",
+      "note": "Прогон capability matrix — итерация 2 (§4.0). Пишет registry/capabilities.json и digest поставщика в карточку."
     }
   },
   "slo": {
