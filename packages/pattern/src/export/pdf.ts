@@ -194,6 +194,15 @@ export type BuildPdfInput = {
    * неизвестного происхождения выглядит как брак.
    */
   attribution?: string;
+  /**
+   * Рисовать ли калибровочный квадрат.
+   *
+   * По умолчанию — да, квадрат обязателен (гейт 12). Отключается только там,
+   * где страницы дописываются после сборки документа: комплект макета ставит
+   * протокол и журнал перед квадратом, и квадрат должен остаться последним
+   * листом.
+   */
+  calibration?: boolean;
 };
 
 /** Что получилось напечатать. */
@@ -207,13 +216,26 @@ export type PatternPdf = {
   sheet: { width: number; height: number };
 };
 
+/** Собранный документ выкройки — до сохранения в файл. */
+export type PatternDocument = {
+  /** Документ: в него можно дописать свои страницы. */
+  pdf: PDFDocument;
+  /** Шрифты документа: ими же пишутся дополнительные страницы. */
+  fonts: PdfFonts;
+  /** Сколько страниц с тайлами (без схемы и калибровки). */
+  tilePages: number;
+  /** Размер раскладки, миллиметры. */
+  sheet: { width: number; height: number };
+};
+
 /**
- * Собирает PDF с выкройкой.
+ * Собирает документ выкройки, не сохраняя его в файл.
  *
- * Порядок страниц: схема сборки → тайлы → калибровочный квадрат. Квадрат
- * последний не случайно: его проверяют первым, перед раскроем ткани.
+ * Нужен там, где страницы дописываются после сборки: комплект макета
+ * добавляет протокол и журнал и ставит калибровочный квадрат последним
+ * листом — пересобирать ради этого весь документ не нужно.
  */
-export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf> {
+export async function buildPatternDocument(input: BuildPdfInput): Promise<PatternDocument> {
   const format = input.format ?? DEFAULT_PATTERN_FORMAT;
   const pdf = await PDFDocument.create();
   const fonts = await registerPdfFonts(pdf);
@@ -282,14 +304,30 @@ export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf>
     });
   }
 
-  drawCalibrationPage(pdf, fonts);
+  // Калибровочный квадрат — последняя страница: его проверяют первым, перед
+  // кроем ткани. Комплект макета отключает его здесь и дописывает в конце
+  // сам, чтобы протокол и журнал оказались перед квадратом.
+  if (input.calibration !== false) {
+    drawCalibrationPage(pdf, fonts);
+  }
 
-  const bytes = await pdf.save();
+  return { pdf, fonts, tilePages, sheet };
+}
+
+/**
+ * Собирает PDF с выкройкой.
+ *
+ * Порядок страниц: схема сборки → тайлы → калибровочный квадрат. Квадрат
+ * последний не случайно: его проверяют первым, перед раскроем ткани.
+ */
+export async function buildPatternPdf(input: BuildPdfInput): Promise<PatternPdf> {
+  const built = await buildPatternDocument(input);
+  const bytes = await built.pdf.save();
   return {
     bytes,
-    tilePages,
-    pages: pdf.getPageCount(),
-    sheet: { width: sheet.width, height: sheet.height },
+    tilePages: built.tilePages,
+    pages: built.pdf.getPageCount(),
+    sheet: built.sheet,
   };
 }
 
@@ -1674,7 +1712,7 @@ function drawProjector(
  * масштабирует — и тогда весь остальной файл тоже масштабирован. Проверяется
  * до раскроя ткани.
  */
-function drawCalibrationPage(pdf: PDFDocument, fonts: PdfFonts): void {
+export function drawCalibrationPage(pdf: PDFDocument, fonts: PdfFonts): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
   const size = CALIBRATION_MM;
   const x0 = (A4.w - size) / 2;

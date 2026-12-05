@@ -10,6 +10,7 @@
     "./recipes/*": "./src/recipes/*.ts",
     "./qc/*": "./src/qc/*.ts",
     "./supplier/*": "./src/supplier/*.ts",
+    "./mockup/*": "./src/mockup/*.ts",
     "./export/*": "./src/export/*.ts"
   },
   "scripts": {
