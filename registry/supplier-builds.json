@@ -41,10 +41,8 @@
         "innerPocketBag",
         "innerPocketWelt"
       ],
-      "qcErrors": ["ALLOWANCE_COLLAPSE"],
-      "qcErrorTexts": [
-        "[ALLOWANCE_COLLAPSE] У детали «Стойка воротника» линия припуска пересекает сама себя: припуск на швы слишком велик для этой детали. Уменьшите припуск."
-      ],
+      "qcErrors": [],
+      "qcErrorTexts": [],
       "qcWarnings": [],
       "attribution": "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "a82cfb440ad15849",
@@ -52,16 +50,17 @@
         "Деталь «jaeger.side»: долевая не задана — взята первая сторона контура",
         "Деталь «jaeger.underCollar»: долевая не задана — взята первая сторона контура",
         "Деталь «jaeger.innerPocketWelt»: долевая не задана — взята первая сторона контура",
-        "Деталь «Перед»: меток на внутренних линиях 2 (frontPocketTopLeft-notch, frontPocketBottomLeft-notch) — шовными знаками не считаются",
-        "Деталь «Перед»: надсечек без ребра 12 (neck-notch, shoulder-notch, armholePitch-notch, chestPocketBottomLeft-notch, chestPocketBottomRight-notch, lapelBreakPoint-notch, notchMax-notch, notch-notch, innerPocketLeft-notch, innerPocketRight-notch, armholeHollow-notch, waist-notch) — ближайшее ребро в 326.9 мм, рёбра детали без смысловых имён",
-        "Деталь «side»: надсечек без ребра 2 (sideNotchFront, sideNotchBack) — ближайшее ребро в 322.0 мм, рёбра детали без смысловых имён",
-        "Деталь «Спинка»: надсечек без ребра 3 (neck-notch, cbWaist-notch, waist-notch) — ближайшее ребро в 135.0 мм, рёбра детали без смысловых имён",
-        "Деталь «Стойка воротника»: надсечек без ребра 2 (collarstandCbBottom-notch, collarstandCbTop-notch) — у детали нет ни одного ребра с смысловым именем",
-        "Деталь «Воротник»: надсечек без ребра 3 (collarstandCbTop-notch, notchTip-notch, notchTipLeft-notch) — у детали нет ни одного ребра с смысловым именем",
-        "Деталь «Верхняя часть рукава»: надсечек без ребра 3 (top-notch, tsElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
-        "Деталь «Нижняя часть рукава»: надсечек без ребра 3 (top-notch, usElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
-        "Шов «shoulder-notch»: надсечка попала на 1 деталей вместо двух — интерфейс не выведен",
-        "Шов «armholePitch-notch»: надсечка попала на 1 деталей вместо двух — интерфейс не выведен"
+        "Деталь «Перед»: метки на внутренних линиях (frontPocketTopLeft-notch, frontPocketBottomLeft-notch) — шовными знаками не считаются",
+        "Деталь «Перед»: надсечек без ребра (neck-notch, shoulder-notch, armholePitch-notch, chestPocketBottomLeft-notch, chestPocketBottomRight-notch, lapelBreakPoint-notch, notchMax-notch, notch-notch, innerPocketLeft-notch, innerPocketRight-notch, armholeHollow-notch, waist-notch) — ближайшее ребро в 326.9 мм, рёбра детали без смысловых имён",
+        "Деталь «side»: надсечки без ребра (sideNotchFront, sideNotchBack) — ближайшее ребро в 322.0 мм, рёбра детали без смысловых имён",
+        "Деталь «Спинка»: надсечки без ребра (neck-notch, cbWaist-notch, waist-notch) — ближайшее ребро в 135.0 мм, рёбра детали без смысловых имён",
+        "Деталь «Стойка воротника»: надсечки без ребра (collarstandCbBottom-notch, collarstandCbTop-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «Воротник»: надсечки без ребра (collarstandCbTop-notch, notchTip-notch, notchTipLeft-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «Верхняя часть рукава»: надсечки без ребра (top-notch, tsElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «Нижняя часть рукава»: надсечки без ребра (top-notch, usElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Шов «shoulder-notch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен",
+        "Шов «armholePitch-notch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен",
+        "Деталь «Стойка воротника»: припуск уменьшен с 10 мм до 6 мм — больший в эту деталь не помещается"
       ]
     },
     "bent": {
@@ -75,6 +74,178 @@
       "warnings": [
         "Деталь «brian.back»: долевая не нарисована поставщиком — построена перпендикулярно линии талии",
         "Деталь «brian.front»: долевая не нарисована поставщиком — построена перпендикулярно линии талии"
+      ]
+    },
+    "titan": {
+      "pieces": 2,
+      "pieceNames": ["Спинка", "Перед"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Брючный блок (Titan) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "6df26c37a2cf7a5a",
+      "warnings": []
+    },
+    "cornelius": {
+      "pieces": 7,
+      "pieceNames": [
+        "Перед",
+        "Спинка",
+        "legband",
+        "waistband",
+        "pocketFacing",
+        "Карман",
+        "zipperguard"
+      ],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Велосипедные брюки (Cornelius) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "4b9350b2bdae0d8d",
+      "warnings": [
+        "Деталь «cornelius.legband»: долевая не задана — взята первая сторона контура",
+        "Деталь «cornelius.legbandKeystone»: поставщик не нарисовал её в этой сборке — деталь пустая",
+        "Деталь «cornelius.waistband»: линия шва у поставщика разомкнута — замкнули прямой стороной (40.8 мм)",
+        "Деталь «cornelius.waistband»: долевая не задана — взята первая сторона контура",
+        "Деталь «cornelius.pocket»: долевая не задана — взята первая сторона контура",
+        "Деталь «cornelius.zipperguard»: линия шва у поставщика разомкнута — замкнули прямой стороной (163.5 мм)",
+        "Деталь «cornelius.zipperguard»: долевая не задана — взята первая сторона контура",
+        "Деталь «legband»: надсечки без ребра (n1, n2, n3) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «waistband»: надсечка без ребра (n1) — ближайшее ребро в 220.0 мм, рёбра детали без смысловых имён",
+        "Шов «n1»: надсечка попала на 4 детали вместо двух — интерфейс не выведен",
+        "Шов «n2»: надсечка попала на 4 детали вместо двух — интерфейс не выведен",
+        "Шов «n3»: надсечка попала на 3 детали вместо двух — интерфейс не выведен",
+        "Шов «n5»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен"
+      ]
+    },
+    "shelly": {
+      "pieces": 4,
+      "pieceNames": ["Перед", "Спинка", "raglanSleeve", "neckband"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Рубашка с реглином (Shelly) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "0f9b6c69a530ef20",
+      "warnings": [
+        "Деталь «shelly.front»: долевая не задана — взята первая сторона контура",
+        "Деталь «shelly.back»: долевая не задана — взята первая сторона контура",
+        "Деталь «shelly.neckband»: долевая не задана — взята первая сторона контура",
+        "Деталь «Перед»: надсечка без ребра (armpitScoopEnd) — ближайшее ребро в 179.7 мм, рёбра детали без смысловых имён",
+        "Деталь «Спинка»: надсечка без ребра (armpitScoopEnd) — ближайшее ребро в 179.7 мм, рёбра детали без смысловых имён",
+        "Деталь «raglanSleeve»: надсечки без ребра (frontArmholeScoopEnd, backArmholeScoopEnd) — ближайшее ребро в 171.6 мм, рёбра детали без смысловых имён"
+      ]
+    },
+    "toni": {
+      "pieces": 3,
+      "pieceNames": ["Спинка", "Перед", "Рукав"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Приталенный топ (Toni) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "4d713e8f4d63abcb",
+      "warnings": [
+        "Деталь «toni.back»: линия шва у поставщика разомкнута — замкнули прямой стороной (581.3 мм)",
+        "Деталь «toni.front»: линия шва у поставщика разомкнута — замкнули прямой стороной (500.5 мм)",
+        "Деталь «Спинка»: метки на внутренних линиях (mirroredSideChestNotch, mirroredSideWaistNotch, armholePitchNotchReversed) — шовными знаками не считаются",
+        "Деталь «Перед»: метки на внутренних линиях (mirroredSideChestNotch, mirroredSideWaistNotch, armholePitchNotchReversed) — шовными знаками не считаются",
+        "Шов «frontNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен",
+        "Шов «backNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен",
+        "Шов «shoulderNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен"
+      ]
+    },
+    "sven": {
+      "pieces": 5,
+      "pieceNames": ["Перед", "Спинка", "Рукав", "cuff", "waistband"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Свитер (Sven) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "a7c5fd8c676290c0",
+      "warnings": [
+        "Деталь «sven.front»: долевая не задана — взята первая сторона контура",
+        "Деталь «sven.back»: долевая не задана — взята первая сторона контура",
+        "Деталь «sven.cuff»: долевая не задана — взята первая сторона контура",
+        "Деталь «sven.waistband»: долевая не задана — взята первая сторона контура",
+        "Шов «frontNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен",
+        "Шов «backNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен"
+      ]
+    },
+    "teagan": {
+      "pieces": 3,
+      "pieceNames": ["Перед", "Спинка", "Рукав"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Футболка (Teagan) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "aadb3ae68693f3d6",
+      "warnings": [
+        "Деталь «teagan.front»: долевая не задана — взята первая сторона контура",
+        "Деталь «teagan.back»: долевая не задана — взята первая сторона контура",
+        "Деталь «Перед»: надсечка без ребра (armholeNotch) — ближайшее ребро в 106.2 мм, рёбра детали без смысловых имён",
+        "Деталь «Спинка»: надсечка без ребра (armholeNotch) — ближайшее ребро в 103.2 мм, рёбра детали без смысловых имён",
+        "Шов «frontNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен",
+        "Шов «backNotch»: надсечка попала на 1 деталь вместо двух — интерфейс не выведен"
+      ]
+    },
+    "wahid": {
+      "pieces": 8,
+      "pieceNames": [
+        "Перед",
+        "Спинка",
+        "Подборт переда",
+        "Подкладка переда",
+        "pocketWelt",
+        "pocketBag",
+        "pocketFacing",
+        "pocketInterfacing"
+      ],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Жилет (Wahid) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "776376d7004b878a",
+      "warnings": [
+        "Деталь «pocketWelt»: надсечки без ребра (notchLeft-notch, notchRight-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «pocketFacing»: надсечки без ребра (notchLeft-notch, notchRight-notch) — у детали нет ни одного ребра с смысловым именем",
+        "Деталь «pocketInterfacing»: надсечки без ребра (notchLeft-notch, notchRight-notch) — у детали нет ни одного ребра с смысловым именем"
+      ]
+    },
+    "sarah": {
+      "pieces": 0,
+      "pieceNames": [],
+      "qcErrors": ["INCOMPLETE_SET"],
+      "qcErrorTexts": [
+        "[INCOMPLETE_SET] Поставщик отдал детали, которые мы не смогли прочитать: sarah.front, sarah.back. Комплект неполон, и сшить такое изделие нельзя."
+      ],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Юбка (Sarah) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "afdd1bfdecb56f99",
+      "warnings": [
+        "Деталь «sarah.front»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [sideFront, frontBottom, centerFront, frontTopNoDart, frontTop, helpers, mirroredFrontTop, mirroredHelpers, mirroredSideFront, mirroredFrontTopNoDart, mirroredFrontBottom]",
+        "Деталь «sarah.back»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [centerBack, backBottom, sideBack, backTopNoDarts, backTop, helpers, mirroredHelpers, mirroredBackBottom, mirroredBackTop, mirroredSideBack, mirroredBackTopNoDarts]"
+      ]
+    },
+    "opal": {
+      "pieces": 5,
+      "pieceNames": ["Перед", "bib", "waistband", "bibPlacket", "pocketSlash"],
+      "qcErrors": ["INCOMPLETE_SET"],
+      "qcErrorTexts": [
+        "[INCOMPLETE_SET] Поставщик отдал детали, которые мы не смогли прочитать: opal.back, opal.pocketSlashShield, opal.pocketBib, opal.pocketBack, opal.pocketCarpenter, opal.pocketCarpenterExtra, opal.hammerLoop. Комплект неполон, и сшить такое изделие нельзя."
+      ],
+      "qcWarnings": [],
+      "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "776b6b95363455ee",
+      "warnings": [
+        "Деталь «opal.front»: линия шва у поставщика разомкнута — замкнули прямой стороной (270.7 мм)",
+        "Деталь «opal.bib»: линия шва у поставщика разомкнута — замкнули прямой стороной (434.8 мм)",
+        "Деталь «opal.back»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [centerSeam, outseam, legHem, hem, pocketBackHem, pocketBackSeam, pocketCarpenterHem, pocketCarpenterSeam, pocketCarpenterExtraHem, pocketCarpenterExtraSeam, hammerLoopCenter, hammerLoopLeft, hammerLoopRight, hint, bibLowerHexagonHint, bibUpperHexagonHint]",
+        "Деталь «opal.pocketSlash»: долевая не задана — взята первая сторона контура",
+        "Деталь «opal.pocketSlashShield»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [shield]",
+        "Деталь «opal.pocketBib»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [bibPocketHem, bibPocketSeam]",
+        "Деталь «opal.pocketBack»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [pocketBackHem, pocketBackSeam]",
+        "Деталь «opal.pocketCarpenter»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [pocketCarpenterHem, pocketCarpenterSeam]",
+        "Деталь «opal.pocketCarpenterExtra»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [pocketCarpenterExtraHem, pocketCarpenterExtraSeam]",
+        "Деталь «opal.hammerLoop»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [hammerLoop, bottomInside, topInside, topFold1]"
       ]
     }
   }

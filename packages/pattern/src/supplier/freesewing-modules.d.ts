@@ -22,3 +22,39 @@ declare module "@freesewing/jaeger" {
 declare module "@freesewing/bent" {
   export const Bent: unknown;
 }
+
+declare module "@freesewing/titan" {
+  export const Titan: unknown;
+}
+
+declare module "@freesewing/cornelius" {
+  export const Cornelius: unknown;
+}
+
+declare module "@freesewing/shelly" {
+  export const Shelly: unknown;
+}
+
+declare module "@freesewing/toni" {
+  export const Toni: unknown;
+}
+
+declare module "@freesewing/sven" {
+  export const Sven: unknown;
+}
+
+declare module "@freesewing/teagan" {
+  export const Teagan: unknown;
+}
+
+declare module "@freesewing/wahid" {
+  export const Wahid: unknown;
+}
+
+declare module "@freesewing/sarah" {
+  export const Sarah: unknown;
+}
+
+declare module "@freesewing/opal" {
+  export const Opal: unknown;
+}

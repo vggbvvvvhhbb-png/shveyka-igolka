@@ -214,7 +214,9 @@ if (checkOnly) {
       suppliers: Array<{ id: string; digest?: string | null; digestStatus?: string }>;
     };
     const card = parsed.suppliers.find((supplier) => supplier.id === "freesewing");
-    if (card) {
+    // Карточка переписывается, только если digest действительно изменился:
+    // пустая перезапись реестра меняла бы его форматирование без причины.
+    if (card && (card.digest !== integrity || card.digestStatus !== "measured")) {
       card.digest = integrity;
       card.digestStatus = "measured";
       writeFileSync(suppliersPath, `${JSON.stringify(parsed, null, 2)}\n`, "utf8");

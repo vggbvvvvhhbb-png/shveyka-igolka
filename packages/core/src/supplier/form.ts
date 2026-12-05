@@ -80,7 +80,17 @@ export const SupplierMeasurementFormSchema = z.object({
   /** Что это за изделие: рубашка, жакет, корпусной блок. */
   garmentLabel: z.string().min(1),
   /** Класс изделия в нашем словаре. */
-  garmentClass: z.enum(["shirt", "jacket", "pants", "block"]),
+  garmentClass: z.enum([
+    "shirt",
+    "jacket",
+    "pants",
+    "block",
+    "sweater",
+    "top",
+    "vest",
+    "skirt",
+    "overalls",
+  ]),
   /** Поля формы: сначала обязательные, потом необязательные. */
   fields: z.array(SupplierMeasurementFieldSchema),
   /**
@@ -130,7 +140,16 @@ export function buildSupplierMeasurementForm(input: {
   templateId: string;
   templateLabel: string;
   garmentLabel: string;
-  garmentClass: "shirt" | "jacket" | "pants" | "block";
+  garmentClass:
+    | "shirt"
+    | "jacket"
+    | "pants"
+    | "block"
+    | "sweater"
+    | "top"
+    | "vest"
+    | "skirt"
+    | "overalls";
   /** Обязательные мерки шаблона — из измеренной матрицы. */
   required: string[];
   /** Необязательные мерки шаблона — из измеренной матрицы. */

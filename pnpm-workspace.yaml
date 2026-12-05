@@ -36,3 +36,17 @@ catalog:
   # Не объявлены в своих пакетах, но импортируются: без них дизайны не грузятся.
   '@freesewing/config': 4.10.2
   '@freesewing/plugin-transform': 4.10.2
+  # Ширина итерации 2: ещё четыре дизайна из каталога FreeSewing 4.10.2.
+  '@freesewing/titan': 4.10.2
+  '@freesewing/cornelius': 4.10.2
+  '@freesewing/shelly': 4.10.2
+  '@freesewing/toni': 4.10.2
+  # Служебный плагин: его импортирует дизайн toni напрямую.
+  '@freesewing/plugin-path-utils': 4.10.2
+  # Каталог растёт: новые классы изделий — свитер, футболка, жилет, юбка,
+  # комбинезон. Основание одно: каждый дизайн даёт свою форму деталей.
+  '@freesewing/sven': 4.10.2
+  '@freesewing/teagan': 4.10.2
+  '@freesewing/wahid': 4.10.2
+  '@freesewing/sarah': 4.10.2
+  '@freesewing/opal': 4.10.2

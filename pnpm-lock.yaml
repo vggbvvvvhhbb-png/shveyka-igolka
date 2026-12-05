@@ -18,10 +18,40 @@ catalogs:
     '@freesewing/core':
       specifier: 4.10.2
       version: 4.10.2
+    '@freesewing/cornelius':
+      specifier: 4.10.2
+      version: 4.10.2
     '@freesewing/jaeger':
       specifier: 4.10.2
       version: 4.10.2
+    '@freesewing/opal':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/plugin-path-utils':
+      specifier: 4.10.2
+      version: 4.10.2
     '@freesewing/plugin-transform':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/sarah':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/shelly':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/sven':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/teagan':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/titan':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/toni':
+      specifier: 4.10.2
+      version: 4.10.2
+    '@freesewing/wahid':
       specifier: 4.10.2
       version: 4.10.2
     '@grammyjs/storage-file':
@@ -341,12 +371,42 @@ importers:
       '@freesewing/core':
         specifier: 'catalog:'
         version: 4.10.2
+      '@freesewing/cornelius':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)
       '@freesewing/jaeger':
         specifier: 'catalog:'
         version: 4.10.2(@freesewing/bent@4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/opal':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)
+      '@freesewing/plugin-path-utils':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)
       '@freesewing/plugin-transform':
         specifier: 'catalog:'
         version: 4.10.2(@freesewing/core@4.10.2)
+      '@freesewing/sarah':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)(@freesewing/plugin-path-utils@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/shelly':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)
+      '@freesewing/sven':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/teagan':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/titan':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)(@freesewing/snapseries@4.10.2)
+      '@freesewing/toni':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)
+      '@freesewing/wahid':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
       '@pdf-lib/fontkit':
         specifier: 'catalog:'
         version: 1.1.1
@@ -1230,6 +1290,12 @@ packages:
     resolution: {integrity: sha512-sq1uNV7jAx0ox3YHvlhPQvYviWq9SToF88ckSNBDBHoPRO+a2xRo5lgkIAatNzu6zk5j3D0lMZr35trUgJ8ajw==}
     engines: {node: '>= 20'}
 
+  '@freesewing/cornelius@4.10.2':
+    resolution: {integrity: sha512-+F6xt0W6lCz6+QdeXxPOglOzVWdCEZHaz4J54HtA19m8EIdQampSh9k4qzBh4x7WRWGHtrA9xXl9tVLuRF9wlg==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+
   '@freesewing/jaeger@4.10.2':
     resolution: {integrity: sha512-tUS/ImAq/e2WIgEnCPRkmQD/7wlPTNJOiXkO6WLQGvfbDqtbvlKjm6rvcUGKtlX4g19NzIUi84YC5nBxkByK0w==}
     engines: {node: '>= 20'}
@@ -1241,6 +1307,12 @@ packages:
 
   '@freesewing/library@4.10.2':
     resolution: {integrity: sha512-8NG6l6YP8HTrltGHXuSE4MoY2x9ICPgTT56CHh4Gs01K/HFRnecQLZpuZbU29UGLVnRUlcxRER8EBEIGxL3FDA==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/opal@4.10.2':
+    resolution: {integrity: sha512-ONit95+5rVt12tUCbI/M+0RbzSsjS0I4UuadafYvRjooO3De7XjOBcA8RTY3R6zenUYwl7Y+W3xU6//djRKtaQ==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@freesewing/core': 4.10.2
@@ -1275,6 +1347,12 @@ packages:
     peerDependencies:
       '@freesewing/core': 4.10.2
 
+  '@freesewing/plugin-path-utils@4.10.2':
+    resolution: {integrity: sha512-nPOB5qg+7ZpGT3uu7LWOBCH7YnGrWgmufGCUlUuyRi3fsw7NM9G6XlBL3nFyuyJY8/+LaqNNGN+3cJid3m4NZg==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+
   '@freesewing/plugin-round@4.10.2':
     resolution: {integrity: sha512-AmJuAWMr2pqmpQy/wUd8I7dVJluU74eLcN8fIysqSc1p4ll0ecARJMp2uVe+xzPBtv8tqnmtPG6mJDuTS8C3NA==}
     engines: {node: '>= 20'}
@@ -1292,6 +1370,60 @@ packages:
     engines: {node: '>= 20'}
     peerDependencies:
       '@freesewing/core': 4.10.2
+
+  '@freesewing/sarah@4.10.2':
+    resolution: {integrity: sha512-U6udy+fP/yKjAFGi+JDf+qxLon7EVlBkn6eLCiCKR6Shc6V1VFWHJDqb9A05YVMiEvqAnpy0Vy9LTMtEvgiGvA==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-path-utils': 4.10.2
+
+  '@freesewing/shelly@4.10.2':
+    resolution: {integrity: sha512-Z9IV6ux6s9Uab9unL5t4yOAQb8501I+YILoK0jyAO49G2HxOYB5T7r9Rr/yl9QuUlncMcWo8xC0qMdW/jRcRBQ==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/snapseries@4.10.2':
+    resolution: {integrity: sha512-2Mzsp3aGGBpb41KN92WCiWTgiaEnyM0q8TF8eBE3iEEOPRvwYMEWGrFy7HpGHMvieL/9Bp2AMCXoi0/AS4O/7Q==}
+    engines: {node: '>= 20'}
+
+  '@freesewing/sven@4.10.2':
+    resolution: {integrity: sha512-zpNPo2Ij/Fq8zDbtGg3geT3Z+mKtUfRlZXwkto6FYsKSsCsgXJTHF9B1DSSJc1qQCkoN+LFU6Drjzvhdgm3UlQ==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/brian': 4.10.2
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-bust': 4.10.2
+
+  '@freesewing/teagan@4.10.2':
+    resolution: {integrity: sha512-bzG0DpFKYXJDBgzVPaR4vuQ8/1ch5cdKfYXX1xIGltZSrfx/Uh2YRltQjjlkMvp+PMZCjMTxxoLBzmh7vUlHHQ==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/brian': 4.10.2
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-bust': 4.10.2
+
+  '@freesewing/titan@4.10.2':
+    resolution: {integrity: sha512-euyXkYIboh7qPqyLT/e3yURKdmgg/rNKFIeQ9wBdV6Auzs67P1re6+jrpswVOi1vPecEI+ocFukhxkZvWT8u1w==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+      '@freesewing/snapseries': 4.10.2
+
+  '@freesewing/toni@4.10.2':
+    resolution: {integrity: sha512-HArvW7zA9oBBy6qRm5dkdr/5SjC33WcT71AT2X/X8ebj+uq/815+qv13joMcA/UQGRNClWCVImI+xURQJxtE5w==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/wahid@4.10.2':
+    resolution: {integrity: sha512-wotqp5qIhUlfNgBFZ5azZaSzxQUI8tA025G5zgrgGdcz24Ut2mo7vxaCCCxjS+UJ/HyWvQ5Bi75FzmfGZvZX/g==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/brian': 4.10.2
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-bust': 4.10.2
 
   '@grammyjs/storage-file@2.6.0':
     resolution: {integrity: sha512-6kThtQt2JUJOGYQ2iddvkK40WpaEZFxMMXyM9kXM/Adwaf5PxtxVAnNjb5h+Ue16zUQ+zYAy1253wpsupgVbJQ==}
@@ -4027,6 +4159,10 @@ snapshots:
       lodash.set: 4.3.2
       lodash.unset: 4.5.2
 
+  '@freesewing/cornelius@4.10.2(@freesewing/core@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+
   '@freesewing/jaeger@4.10.2(@freesewing/bent@4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))':
     dependencies:
       '@freesewing/bent': 4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
@@ -4035,6 +4171,10 @@ snapshots:
       '@freesewing/plugin-bust': 4.10.2(@freesewing/core@4.10.2)
 
   '@freesewing/library@4.10.2(@freesewing/core@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/opal@4.10.2(@freesewing/core@4.10.2)':
     dependencies:
       '@freesewing/core': 4.10.2
 
@@ -4058,6 +4198,10 @@ snapshots:
     dependencies:
       '@freesewing/core': 4.10.2
 
+  '@freesewing/plugin-path-utils@4.10.2(@freesewing/core@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+
   '@freesewing/plugin-round@4.10.2(@freesewing/core@4.10.2)':
     dependencies:
       '@freesewing/core': 4.10.2
@@ -4069,6 +4213,44 @@ snapshots:
   '@freesewing/plugin-transform@4.10.2(@freesewing/core@4.10.2)':
     dependencies:
       '@freesewing/core': 4.10.2
+
+  '@freesewing/sarah@4.10.2(@freesewing/core@4.10.2)(@freesewing/plugin-path-utils@4.10.2(@freesewing/core@4.10.2))':
+    dependencies:
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-path-utils': 4.10.2(@freesewing/core@4.10.2)
+
+  '@freesewing/shelly@4.10.2(@freesewing/core@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/snapseries@4.10.2': {}
+
+  '@freesewing/sven@4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))':
+    dependencies:
+      '@freesewing/brian': 4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-bust': 4.10.2(@freesewing/core@4.10.2)
+
+  '@freesewing/teagan@4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))':
+    dependencies:
+      '@freesewing/brian': 4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-bust': 4.10.2(@freesewing/core@4.10.2)
+
+  '@freesewing/titan@4.10.2(@freesewing/core@4.10.2)(@freesewing/snapseries@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+      '@freesewing/snapseries': 4.10.2
+
+  '@freesewing/toni@4.10.2(@freesewing/core@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/wahid@4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))':
+    dependencies:
+      '@freesewing/brian': 4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
+      '@freesewing/core': 4.10.2
+      '@freesewing/plugin-bust': 4.10.2(@freesewing/core@4.10.2)
 
   '@grammyjs/storage-file@2.6.0': {}
 

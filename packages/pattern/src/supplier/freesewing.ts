@@ -108,7 +108,16 @@ export type FreesewingTemplate = {
    * шаблон FreeSewing называется «body block». Путать его с изделием нельзя:
    * блок — это основа, из которой потом строят изделие.
    */
-  garmentClass: "shirt" | "jacket" | "pants" | "block";
+  garmentClass:
+    | "shirt"
+    | "jacket"
+    | "pants"
+    | "block"
+    | "sweater"
+    | "top"
+    | "vest"
+    | "skirt"
+    | "overalls";
   /** Загрузчик шаблона. */
   load: () => Promise<FsDesign>;
 };
@@ -142,6 +151,67 @@ export const FREESEWING_TEMPLATES: FreesewingTemplate[] = [
     label: "Корпусной блок (Bent)",
     garmentClass: "block",
     load: async () => (await import("@freesewing/bent")).Bent as unknown as FsDesign,
+  },
+  {
+    // Ширина итерации 2: каталог FreeSewing 4.10.2 — 73 дизайна, и мы
+    // берём из них те, что дают разные классы изделий. Брючные блоки нужны,
+    // чтобы ширина измерялась не только на рубашках и жакетах.
+    id: "titan",
+    label: "Брючный блок (Titan)",
+    garmentClass: "pants",
+    load: async () => (await import("@freesewing/titan")).Titan as unknown as FsDesign,
+  },
+  {
+    id: "cornelius",
+    label: "Велосипедные брюки (Cornelius)",
+    garmentClass: "pants",
+    load: async () => (await import("@freesewing/cornelius")).Cornelius as unknown as FsDesign,
+  },
+  {
+    id: "shelly",
+    label: "Рубашка с реглином (Shelly)",
+    garmentClass: "shirt",
+    load: async () => (await import("@freesewing/shelly")).Shelly as unknown as FsDesign,
+  },
+  {
+    id: "toni",
+    label: "Приталенный топ (Toni)",
+    garmentClass: "shirt",
+    load: async () => (await import("@freesewing/toni")).Toni as unknown as FsDesign,
+  },
+  {
+    // Каталог растёт по классам изделий, а не по числу шаблонов: пока в
+    // мерках поставщика не измерены разные тела, измерять нечего. Свитер,
+    // футболка, жилет, юбка и комбинезон добавляют классы, которых у нас
+    // не было (проверено по описаниям пакетов 4.10.2 в npm, 05.12.2026).
+    id: "sven",
+    label: "Свитер (Sven)",
+    garmentClass: "sweater",
+    load: async () => (await import("@freesewing/sven")).Sven as unknown as FsDesign,
+  },
+  {
+    id: "teagan",
+    label: "Футболка (Teagan)",
+    garmentClass: "top",
+    load: async () => (await import("@freesewing/teagan")).Teagan as unknown as FsDesign,
+  },
+  {
+    id: "wahid",
+    label: "Жилет (Wahid)",
+    garmentClass: "vest",
+    load: async () => (await import("@freesewing/wahid")).Wahid as unknown as FsDesign,
+  },
+  {
+    id: "sarah",
+    label: "Юбка (Sarah)",
+    garmentClass: "skirt",
+    load: async () => (await import("@freesewing/sarah")).Sarah as unknown as FsDesign,
+  },
+  {
+    id: "opal",
+    label: "Комбинезон (Opal)",
+    garmentClass: "overalls",
+    load: async () => (await import("@freesewing/opal")).Opal as unknown as FsDesign,
   },
 ];
 
@@ -416,6 +486,26 @@ function pieceClassFor(supplierPartName: string): PatternPiece["pieceClass"] | u
   return { ...found, key: tail };
 }
 
+/**
+ * Согласование существительного с числом.
+ *
+ * Отчёт читает человек: «1 надсечка», «2 надсечки», «5 надсечек». Написанное
+ * «1 надсечек» выглядит как ошибка, и доверия к отчёту после этого меньше.
+ */
+function countWord(count: number, one: string, few: string, many: string): string {
+  const mod100 = count % 100;
+  const mod10 = count % 10;
+  if (mod100 >= 11 && mod100 <= 14) return many;
+  if (mod10 === 1) return one;
+  if (mod10 >= 2 && mod10 <= 4) return few;
+  return many;
+}
+
+/** Слово «деталь» в нужном числе. */
+function pieceWord(count: number): string {
+  return countWord(count, "деталь", "детали", "деталей");
+}
+
 /** Название детали для человека. */
 function pieceName(supplierPartName: string): string {
   const tail = supplierPartName.split(".").slice(1).join(".");
@@ -581,24 +671,75 @@ type ConvertedPiece = {
  * его детали называются `brian.front` и `brian.back` — те же имена, что у
  * рубашки Brian). Без префикса два разных изделия делили бы один ключ.
  */
+/**
+ * Что удалось сделать с деталью поставщика.
+ *
+ * Три исхода, и их нельзя смешивать:
+ *
+ * — `piece` — деталь прочитана;
+ * — `empty` — поставщик сам ничего не нарисовал (деталь за выключенной
+ *   опцией: у Cornelius «legbandKeystone» рисуется только при
+ *   `cuffStyle: keystone`, иначе часть пустая);
+ * — `unreadable` — деталь у поставщика есть, а прочитать её нечем: контур
+ *   лежит не в пути `seam` и не в пути `outline`. Это потеря детали, и
+ *   комплект с такой потерей не выдаётся.
+ */
+type ConvertOutcome =
+  | { kind: "piece"; value: ConvertedPiece }
+  | { kind: "empty" }
+  | { kind: "unreadable" };
+
+/**
+ * Перевод детали FreeSewing в наш контракт.
+ *
+ * Линия шва — путь `seam`. Остальные пути детали разбираются по геометрии:
+ * если концы пути совпадают с вершинами контура, это имя ребра контура;
+ * если концы лежат на контуре, но не в вершинах — внутренняя линия
+ * (линия груди, линия талии). Всё остальное — вспомогательная геометрия
+ * построения, и в выдачу не попадает.
+ *
+ * Идентификатор детали — с именем шаблона впереди: у поставщика идентификаторы
+ * деталей не уникальны между шаблонами (Bent собран на деталях Brian, поэтому
+ * его детали называются `brian.front` и `brian.back` — те же имена, что у
+ * рубашки Brian). Без префикса два разных изделия делили бы один ключ.
+ */
 function convertPart(
   templateId: string,
   supplierPartName: string,
   data: FsPartData,
   seamAllowanceMm: number,
   warnings: string[]
-): ConvertedPiece | null {
+): ConvertOutcome {
   const paths = data.paths ?? {};
-  const seamPath = paths["seam"];
-  if (!seamPath) {
-    warnings.push(`Деталь «${supplierPartName}»: нет пути линии шва (seam) — деталь пропущена`);
-    return null;
+  /**
+   * Контур детали.
+   *
+   * У большинства дизайнов он лежит в пути `seam`. Часть дизайнов собирает
+   * контур иначе: у Toni (пакет 4.10.2, `src/utils.mjs`, функция
+   * `buildOutlinePaths`) контур называется `outline`, а зеркальная половина —
+   * `mirroredOutline`. Проверено по исходникам 05.12.2026.
+   */
+  const contourPath = paths["seam"] ?? paths["outline"];
+  if (!contourPath) {
+    const named = Object.keys(paths).filter((name) => !name.startsWith("__macro_"));
+    if (named.length === 0) {
+      // Деталь пустая: поставщик не нарисовал её в этой сборке (опция выключена).
+      warnings.push(
+        `Деталь «${supplierPartName}»: поставщик не нарисовал её в этой сборке — деталь пустая`
+      );
+      return { kind: "empty" };
+    }
+    warnings.push(
+      `Деталь «${supplierPartName}»: нет пути линии шва (seam) и контура (outline) — ` +
+        `деталь пропущена, пути [${named.join(", ")}]`
+    );
+    return { kind: "unreadable" };
   }
 
-  let segments = opsToSegments(seamPath);
+  let segments = opsToSegments(contourPath);
   if (segments.length === 0) {
     warnings.push(`Деталь «${supplierPartName}»: линия шва пуста — деталь пропущена`);
-    return null;
+    return { kind: "unreadable" };
   }
 
   // Замыкание контура. FreeSewing рисует линию шва незамкнутой и закрывает её
@@ -722,10 +863,13 @@ function convertPart(
   };
 
   return {
-    partName: supplierPartName,
-    piece,
-    notchSnippets,
-    internalSegments: internalPathSegments,
+    kind: "piece",
+    value: {
+      partName: supplierPartName,
+      piece,
+      notchSnippets,
+      internalSegments: internalPathSegments,
+    },
   };
 }
 
@@ -801,7 +945,7 @@ function attachNotches(
 
   if (labels.length > 0) {
     warnings.push(
-      `Деталь «${piece.name}»: меток на внутренних линиях ${labels.length} ` +
+      `Деталь «${piece.name}»: ${countWord(labels.length, "метка", "метки", "меток")} на внутренних линиях ` +
         `(${labels.join(", ")}) — шовными знаками не считаются`
     );
   }
@@ -812,7 +956,7 @@ function attachNotches(
     const named = edges.length > 0;
     const nearest = named ? Math.min(...orphans.map((orphan) => orphan.distance)) : null;
     warnings.push(
-      `Деталь «${piece.name}»: надсечек без ребра ${orphans.length} ` +
+      `Деталь «${piece.name}»: ${countWord(orphans.length, "надсечка", "надсечки", "надсечек")} без ребра ` +
         `(${orphans.map((orphan) => orphan.name).join(", ")}) — ` +
         (named
           ? `ближайшее ребро в ${nearest?.toFixed(1)} мм, рёбра детали без смысловых имён`
@@ -1050,17 +1194,24 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
         return map;
       };
 
+      const droppedParts: string[] = [];
       for (const [partName, partData] of Object.entries(setParts)) {
         // Скрытые детали — зависимости построения, а не детали раскроя.
         if (partData.hidden) continue;
-        const converted = convertPart(
+        const outcome = convertPart(
           program.templateId,
           partName,
           partData,
           program.seamAllowanceMm,
           warnings
         );
-        if (!converted) continue;
+        if (outcome.kind === "empty") continue;
+        if (outcome.kind === "unreadable") {
+          // Деталь есть у поставщика, а прочитать её нечем: комплект неполон.
+          droppedParts.push(partName);
+          continue;
+        }
+        const converted = outcome.value;
         converted.piece.pieceNumber = pieces.length + 1;
         pieces.push(converted.piece);
         convertedParts.push(converted);
@@ -1112,7 +1263,7 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
       for (const [pair, entries] of notchIndex) {
         if (entries.length !== 2) {
           warnings.push(
-            `Шов «${pair}»: надсечка попала на ${entries.length} деталей вместо двух — интерфейс не выведен`
+            `Шов «${pair}»: надсечка попала на ${entries.length} ${pieceWord(entries.length)} вместо двух — интерфейс не выведен`
           );
           continue;
         }
@@ -1152,6 +1303,7 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
           attribution: `Основа: FreeSewing ${entry.template.label} v4.10.2, MIT, мерки ваши`,
         },
         achievedOptions,
+        droppedParts,
         warnings,
       };
     },

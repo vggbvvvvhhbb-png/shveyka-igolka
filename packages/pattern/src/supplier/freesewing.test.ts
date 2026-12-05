@@ -195,4 +195,38 @@ describe("Адаптер FreeSewing", () => {
     // Непрерывность проверена по-настоящему, а не объявлена.
     expect(report.passed).toContain("CT-7");
   });
+
+  it("читает контур и из пути outline, а не только из seam", async () => {
+    // Часть дизайнов FreeSewing собирает контур в пути `outline`, а не
+    // `seam` (проверено по исходникам пакета toni 4.10.2). Такие детали
+    // раньше терялись, и комплект выходил неполным.
+    const adapter = await createFreesewingAdapter();
+    const program: SupplierProgram = { ...PROGRAM, templateId: "toni" };
+    const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
+    const ids = bundle.pieces.map((piece) => piece.id);
+    expect(ids).toContain("toni:toni.front");
+    expect(ids).toContain("toni:toni.back");
+    expect(bundle.droppedParts ?? []).toEqual([]);
+  });
+
+  it("не теряет деталь, которую поставщик не нарисовал", async () => {
+    // У Cornelius деталь «legbandKeystone» рисуется только при опции
+    // cuffStyle: keystone, иначе она пустая. Пустая деталь — не потеря:
+    // комплект полон ровно настолько, насколько его отдал поставщик.
+    const adapter = await createFreesewingAdapter();
+    const program: SupplierProgram = { ...PROGRAM, templateId: "cornelius" };
+    const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
+    expect(bundle.droppedParts ?? []).toEqual([]);
+    expect(bundle.pieces.length).toBeGreaterThan(0);
+  });
+
+  it("объявляет детали, которые прочитать нечем", async () => {
+    // У Sarah контур собран из смысловых путей, а не из `seam`/`outline`.
+    // Такие детали мы пока не читаем — и говорим об этом прямо, чтобы
+    // комплект не выдали неполным.
+    const adapter = await createFreesewingAdapter();
+    const program: SupplierProgram = { ...PROGRAM, templateId: "sarah" };
+    const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
+    expect(bundle.droppedParts ?? []).toEqual(["sarah.front", "sarah.back"]);
+  });
 });
