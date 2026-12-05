@@ -7,6 +7,7 @@
     "./calculator/*": "./src/calculator/*.ts",
     "./ai/*": "./src/ai/*.ts",
     "./pattern/*": "./src/pattern/*.ts",
+    "./mockup/*": "./src/mockup/*.ts",
     "./registry/*": "./src/registry/*.ts",
     "./supplier/*": "./src/supplier/*.ts"
   },
