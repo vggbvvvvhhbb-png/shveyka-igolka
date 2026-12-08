@@ -210,20 +210,18 @@
       "pieces": 2,
       "pieceNames": ["Перед", "Спинка"],
       "qcErrors": [
-        "ALLOWANCE_COLLAPSE",
         "ALLOWANCE_TOO_WIDE",
         "ALLOWANCE_TOO_WIDE",
         "ALLOWANCE_TOO_WIDE",
         "SEAM_GRAPH_INCOMPLETE"
       ],
       "qcErrorTexts": [
-        "[ALLOWANCE_COLLAPSE] У детали «Спинка» линия припуска пересекает сама себя: припуск на швы слишком велик для этой детали. Уменьшите припуск.",
         "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (-142.8, -6.8) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
         "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (-82.8, -4.0) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
         "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (-67.6, -3.2) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
         "[SEAM_GRAPH_INCOMPLETE] Швы, объявленные таблицей соответствия, в граф не попали: sarah:side, sarah:waist. Изделие собрано не так, как мы обещали: часть швов в выкройке отсутствует."
       ],
-      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
+      "qcWarnings": ["ALLOWANCE_TOUCH", "SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Юбка (Sarah) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "afdd1bfdecb56f99",
       "warnings": [
@@ -238,6 +236,19 @@
         "Шов «sarah:side»: ребро не найдено в контуре детали — sarah:sarah.front/side-front",
         "Шов «sarah:waist»: ребро не найдено в контуре детали — sarah:sarah.front/waist-front, sarah:sarah.back/waist-back",
         "Деталь «Перед»: припуск уменьшен с 10 мм до 9 мм — больший в эту деталь не помещается"
+      ]
+    },
+    "penelope": {
+      "pieces": 3,
+      "pieceNames": ["Спинка", "Перед", "waistband"],
+      "qcErrors": [],
+      "qcErrorTexts": [],
+      "qcWarnings": ["ALLOWANCE_TOUCH", "SEAM_GRAPH_EMPTY"],
+      "attribution": "Основа: FreeSewing Юбка-карандаш (Penelope) v4.10.2, MIT, мерки ваши",
+      "settingsDigest": "deae4d5c2105118c",
+      "warnings": [
+        "Деталь «penelope.waistband»: долевая не задана — взята первая сторона контура",
+        "Основа «penelope»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "opal": {
@@ -256,12 +267,11 @@
         "pocketCarpenterExtra",
         "hammerLoop"
       ],
-      "qcErrors": ["ALLOWANCE_COLLAPSE", "SEAM_GRAPH_INCOMPLETE"],
+      "qcErrors": ["SEAM_GRAPH_INCOMPLETE"],
       "qcErrorTexts": [
-        "[ALLOWANCE_COLLAPSE] У детали «pocketSlashShield» линия припуска пересекает сама себя: припуск на швы слишком велик для этой детали. Уменьшите припуск.",
         "[SEAM_GRAPH_INCOMPLETE] Швы, объявленные таблицей соответствия, в граф не попали: opal:side-front, opal:inseam, opal:crotch, opal:bib-front, opal:waistband, opal:pocket-slash. Изделие собрано не так, как мы обещали: часть швов в выкройке отсутствует."
       ],
-      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
+      "qcWarnings": ["ALLOWANCE_TOUCH", "SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "776b6b95363455ee",
       "warnings": [

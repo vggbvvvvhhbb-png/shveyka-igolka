@@ -334,9 +334,9 @@
       "tokenizer": "cl100k_base",
       "countsTables": false,
       "maxPerSection": 3284,
-      "maxTotal": 37995,
+      "maxTotal": 37947,
       "baseline": {
-        "total": 37995,
+        "total": 37947,
         "perSection": {
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §0. Целевая функция": 1799,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 1641,
@@ -364,16 +364,14 @@
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение В. Дефекты живого кода (аудит 05.12.2026, `exists`)": 63,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Г. Физика печати (C1–C3)": 491,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Е. Домен ткани и кроя (F — не моделируется ни одним поставщиком)": 560,
-          "docs/solutions/00-index.md ## Состояние": 74,
-          "docs/solutions/00-index.md ## Допущения об именах (проверены)": 273,
-          "docs/solutions/00-index.md ## Подключение ядра": 213,
-          "docs/solutions/00-index.md ## Переменные окружения (`.env.example`)": 110,
-          "docs/solutions/00-index.md ## Проверка": 116,
-          "docs/solutions/00-index.md ## Отличия от первоначального плана": 504,
-          "docs/solutions/00-index.md ## Сознательно не сделано": 211
+          "docs/solutions/00-index.md ## Состояние": 384,
+          "docs/solutions/00-index.md ## Допущения об именах (проверены)": 176,
+          "docs/solutions/00-index.md ## Подключение ядра": 266,
+          "docs/solutions/00-index.md ## Переменные окружения (`.env.example`)": 127,
+          "docs/solutions/00-index.md ## Проверка": 466
         }
       },
-      "note": "Baseline измеряется в итерации 0 (§13.4): без измеренного baseline гейт не включается. «Раздел» = блок «## §N»."
+      "note": "Baseline измерен 09.12.2026 (cl100k_base, без таблиц): 37947 токенов по двум файлам из «files». Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. «Раздел» = блок «## »."
     },
     "gateEfficacy": {
       "drMin": 0.9,

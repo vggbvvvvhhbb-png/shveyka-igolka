@@ -1,0 +1,100 @@
+{
+  "version": "1.0.0",
+  "updatedAt": "2026-12-08",
+  "generator": "packages/pattern/scripts/graph-coverage.ts",
+  "generatorStatus": "measured",
+  "note": "Покрытие графом швов: доля деталей изделия, пришитых к чему-то. coverage = 0 означает «проверить нечем», а не «проверено»: статус passed при нуле не пишется.",
+  "garments": {
+    "freesewing:brian": {
+      "coverage": 1,
+      "status": "passed",
+      "note": "3 из 3 деталей связаны графом швов",
+      "pieces": 3,
+      "attached": 3
+    },
+    "freesewing:jaeger": {
+      "coverage": 0.17647058823529413,
+      "status": "partial",
+      "note": "3 из 17 деталей связаны графом швов",
+      "pieces": 17,
+      "attached": 3
+    },
+    "freesewing:bent": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 4,
+      "attached": 0
+    },
+    "freesewing:titan": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 2,
+      "attached": 0
+    },
+    "freesewing:cornelius": {
+      "coverage": 0.7142857142857143,
+      "status": "partial",
+      "note": "5 из 7 деталей связаны графом швов",
+      "pieces": 7,
+      "attached": 5
+    },
+    "freesewing:shelly": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 4,
+      "attached": 0
+    },
+    "freesewing:toni": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 3,
+      "attached": 0
+    },
+    "freesewing:sven": {
+      "coverage": 1,
+      "status": "passed",
+      "note": "5 из 5 деталей связаны графом швов",
+      "pieces": 5,
+      "attached": 5
+    },
+    "freesewing:teagan": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 3,
+      "attached": 0
+    },
+    "freesewing:wahid": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 8,
+      "attached": 0
+    },
+    "freesewing:sarah": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 2,
+      "attached": 0
+    },
+    "freesewing:penelope": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 3,
+      "attached": 0
+    },
+    "freesewing:opal": {
+      "coverage": 0,
+      "status": "unverified",
+      "note": "граф швов пуст: сборку изделия проверить нечем",
+      "pieces": 12,
+      "attached": 0
+    }
+  }
+}

@@ -1,7 +1,7 @@
 {
   "generator": "packages/pattern/scripts/capability-probe.ts",
   "generatorStatus": "measured",
-  "probedAt": "2026-12-05",
+  "probedAt": "2026-12-08",
   "status": "probed",
   "version": "1.0.0",
   "suppliers": {
@@ -652,6 +652,45 @@
         "hasGrainline": true,
         "hasNotches": false,
         "foldParts": [],
+        "envelopeStatus": "none"
+      },
+      "penelope": {
+        "saSupport": "full",
+        "expandHonored": true,
+        "bustPlugin": false,
+        "optionsClamped": [],
+        "optionsClampApplied": false,
+        "optionsRangeNotEnforced": [
+          "lengthBonus",
+          "hemBonus",
+          "hem",
+          "backVentLength",
+          "seatEase",
+          "waistEase",
+          "backDartDepthFactor",
+          "frontDartDepthFactor",
+          "dartToSideSeamFactor",
+          "waistbandWidth",
+          "waistbandOverlap"
+        ],
+        "measurementsRequired": [
+          "waist",
+          "seat",
+          "waistToHips",
+          "waistToSeat",
+          "waistToKnee"
+        ],
+        "measurementsOptional": [
+          "waistBack",
+          "seatBack"
+        ],
+        "partsCount": 3,
+        "hasGrainline": true,
+        "hasNotches": false,
+        "foldParts": [
+          "penelope.front",
+          "penelope.waistband"
+        ],
         "envelopeStatus": "none"
       },
       "opal": {
