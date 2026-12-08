@@ -345,8 +345,8 @@ function nearestContourDistance(segments: Segment[], point: Point): number {
 function pathPoints(path: FsPath): FsPoint[] {
   const points: FsPoint[] = [];
   for (const op of path.ops ?? []) {
-    if (op.type === "move" && op.to) points.push(op.to);
-    else if ((op.type === "line" || op.type === "curve") && op.to) points.push(op.to);
+    if (op.type === "move" && isValidPoint(op.to)) points.push(op.to);
+    else if ((op.type === "line" || op.type === "curve") && isValidPoint(op.to)) points.push(op.to);
   }
   return points;
 }
@@ -357,19 +357,25 @@ function opsToSegments(path: FsPath): Segment[] {
   let current: Point | null = null;
   let start: Point | null = null;
   for (const op of path.ops ?? []) {
-    if (op.type === "move" && op.to) {
+    if (op.type === "move" && isValidPoint(op.to)) {
       current = op.to;
       start = op.to;
       continue;
     }
     if (!current) continue;
-    if (op.type === "line" && op.to) {
+    if (op.type === "line" && isValidPoint(op.to)) {
       segments.push({ kind: "line", a: current, b: op.to });
       current = op.to;
       continue;
     }
-    if (op.type === "curve" && op.to && op.cp1 && op.cp2) {
-      segments.push({ kind: "bezier", a: current, c1: op.cp1, c2: op.cp2, b: op.to });
+    if (op.type === "curve" && isValidPoint(op.to)) {
+      // Если контрольные точки валидны — строим Безье, иначе аппроксимируем прямой.
+      if (isValidPoint(op.cp1) && isValidPoint(op.cp2)) {
+        segments.push({ kind: "bezier", a: current, c1: op.cp1, c2: op.cp2, b: op.to });
+      } else {
+        // Контрольные точки невалидны (NaN) — аппроксимируем кривую прямой линией.
+        segments.push({ kind: "line", a: current, b: op.to });
+      }
       current = op.to;
       continue;
     }
@@ -391,6 +397,11 @@ function opsToSegments(path: FsPath): Segment[] {
 
 function distance(a: Point, b: Point): number {
   return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+/** Проверка, что точка валидна (не NaN). */
+function isValidPoint(p: FsPoint | Point | undefined): p is FsPoint {
+  return p !== undefined && Number.isFinite(p.x) && Number.isFinite(p.y);
 }
 
 /** Начало сегмента: у дуги — точка на окружности. */
@@ -893,17 +904,20 @@ function designPointsOf(data: FsPartData): SupplierPoint[] {
  * Собирает пути, образующие контур детали, для дизайнов вроде Sarah,
  * где контур разбит на смысловые части (centerFront, sideFront, frontBottom, frontTop и т.д.).
  *
- * Исключаем служебные пути (__macro_*, hint, helpers) и зеркальные копии (mirrored*).
- * Оставляем только те пути, которые по геометрии образуют замкнутый контур.
+ * Исключаем служебные пути (__macro_*, hint, helpers), скрытые (hidden=true)
+ * и частичные варианты (NoDart). Зеркальные пути (mirrored*) НЕ исключаем:
+ * для некоторых дизайнов (Sarah) они образуют вторую половину контура.
  */
 function collectContourPaths(paths: Record<string, FsPath>): FsPath[] {
   const candidateNames = Object.keys(paths).filter((name) => {
     if (name.startsWith("__macro_")) return false;
-    if (name.startsWith("mirrored")) return false;
+    // if (name.startsWith("mirrored")) return false; // убрано: нужны для Sarah
     if (name === "hint" || name === "helpers") return false;
     if (name === "seam" || name === "outline") return false; // уже обработаны выше
+    if (name.includes("NoDart")) return false; // частичные варианты без вытачек
     const path = paths[name];
     if (!path?.ops || path.ops.length === 0) return false;
+    if (path.hidden) return false; // скрытые пути не в контуре
     return true;
   });
   if (candidateNames.length < 2) return [];
@@ -911,65 +925,6 @@ function collectContourPaths(paths: Record<string, FsPath>): FsPath[] {
   // Пытаемся соединить в порядке обхода: ищем путь, чей конец совпадает с началом другого.
   const pathObjs = candidateNames.map((name) => ({ name, path: paths[name]! }));
   return orderContourPaths(pathObjs).map((p) => p.path);
-}
-
-/**
- * Упорядочивает пути контура так, чтобы конец каждого совпадал с началом следующего.
- * Возвращает пути в порядке обхода контура.
- */
-function orderContourPaths(
-  paths: Array<{ name: string; path: FsPath }>
-): Array<{ name: string; path: FsPath }> {
-  if (paths.length === 0) return [];
-  const segments = paths.map((p) => ({
-    ...p,
-    segs: opsToSegments(p.path),
-    start: segmentStart(opsToSegments(p.path)[0]),
-    end: segmentEnd(opsToSegments(p.path)[opsToSegments(p.path).length - 1]),
-  }));
-  const used = new Set<number>();
-  const ordered: Array<{ name: string; path: FsPath }> = [];
-  // Начинаем с первого пути
-  let current = segments[0];
-  ordered.push({ name: current.name, path: current.path });
-  used.add(0);
-  while (ordered.length < segments.length) {
-    let found = false;
-    for (let i = 0; i < segments.length; i++) {
-      if (used.has(i)) continue;
-      const next = segments[i];
-      // Проверяем, совпадает ли конец текущего с началом следующего (с допуском)
-      if (distance(current.end, next.start) < POINT_TOLERANCE_MM) {
-        ordered.push({ name: next.name, path: next.path });
-        current = next;
-        used.add(i);
-        found = true;
-        break;
-      }
-      // Или конец следующего с началом текущего (путь может идти в обратную сторону)
-      if (distance(current.end, next.end) < POINT_TOLERANCE_MM) {
-        // Переворачиваем путь
-        const reversedPath = reversePath(next.path);
-        ordered.push({ name: next.name, path: reversedPath });
-        current = { ...next, path: reversedPath, start: next.end, end: next.start };
-        used.add(i);
-        found = true;
-        break;
-      }
-    }
-    if (!found) {
-      // Не смогли соединить — берём любой оставшийся
-      const remaining = segments.find((_, i) => !used.has(i));
-      if (remaining) {
-        ordered.push({ name: remaining.name, path: remaining.path });
-        current = remaining;
-        used.add(segments.indexOf(remaining));
-      } else {
-        break;
-      }
-    }
-  }
-  return ordered;
 }
 
 /**
@@ -990,10 +945,49 @@ function reversePath(path: FsPath): FsPath {
 }
 
 /**
- * Соединяет несколько путей в один.
+ * Удаляет дублирующиеся точки (с допуском) и вырожденные сегменты из массива ops.
+ * Возвращает очищенный FsPath.
+ */
+function cleanPath(path: FsPath): FsPath {
+  const points = pathPoints(path);
+  if (points.length < 2) return path;
+
+  // Дедуп точек с допуском POINT_TOLERANCE_MM
+  const cleaned: FsPoint[] = [points[0]];
+  for (let i = 1; i < points.length; i++) {
+    if (distance(points[i], cleaned[cleaned.length - 1]) > POINT_TOLERANCE_MM) {
+      cleaned.push(points[i]);
+    }
+  }
+
+  // Удаляем вырожденные сегменты (длина < MIN_SEGMENT_LENGTH_MM)
+  // Для этого перестраиваем ops из очищенных точек
+  const ops: FsOp[] = [{ type: "move", to: cleaned[0] }];
+  for (let i = 1; i < cleaned.length; i++) {
+    const a = cleaned[i - 1];
+    const b = cleaned[i];
+    if (distance(a, b) >= 0.5) {
+      ops.push({ type: "line", to: b });
+    }
+  }
+
+  // Замыкаем контур, если последняя точка близка к первой
+  if (ops.length > 1 && distance(ops[0].to!, ops[ops.length - 1].to!) <= POINT_TOLERANCE_MM) {
+    ops.push({ type: "close" });
+  }
+
+  return { ops };
+}
+
+/**
+ * Соединяет несколько путей в один замкнутый контур.
+ * Ожидает, что пути уже упорядочены (end[i] ≈ start[i+1]).
+ * Делает дедуп точек, удаляет вырожденные сегменты и замыкает контур.
  */
 function joinPaths(paths: FsPath[]): FsPath {
-  if (paths.length === 1) return paths[0];
+  if (paths.length === 0) return { ops: [] };
+  if (paths.length === 1) return cleanPath(paths[0]);
+
   const allOps: FsOp[] = [];
   for (let i = 0; i < paths.length; i++) {
     const path = paths[i];
@@ -1006,7 +1000,153 @@ function joinPaths(paths: FsPath[]): FsPath {
       allOps.push(...ops.slice(startIdx));
     }
   }
-  return { ops: allOps };
+
+  // Очищаем результат: дедуп, удаление вырожденных, замыкание
+  return cleanPath({ ops: allOps });
+}
+
+/**
+ * Упорядочивает пути контура так, чтобы конец каждого совпадал с началом следующего.
+ * Возвращает пути в порядке обхода контура.
+ * Использует поиск ближайшего соседа вместо строгого допуска.
+ */
+function orderContourPaths(
+  paths: Array<{ name: string; path: FsPath }>
+): Array<{ name: string; path: FsPath }> {
+  if (paths.length === 0) return [];
+  if (paths.length === 1) return paths;
+
+  // Фильтруем пути без валидных сегментов
+  const validPaths = paths.filter((p) => {
+    const segs = opsToSegments(p.path);
+    return segs.length > 0;
+  });
+  if (validPaths.length === 0) return [];
+  if (validPaths.length === 1) return validPaths;
+
+  const segments = validPaths.map((p) => {
+    const segs = opsToSegments(p.path);
+    return {
+      ...p,
+      segs,
+      segCount: segs.length,
+      start: segmentStart(segs[0]),
+      end: segmentEnd(segs[segs.length - 1]),
+    };
+  });
+
+  // Сортируем по длине (убывание): длинные пути — основной контур, короткие — частичные
+  segments.sort((a, b) => b.segCount - a.segCount);
+
+  const used = new Set<number>();
+  const ordered: Array<{ name: string; path: FsPath }> = [];
+
+  // Начинаем с самого длинного пути
+  let current = segments[0];
+  ordered.push({ name: current.name, path: current.path });
+  used.add(0);
+
+  // Максимальный допуск для соединения путей (мм).
+  // FreeSewing пути могут иметь зазоры до нескольких мм между фрагментами контура.
+  const MATCH_TOLERANCE_MM = 5.0;
+  // Допуск замыкания контура: конец последнего ≈ начало первого
+  const CLOSURE_TOLERANCE_MM = 1.0;
+
+  const firstStart = segments[0].start;
+
+  // Основной цикл: строим контур, пока не замкнёмся или не кончатся пути
+  for (let iter = 0; iter < segments.length; iter++) {
+    // Проверка замыкания: конец текущего ≈ начало первого
+    if (ordered.length > 2 && distance(current.end, firstStart) <= CLOSURE_TOLERANCE_MM) {
+      break; // контур замкнулся
+    }
+
+    // Если все пути использованы — выходим
+    if (used.size >= segments.length) break;
+    let bestMatch: { idx: number; reversed: boolean; dist: number; segCount: number } | null = null;
+
+    // Ищем неиспользованный путь с минимальным расстоянием
+    for (let i = 0; i < segments.length; i++) {
+      if (used.has(i)) continue;
+      const next = segments[i];
+
+      // Вариант А: конец текущего -> начало следующего
+      const distForward = distance(current.end, next.start);
+      // Вариант Б: конец текущего -> конец следующего (нужен разворот)
+      const distReverse = distance(current.end, next.end);
+
+      // При равенстве расстояний предпочитаем путь с большим числом сегментов (длиннее)
+      const betterForward =
+        distForward < MATCH_TOLERANCE_MM &&
+        (bestMatch === null ||
+          distForward < bestMatch.dist ||
+          (distForward === bestMatch.dist && next.segCount > bestMatch.segCount));
+      const betterReverse =
+        distReverse < MATCH_TOLERANCE_MM &&
+        (bestMatch === null ||
+          distReverse < bestMatch.dist ||
+          (distReverse === bestMatch.dist && next.segCount > bestMatch.segCount));
+
+      if (betterForward) {
+        bestMatch = { idx: i, reversed: false, dist: distForward, segCount: next.segCount };
+      }
+      if (betterReverse) {
+        bestMatch = { idx: i, reversed: true, dist: distReverse, segCount: next.segCount };
+      }
+    }
+
+    if (bestMatch) {
+      const next = segments[bestMatch.idx];
+      if (bestMatch.reversed) {
+        const reversedPath = reversePath(next.path);
+        ordered.push({ name: next.name, path: reversedPath });
+        current = { ...next, path: reversedPath, start: next.end, end: next.start };
+      } else {
+        ordered.push({ name: next.name, path: next.path });
+        current = next;
+      }
+      used.add(bestMatch.idx);
+    } else {
+      // Не нашли подходящего соседа в допуске — берём ближайший вообще
+      let fallbackMatch: { idx: number; reversed: boolean; dist: number; segCount: number } | null =
+        null;
+      for (let i = 0; i < segments.length; i++) {
+        if (used.has(i)) continue;
+        const next = segments[i];
+        const distForward = distance(current.end, next.start);
+        const distReverse = distance(current.end, next.end);
+        const bestDist = Math.min(distForward, distReverse);
+        if (
+          fallbackMatch === null ||
+          bestDist < fallbackMatch.dist ||
+          (bestDist === fallbackMatch.dist && next.segCount > fallbackMatch.segCount)
+        ) {
+          fallbackMatch = {
+            idx: i,
+            reversed: distReverse < distForward,
+            dist: bestDist,
+            segCount: next.segCount,
+          };
+        }
+      }
+      if (fallbackMatch) {
+        const next = segments[fallbackMatch.idx];
+        if (fallbackMatch.reversed) {
+          const reversedPath = reversePath(next.path);
+          ordered.push({ name: next.name, path: reversedPath });
+          current = { ...next, path: reversedPath, start: next.end, end: next.start };
+        } else {
+          ordered.push({ name: next.name, path: next.path });
+          current = next;
+        }
+        used.add(fallbackMatch.idx);
+      } else {
+        break;
+      }
+    }
+  }
+
+  return ordered;
 }
 
 /**
@@ -1170,6 +1310,19 @@ type LoadedTemplate = {
  * Шаблоны грузятся заранее: список обязательных мерок нужен уже при
  * сопоставлении мерок, а он лежит в конфигурации шаблона.
  */
+// Экспорты для тестов и внешнего использования
+export {
+  opsToSegments,
+  collectContourPaths,
+  joinPaths,
+  dropSpurs,
+  segmentStart,
+  segmentEnd,
+  distance,
+  orderContourPaths,
+  POINT_TOLERANCE_MM,
+};
+
 export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
   const loaded: LoadedTemplate[] = [];
   for (const template of FREESEWING_TEMPLATES) {

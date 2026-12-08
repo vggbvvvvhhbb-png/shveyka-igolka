@@ -498,48 +498,7 @@
       "medianStepResponseMm": 0.220808,
       "piecesCount": 2,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": [
-        {
-          "atValueMm": 760,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 761,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 776,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 777,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 792,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 793,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 808,
-          "responseMm": null,
-          "topologyChanged": true
-        },
-        {
-          "atValueMm": 809,
-          "responseMm": null,
-          "topologyChanged": true
-        }
-      ]
+      "jumps": []
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -743,86 +702,6 @@
       "atValueMm": 922,
       "jumpMm": 1.576783,
       "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.28 мм).",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@760",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 760,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@761",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 761,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@776",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 776,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@777",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 777,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@792",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 792,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@793",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 793,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@808",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 808,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
-      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
-    },
-    {
-      "id": "sarah:waist@809",
-      "supplier": "freesewing@4.10.2",
-      "templateId": "sarah",
-      "measurement": "waist",
-      "atValueMm": 809,
-      "jumpMm": 0,
-      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     }
   ]
