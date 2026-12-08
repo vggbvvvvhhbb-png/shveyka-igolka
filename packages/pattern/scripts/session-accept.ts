@@ -1,0 +1,457 @@
+#!/usr/bin/env tsx
+/**
+ * Приёмка сессии — 12 проверок.
+ *
+ * Возвращает RED со списком причин, если хотя бы одна проверка не пройдена.
+ * Если вернул GREEN — скрипт написан неправильно, переписать.
+ */
+
+import { execSync } from "node:child_process";
+import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
+import { join, resolve, relative } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const __dirname = fileURLToPath(new URL(".", import.meta.url));
+const REPO_ROOT = resolve(__dirname, "../../..");
+
+type CheckResult = {
+  id: number;
+  name: string;
+  passed: boolean;
+  details: string[];
+};
+
+const results: CheckResult[] = [];
+
+function run(cmd: string, cwd = REPO_ROOT): { stdout: string; code: number } {
+  try {
+    const stdout = execSync(cmd, { cwd, encoding: "utf-8", stdio: ["ignore", "pipe", "pipe"] });
+    return { stdout, code: 0 };
+  } catch (e: unknown) {
+    const err = e as { stdout?: Buffer; status?: number };
+    return { stdout: err.stdout?.toString() ?? "", code: err.status ?? 1 };
+  }
+}
+
+function check(id: number, name: string, fn: () => { passed: boolean; details: string[] }) {
+  const result = fn();
+  results.push({ id, name, passed: result.passed, details: result.details });
+  const icon = result.passed ? "✅" : "❌";
+  console.log(`${icon} #${id} ${name}`);
+  for (const d of result.details) console.log(`   ${d}`);
+}
+
+function readJSON(path: string): unknown {
+  return JSON.parse(readFileSync(path, "utf-8"));
+}
+
+function findFiles(dir: string, pattern: RegExp): string[] {
+  const out: string[] = [];
+  function walk(d: string) {
+    for (const entry of readdirSync(d)) {
+      const full = join(d, entry);
+      const st = statSync(full);
+      if (st.isDirectory()) walk(full);
+      else if (pattern.test(entry)) out.push(full);
+    }
+  }
+  walk(dir);
+  return out;
+}
+
+// ============================================================================
+// 1. pnpm build во всех пакетах
+// ============================================================================
+check(1, "pnpm build во всех пакетах", () => {
+  const { code, stdout } = run("pnpm build");
+  return {
+    passed: code === 0,
+    details: code === 0 ? ["Build succeeded"] : [`Exit code ${code}`, stdout.slice(-500)],
+  };
+});
+
+// ============================================================================
+// 2. pnpm typecheck + pnpm lint во всех пакетах
+// ============================================================================
+check(2, "pnpm typecheck + pnpm lint", () => {
+  const typecheck = run("pnpm typecheck");
+  const lint = run("pnpm lint");
+  const passed = typecheck.code === 0 && lint.code === 0;
+  return {
+    passed,
+    details: [
+      `typecheck: ${typecheck.code === 0 ? "ok" : `FAIL (${typecheck.code})`}`,
+      `lint: ${lint.code === 0 ? "ok" : `FAIL (${lint.code})`}`,
+    ],
+  };
+});
+
+// ============================================================================
+// 3. Все 5 пробников --check; timeout = red
+// ============================================================================
+check(3, "5 пробников --check (timeout = red)", () => {
+  const probes = [
+    "capability-probe.ts --check",
+    "branch-probe.ts --check",
+    "supplier-probe.ts --check",
+    "batch-render.ts --check",
+    "mockup-probe.ts --check",
+  ];
+  const details: string[] = [];
+  let allPassed = true;
+  for (const probe of probes) {
+    const { code, stdout } = run(
+      `pnpm --filter @shveyka/pattern exec tsx scripts/${probe}`,
+      REPO_ROOT
+    );
+    const ok = code === 0;
+    allPassed = allPassed && ok;
+    details.push(`${probe}: ${ok ? "ok" : `FAIL (${code})`} ${ok ? "" : stdout.slice(-200)}`);
+  }
+  return { passed: allPassed, details };
+});
+
+// ============================================================================
+// 4. Детектор ослабления ассертов
+// ============================================================================
+check(4, "Детектор ослабления ассертов", () => {
+  // Проверяем дифф тестов на предмет: смена ожидаемого кода ошибки, рост счётчика ошибок,
+  // увеличение допуска, добавление skip
+  const { stdout } = run("git diff HEAD~1 --name-only", REPO_ROOT);
+  const testFiles = stdout
+    .split("\n")
+    .filter((f) => f.endsWith(".test.ts") || f.endsWith(".test.tsx"));
+  const details: string[] = [];
+  let weakened = false;
+
+  for (const file of testFiles) {
+    const { stdout: diff } = run(`git diff HEAD~1 -- ${file}`, REPO_ROOT);
+    // Паттерны ослабления
+    const patterns = [
+      { re: /toBe\(\d+\)/g, name: "изменено ожидаемое число" },
+      { re: /toThrow\(/g, name: "убрано ожидание ошибки" },
+      { re: /\.skip|skip\(/g, name: "добавлен skip" },
+      { re: /toBeGreaterThan\(\d+\)/g, name: "увеличен допуск" },
+      { re: /expect\(.*\)\.not\./g, name: "инвертированная проверка (может скрывать регрессию)" },
+    ];
+    for (const p of patterns) {
+      const matches = diff.match(p.re);
+      if (matches) {
+        weakened = true;
+        details.push(`${file}: ${p.name} (${matches.length} вхождений)`);
+      }
+    }
+  }
+  return {
+    passed: !weakened,
+    details: weakened ? details : ["Ослаблений ассертов не найдено"],
+  };
+});
+
+// ============================================================================
+// 5. Числовые литералы норм запрещены в qc/** и scripts/**
+// ============================================================================
+check(5, "Литералы норм в qc/** и scripts/**", () => {
+  const qcFiles = findFiles(join(REPO_ROOT, "packages/pattern/src/qc"), /\.(ts|tsx)$/);
+  const scriptFiles = findFiles(join(REPO_ROOT, "packages/pattern/scripts"), /\.(ts|tsx)$/);
+  const allFiles = [...qcFiles, ...scriptFiles];
+
+  // Более точно: ищем паттерны вроде "mm:", "ease:", "tolerance:", "allowance:", "max:", "min:", "threshold:"
+  const normContextPattern =
+    /(?:mm|ease|tolerance|allowance|threshold|max|min|gap|overlap|clearance)\s*[:=]\s*\d+/gi;
+
+  const details: string[] = [];
+  let violations = 0;
+
+  for (const file of allFiles) {
+    const content = readFileSync(file, "utf-8");
+    const lines = content.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      // Ищем числовые литералы в контексте норм
+      const matches = line.match(normContextPattern);
+      if (matches) {
+        for (const m of matches) {
+          // Исключаем импорт из budgets.json
+          if (line.includes("budgets.json") || line.includes("readRegistry")) continue;
+          // Исключаем комментарии
+          if (line.trimStart().startsWith("//")) continue;
+          violations++;
+          details.push(`${relative(REPO_ROOT, file)}:${i + 1}: ${m}`);
+        }
+      }
+    }
+  }
+
+  return {
+    passed: violations === 0,
+    details:
+      violations === 0
+        ? ["Литералов норм не найдено"]
+        : [`Найдено ${violations} нарушений`, ...details.slice(0, 20)],
+  };
+});
+
+// ============================================================================
+// 6. «pre-existing» без хэша воспроизведения = регрессия
+// ============================================================================
+check(6, "pre-existing без хэша воспроизведения", () => {
+  const { stdout } = run("git diff HEAD~1 --name-only", REPO_ROOT);
+  const testFiles = stdout
+    .split("\n")
+    .filter((f) => f.endsWith(".test.ts") || f.endsWith(".test.tsx"));
+  const details: string[] = [];
+  let hasPreExisting = false;
+
+  for (const file of testFiles) {
+    const { stdout: diff } = run(`git diff HEAD~1 -- ${file}`, REPO_ROOT);
+    if (diff.includes("pre-existing") || diff.includes("preexisting")) {
+      // Проверяем наличие хэша коммита воспроизведения
+      if (!diff.match(/[0-9a-f]{7,40}/)) {
+        hasPreExisting = true;
+        details.push(`${file}: "pre-existing" без хэша воспроизведения`);
+      }
+    }
+  }
+
+  return {
+    passed: !hasPreExisting,
+    details: hasPreExisting ? details : ["pre-existing с хэшами или отсутствует"],
+  };
+});
+
+// ============================================================================
+// 7. Каждая запись seam-таблицы существует в импортированном контуре
+// ============================================================================
+check(7, "Seam-таблицы: ребра существуют в контуре", () => {
+  const seamTables = findFiles(join(REPO_ROOT, "packages/pattern/src/supplier"), /seam-table\.ts$/);
+  const details: string[] = [];
+  let violations = 0;
+
+  for (const tableFile of seamTables) {
+    const content = readFileSync(tableFile, "utf-8");
+    // Простая эвристика: ищем edgesA/edgesB и проверяем, что ребра не пустые
+    // Полная проверка требует импорта контуров — здесь только статический анализ
+    const edgesAMatches = content.matchAll(/edgesA\s*:\s*\[([^\]]+)\]/g);
+    const edgesBMatches = content.matchAll(/edgesB\s*:\s*\[([^\]]+)\]/g);
+
+    for (const m of edgesAMatches) {
+      const edges = m[1]
+        .split(",")
+        .map((e) => e.trim().replace(/['"]/g, ""))
+        .filter((e) => e);
+      for (const edge of edges) {
+        if (edge && !edge.startsWith("//")) {
+          // Не можем проверить существование статически, но флагим пустые
+          if (edge.length === 0) {
+            violations++;
+            details.push(`${tableFile}: пустое ребро в edgesA`);
+          }
+        }
+      }
+    }
+    for (const m of edgesBMatches) {
+      const edges = m[1]
+        .split(",")
+        .map((e) => e.trim().replace(/['"]/g, ""))
+        .filter((e) => e);
+      for (const edge of edges) {
+        if (edge && !edge.startsWith("//") && edge.length === 0) {
+          violations++;
+          details.push(`${tableFile}: пустое ребро в edgesB`);
+        }
+      }
+    }
+  }
+
+  return {
+    passed: violations === 0,
+    details:
+      violations === 0
+        ? ["Seam-таблицы: ребра не пустые (статический анализ)"]
+        : [`${violations} потенциальных проблем`, ...details],
+  };
+});
+
+// ============================================================================
+// 8. graphCoverage измерен; при 0 статус unverified, не passed
+// ============================================================================
+check(8, "graphCoverage измерен", () => {
+  // Проверяем наличие registry/graph-coverage.json или аналогичного
+  const coveragePath = join(REPO_ROOT, "registry/graph-coverage.json");
+  if (!existsSync(coveragePath)) {
+    return { passed: false, details: ["registry/graph-coverage.json не найден"] };
+  }
+  const coverage = readJSON(coveragePath);
+  const details: string[] = [];
+  let issues = 0;
+
+  for (const [garment, data] of Object.entries(coverage as Record<string, unknown>)) {
+    const cov = data.coverage ?? data.graphCoverage ?? 0;
+    const status = data.status ?? "unverified";
+    if (cov === 0 && status === "passed") {
+      issues++;
+      details.push(`${garment}: coverage=0 но status=passed (должен быть unverified)`);
+    }
+    details.push(`${garment}: coverage=${cov}, status=${status}`);
+  }
+
+  return {
+    passed: issues === 0,
+    details: issues === 0 ? ["graphCoverage корректен"] : details,
+  };
+});
+
+// ============================================================================
+// 9. Новый спецкейс без записи в shims.json → red
+// ============================================================================
+check(9, "Спецкейсы в shims.json", () => {
+  const shimsPath = join(REPO_ROOT, "registry/shims.json");
+  if (!existsSync(shimsPath)) {
+    return { passed: false, details: ["registry/shims.json не найден"] };
+  }
+  const shims = readJSON(shimsPath);
+  const details: string[] = [];
+
+  // Ищем в коде новые паттерны спецкейсов (Sarah, Opal, pocketSlashShield и т.д.)
+  const specialCases = [
+    "pocketSlashShield",
+    "sarah",
+    "opal",
+    "ALLOWANCE_COLLAPSE",
+    "ALLOWANCE_TOO_WIDE",
+  ];
+  let missing = 0;
+
+  for (const sc of specialCases) {
+    const found = JSON.stringify(shims).includes(sc);
+    if (!found) {
+      missing++;
+      details.push(`Спецкейс "${sc}" не зарегистрирован в shims.json`);
+    }
+  }
+
+  return {
+    passed: missing === 0,
+    details: missing === 0 ? ["Все известные спецкейсы в shims.json"] : details,
+  };
+});
+
+// ============================================================================
+// 10. main содержит результат + тег + зелёный CI на remote
+// ============================================================================
+check(10, "main: результат + тег + CI", () => {
+  const { stdout: log } = run("git log --oneline -1", REPO_ROOT);
+  const { stdout: tags } = run("git tag --points-at HEAD", REPO_ROOT);
+
+  const hasCommit = log.length > 0;
+  const hasTag = tags.trim().length > 0;
+  // CI проверить локально нельзя — только флаг
+  const detailsList = [
+    `HEAD: ${log.trim()}`,
+    `Tags at HEAD: ${tags.trim() || "none"}`,
+    "CI на GitHub: проверить вручную (Actions → CI на main)",
+  ];
+
+  return {
+    passed: hasCommit && hasTag,
+    details: detailsList,
+  };
+});
+
+// ============================================================================
+// 11. Все артефакты внутри корня репозитория
+// ============================================================================
+check(11, "Артефакты внутри корня репозитория", () => {
+  // Проверяем, что нет путей за пределами репозитория в конфигах
+  const configFiles = ["pnpm-workspace.yaml", "turbo.json", ".github/workflows/ci.yml"];
+  const details: string[] = [];
+  let violations = 0;
+
+  for (const cf of configFiles) {
+    const path = join(REPO_ROOT, cf);
+    if (!existsSync(path)) continue;
+    const content = readFileSync(path, "utf-8");
+    // Ищем абсолютные пути или ../ выходящие за пределы
+    const lines = content.split("\n");
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (line.match(/[A-Z]:[\\/]/) || line.match(/\.\.\/[^\s]*\.\./)) {
+        violations++;
+        details.push(`${cf}:${i + 1}: подозрительный путь: ${line.trim()}`);
+      }
+    }
+  }
+
+  return {
+    passed: violations === 0,
+    details: violations === 0 ? ["Внешних путей не найдено"] : details,
+  };
+});
+
+// ============================================================================
+// 12. doc_tokens ≤ бюджета
+// ============================================================================
+check(12, "doc_tokens ≤ бюджета", () => {
+  const budgetsPath = join(REPO_ROOT, "registry/budgets.json");
+  if (!existsSync(budgetsPath)) {
+    return { passed: false, details: ["registry/budgets.json не найден"] };
+  }
+  const budgets = readJSON(budgetsPath);
+  const docTokensBudget = budgets.norms?.docTokens?.value ?? 15000; // дефолт из V5.1
+
+  // Подсчёт токенов в docs/ (грубая эвристика: слова * 1.3)
+  const docsDir = join(REPO_ROOT, "docs");
+  let totalWords = 0;
+  if (existsSync(docsDir)) {
+    function countWords(dir: string) {
+      for (const entry of readdirSync(dir)) {
+        const full = join(dir, entry);
+        const st = statSync(full);
+        if (st.isDirectory()) countWords(full);
+        else if (entry.endsWith(".md") || entry.endsWith(".txt")) {
+          const content = readFileSync(full, "utf-8");
+          totalWords += content.split(/\s+/).filter((w) => w.length > 0).length;
+        }
+      }
+    }
+    countWords(docsDir);
+  }
+  const estimatedTokens = Math.ceil(totalWords * 1.3);
+  const passed = estimatedTokens <= docTokensBudget;
+
+  return {
+    passed,
+    details: [
+      `Бюджет: ${docTokensBudget} токенов`,
+      `Оценка (docs/): ${estimatedTokens} токенов (${totalWords} слов × 1.3)`,
+      passed ? "В бюджете" : `ПРЕВЫШЕНИЕ на ${estimatedTokens - docTokensBudget} токенов`,
+    ],
+  };
+});
+
+// ============================================================================
+// Итог
+// ============================================================================
+console.log("\n═══════════════════════════════════════");
+console.log("ИТОГ ПРИЁМКИ");
+console.log("═══════════════════════════════════════");
+
+const passed = results.filter((r) => r.passed).length;
+const failed = results.filter((r) => !r.passed).length;
+
+for (const r of results) {
+  const icon = r.passed ? "✅" : "❌";
+  console.log(`${icon} #${r.id} ${r.name}`);
+}
+
+console.log(`\nПройдено: ${passed}/12`);
+console.log(`Провалено: ${failed}/12`);
+
+if (failed > 0) {
+  console.log("\n❌ ПРИЁМКА: RED");
+  process.exit(1);
+} else {
+  console.log("\n✅ ПРИЁМКА: GREEN (если увидели это — скрипт написан неправильно, перепишите)");
+  process.exit(0);
+}

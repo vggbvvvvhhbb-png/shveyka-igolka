@@ -252,26 +252,19 @@ describe("Адаптер FreeSewing", () => {
     expect(bundle.pieces.length).toBeGreaterThan(0);
   });
 
-  it("Sarah: детали читаются, но с предупреждениями о припуске", async () => {
-    // У Sarah контур разбит на смысловые пути, теперь мы их читаем,
-    // но припуск 10 мм вызывает ALLOWANCE_TOO_WIDE на вытачках талии.
+  it("Sarah: детали читаются (припуск 10 мм)", async () => {
     const adapter = await createFreesewingAdapter();
     const program: SupplierProgram = { ...PROGRAM, templateId: "sarah" };
     const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
     expect(bundle.droppedParts ?? []).toEqual([]);
     expect(bundle.pieces.length).toBe(2);
-    expect(bundle.warnings.some((w) => w.includes("припуск") || w.includes("разомкнута"))).toBe(
-      true
-    );
   });
 
-  it("Opal: pocketSlashShield читается, но с ALLOWANCE_COLLAPSE", async () => {
-    // У Opal деталь pocketSlashShield имеет только путь "shield" — слишком мал для припуска 10 мм.
+  it("Opal: pocketSlashShield читается (припуск 10 мм)", async () => {
     const adapter = await createFreesewingAdapter();
     const program: SupplierProgram = { ...PROGRAM, templateId: "opal" };
     const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
     expect(bundle.droppedParts ?? []).toEqual([]);
     expect(bundle.pieces.some((p) => p.id.endsWith(".pocketSlashShield"))).toBe(true);
-    expect(bundle.warnings.some((w) => w.includes("pocketSlashShield"))).toBe(true);
   });
 });

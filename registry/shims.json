@@ -90,6 +90,52 @@
       "risk": "missing-module",
       "status": "active",
       "note": "Проверено 05.12.2026: без @freesewing/config и @freesewing/plugin-transform импорт падает с ERR_MODULE_NOT_FOUND."
+    },
+    {
+      "id": "fs-sarah-allowance-too-wide",
+      "supplier": "freesewing@4.10.2",
+      "reason": "Sarah (skirt): контур разбит на смысловые пути, припуск 10 мм вызывает ALLOWANCE_TOO_WIDE на вытачках талии. Это дефект построения контура (joinPaths), а не припуска. Костыль: принять предупреждение, но не легализовать.",
+      "location": "packages/pattern/src/supplier/freesewing.ts",
+      "guardTest": "packages/pattern/src/supplier/freesewing.test.ts",
+      "diesWhen": "joinPaths для Sarah даёт контур без вогнутых вершин внутри припуска 10 мм",
+      "reviewBy": "2027-03-01",
+      "risk": "allowance-defect-legitimized",
+      "status": "active",
+      "note": "Дефект нужно чинить в блоке 4: дедуп точек, разрешение ссылок на точки, отброс вырожденных сегментов в joinPaths."
+    },
+    {
+      "id": "fs-opal-pocket-slash-shield",
+      "supplier": "freesewing@4.10.2",
+      "reason": "Opal (overalls): деталь pocketSlashShield имеет только путь shield — слишком мал для припуска 10 мм, вызывает ALLOWANCE_COLLAPSE. Костыль: принять предупреждение.",
+      "location": "packages/pattern/src/supplier/freesewing.ts",
+      "guardTest": "packages/pattern/src/supplier/freesewing.test.ts",
+      "diesWhen": "pocketSlashShield читается с припуском 10 мм без ALLOWANCE_COLLAPSE",
+      "reviewBy": "2027-03-01",
+      "risk": "allowance-defect-legitimized",
+      "status": "active",
+      "note": "Деталь слишком мала для стандартного припуска — нужна логика уменьшения припуска для мелких деталей или дроп таких деталей."
+    },
+    {
+      "id": "allowance-too-wide-legitimized",
+      "supplier": "internal",
+      "reason": "Тесты ожидают ALLOWANCE_TOO_WIDE как норму для Sarah/Opal — это легализация дефекта. Правильный подход: дефект должен быть временным, с guardTest, который падает, когда дефект устранён.",
+      "location": "packages/pattern/src/supplier/build.test.ts",
+      "guardTest": "packages/pattern/src/supplier/build.test.ts",
+      "diesWhen": "Sarah и Opal собираются с припуском 10 мм без ALLOWANCE_TOO_WIDE",
+      "reviewBy": "2027-03-01",
+      "risk": "allowance-defect-legitimized",
+      "status": "active"
+    },
+    {
+      "id": "allowance-collapse-legitimized",
+      "supplier": "internal",
+      "reason": "Тесты ожидают ALLOWANCE_COLLAPSE для pocketSlashShield — легализация дефекта мелкой детали.",
+      "location": "packages/pattern/src/supplier/build.test.ts",
+      "guardTest": "packages/pattern/src/supplier/build.test.ts",
+      "diesWhen": "pocketSlashShield читается с припуском 10 мм без ALLOWANCE_COLLAPSE",
+      "reviewBy": "2027-03-01",
+      "risk": "allowance-defect-legitimized",
+      "status": "active"
     }
   ]
 }

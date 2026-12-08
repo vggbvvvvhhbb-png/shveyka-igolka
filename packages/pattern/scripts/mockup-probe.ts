@@ -85,11 +85,10 @@ function readSelection(): Selection {
 
 /** Спецификация изделия на форме поставщика. */
 function specFor(templateId: string, label: string) {
-  // Некоторые дизайны (Sarah, Opal) имеют тесные кривые и вытачки,
-  // где стандартный припуск 10 мм вызывает ALLOWANCE_TOO_WIDE.
-  // Для них используем уменьшенный припуск.
-  const reducedAllowanceTemplates = ["sarah", "opal"];
-  const seamAllowanceMm = reducedAllowanceTemplates.includes(templateId) ? 6 : 10;
+  // Припуск 10 мм — стандарт для всех дизайнов. Дефекты припуска (ALLOWANCE_TOO_WIDE,
+  // ALLOWANCE_COLLAPSE) — это проблемы геометрии, которые нужно чинить в joinPaths /
+  // построении контура, а не подгонять припуск. См. блок 4.
+  const seamAllowanceMm = 10;
 
   return {
     garment: "custom" as const,
