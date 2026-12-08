@@ -27,6 +27,7 @@ const navItems = [
   { href: href("measurements"), label: "Мерки", numeral: "VI" },
   { href: href("studio"), label: "Студия", numeral: "VII" },
   { href: href("studioIdeas"), label: "Что сшить", numeral: "VIII" },
+  { href: href("studioMockup"), label: "Комплект макета", numeral: "IX" },
 ];
 
 /** Калькуляторы: расчёты, которые считаем на месте, без помощника. */

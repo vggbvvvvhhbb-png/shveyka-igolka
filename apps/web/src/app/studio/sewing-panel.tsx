@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { type Material, type PatternPiece, type QcIssue, type SewingStep } from "@shveyka/core";
-import { MATERIAL_LABELS } from "@shveyka/pattern";
+import { MATERIAL_LABELS } from "@shveyka/pattern/client";
 import { materialOf } from "./materials-panel";
 
 /**

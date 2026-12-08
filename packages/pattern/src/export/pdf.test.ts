@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
+import { PDFDict, PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { buildPatternSet } from "../build";
 import { tileFrames, tileGrid, TILE_BLEED, TILE_MM } from "../print/tiles";
 import { layoutPieces } from "./layout";
@@ -44,6 +45,42 @@ describe("PDF выкройки", () => {
     const pdf = await buildPatternPdf({ pieces: pattern.pieces });
     const header = new TextDecoder().decode(pdf.bytes.slice(0, 5));
     expect(header).toBe("%PDF-");
+  });
+
+  it("в бейдже есть ссылка на инструкцию дизайна, и она кликабельная", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const url = "https://freesewing.eu/docs/designs/jaeger/instructions/";
+    const pdf = await buildPatternPdf({
+      pieces: pattern.pieces,
+      attribution: "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
+      instructionsUrl: url,
+    });
+    // Ссылка проверяется по существу, а не поиском байтов: текст в файле
+    // зашит в шрифт, и по нему ссылку не найти.
+    const doc = await PDFDocument.load(pdf.bytes);
+    const links = doc
+      .getPages()
+      .flatMap((page) => page.node.Annots()?.asArray() ?? [])
+      .map((ref) => doc.context.lookup(ref))
+      .filter((object): object is PDFDict => object instanceof PDFDict)
+      .map((dict) => dict.get(PDFName.of("A")))
+      .filter((action): action is PDFDict => action instanceof PDFDict)
+      .map((action) => action.get(PDFName.of("URI")))
+      .filter((uri): uri is PDFString => uri instanceof PDFString)
+      .map((uri) => uri.decodeText());
+    expect(links).toContain(url);
+  });
+
+  it("шаги пошива печатаются отдельными страницами", async () => {
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const without = await buildPatternPdf({ pieces: pattern.pieces });
+    const withSteps = await buildPatternPdf({
+      pieces: pattern.pieces,
+      steps: [
+        { order: 1, title: "Соединить полочку и спинку", description: "Сшейте боковой шов." },
+      ],
+    });
+    expect(withSteps.pages).toBeGreaterThan(without.pages);
   });
 
   it("листы стыкуются без наложений и без щели", async () => {

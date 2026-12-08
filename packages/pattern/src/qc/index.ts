@@ -3,9 +3,11 @@ import type {
   PatternPiece,
   QcIssue,
   QcReport,
+  SeamInterface,
   Segment,
   SizeLimits,
 } from "@shveyka/core/pattern/contracts";
+import { checkSeamGraph } from "@shveyka/core/supplier/seam-graph";
 import {
   RIGHT_ANGLE_DEG,
   STRAIGHT_ANGLE_DEG,
@@ -105,11 +107,16 @@ export function checkClosed(pieces: PatternPiece[]): QcIssue[] {
 }
 
 /**
- * Проверка равенства стачиваемых швов.
+ * Проверка равенства стачиваемых швов по **именам рёбер**.
  *
  * Рёбра с одинаковым именем («бок», «спинка») должны иметь одну длину: это
  * те швы, которые потом сшивают друг с другом. Сравниваются длины кривых, а не
  * хорды: у скруглённого шва хорда короче дуги на миллиметры.
+ *
+ * Механизм — запасной. Если у выкройки есть граф швов, парность считает он
+ * (`checkSeamGraph`), и эта проверка не запускается: две правды о швах
+ * разойдутся, и одна из них станет молчащей. Граф — единственный источник
+ * истины, когда он есть.
  */
 export function walkSeams(pieces: PatternPiece[]): QcIssue[] {
   const issues: QcIssue[] = [];
@@ -715,18 +722,43 @@ export type QcScope = "recipe" | "corpus";
  * проверена целиком. Правда в том, что часть проверок к чужой форме не
  * относится.
  */
-function corpusScopeNote(): QcIssue {
+function corpusScopeNote(hasGraph: boolean): QcIssue {
+  const graphPart = hasGraph
+    ? "Проверен граф швов: парность швов, совпадение пар надсечек и связность деталей."
+    : "Графа швов у формы нет — парность швов и совпадение надсечек не проверялись.";
   return {
     level: "info",
     code: "QC_SCOPE",
     human:
       "Форма взята из корпуса поставщика: проверены замкнутость контура и припуск на швы. " +
-      "Проверки по нашим соглашениям об именах рёбер (совпадение стачиваемых швов, долевая, " +
-      "кривые линии, угол выреза горловины) и по нашим рецептам (сумма по талии, посадка оката) " +
-      "к такой форме не применимы и не выполнялись. Комплектность проверена по факту выхода: " +
-      "если поставщик отдал деталь, которую мы не смогли прочитать, изделие не выдаётся.",
+      graphPart +
+      " Проверки по нашим соглашениям об именах рёбер (долевая, кривые линии, угол выреза " +
+      "горловины) и по нашим рецептам (сумма по талии, посадка оката) к такой форме не " +
+      "применимы и не выполнялись. Комплектность проверена по факту выхода: если поставщик " +
+      "отдал деталь, которую мы не смогли прочитать, изделие не выдаётся.",
     pieces: [],
   };
+}
+
+/**
+ * Проверки графа швов — в формате замечаний контролёра.
+ *
+ * Нарушение — ошибка: несовпадающие швы не сойдутся, а висячий шов означает,
+ * что в графе написано то, чего в изделии нет. «Проверять нечем» —
+ * предупреждение: отсутствие источника нормы означает статус «непроверено»,
+ * а не «пройдено».
+ */
+export function checkSeamGraphQc(
+  pieces: PatternPiece[],
+  seams: SeamInterface[],
+  declaredSeams?: readonly string[]
+): QcIssue[] {
+  return checkSeamGraph(pieces, seams, declaredSeams).map((finding) => ({
+    level: finding.kind === "fail" ? "error" : finding.kind === "unverifiable" ? "warn" : "info",
+    code: finding.code,
+    human: finding.human,
+    pieces: finding.pieces,
+  }));
 }
 
 /**
@@ -765,9 +797,29 @@ export function runQc(
      * нашим рецептам объявляются неприменимыми.
      */
     scope?: QcScope;
+    /**
+     * Граф швов выкройки.
+     *
+     * Если граф задан, он — единственный источник истины о швах: парность и
+     * пары надсечек считаются по нему, а проверки по именам рёбер не
+     * запускаются. Две правды о швах разойдутся, и одна из них станет
+     * молчащей (дефект из отзыва: «раздвоение парности»).
+     */
+    seams?: SeamInterface[];
+    /**
+     * Швы, объявленные таблицей соответствия.
+     *
+     * Второй источник правды о составе швов: граф строится из таблицы, и
+     * без сверки с ней шов, выпавший из графа, не виден никому — отчёт
+     * скажет «ошибок нет» при выкройке без части швов.
+     */
+    declaredSeams?: readonly string[];
   }
 ): QcReport {
   const corpus = context?.scope === "corpus";
+  const seams = context?.seams ?? [];
+  const declaredSeams = context?.declaredSeams ?? [];
+  const hasGraph = seams.length > 0;
 
   const issues: QcIssue[] = [
     ...checkClosed(pieces),
@@ -781,14 +833,21 @@ export function runQc(
 
   if (corpus) {
     // Форма поставщика: проверки по нашим именам рёбер и нашим рецептам к ней
-    // не применимы, и говорить «проверено» было бы враньём.
-    issues.push(corpusScopeNote());
+    // не применимы, и говорить «проверено» было бы враньём. Граф швов при
+    // этом проверяется: он принадлежит форме, а не нашим соглашениям.
+    issues.push(corpusScopeNote(hasGraph));
+    issues.push(...checkSeamGraphQc(pieces, seams, declaredSeams));
   } else {
+    issues.push(...checkCompleteness(pieces, spec.garment));
+    if (hasGraph) {
+      // Граф есть — парность и надсечки считает он, и только он.
+      issues.push(...checkSeamGraphQc(pieces, seams, declaredSeams));
+    } else {
+      issues.push(...walkSeams(pieces));
+      issues.push(...checkNotches(pieces));
+    }
     issues.push(
-      ...checkCompleteness(pieces, spec.garment),
-      ...walkSeams(pieces),
       ...checkGrain(pieces),
-      ...checkNotches(pieces),
       ...checkCurves(pieces),
       ...checkNeckAngle(pieces),
       ...checkLapelNotch(pieces),

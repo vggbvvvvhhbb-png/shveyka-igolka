@@ -81,7 +81,8 @@ export async function POST(request: Request) {
         return errorResponse("Мерки должны быть числами.", 400, requestId);
       }
       measurements = read;
-      pieces = buildPatternSet({ spec: spec.data, measurements, id: "second-opinion" }).pieces;
+      pieces = (await buildPatternSet({ spec: spec.data, measurements, id: "second-opinion" }))
+        .pieces;
     }
   } catch (cause) {
     if (cause instanceof MissingMeasurementsError) {

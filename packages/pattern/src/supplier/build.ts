@@ -4,6 +4,7 @@ import { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError } from "../build";
 import { runQc } from "../qc";
 import { fitAllowance } from "./allowance";
 import { createFreesewingAdapter } from "./freesewing";
+import { seamTableFor } from "./seam-table";
 
 /**
  * Сборка выкройки на форме поставщика.
@@ -98,10 +99,17 @@ export async function buildSupplierPattern(
   // чужого шаблона, и проверять «есть ли клапан кармана» по нашему списку
   // деталей бессмысленно. Проверяется наша геометрия: замкнутость контура и
   // припуск на швы. Проверки по нашим соглашениям об именах рёбер объявляются
-  // неприменимыми, а не «пройденными».
+  // неприменимыми, а не «пройденными». Граф швов при этом проверяется: он
+  // принадлежит форме, и пустой граф — это выключенный датчик, а не зелёный
+  // отчёт.
   const qc = runQc(pieces, input.spec, undefined, undefined, {
     measurements: input.measurements,
     scope: "corpus",
+    seams: bundle.seams,
+    // Второй источник правды о составе швов: таблица соответствия. Если шов
+    // из таблицы не попал в граф (поставщик переименовал ребро), сверка
+    // скажет об этом ошибкой, а не предупреждением.
+    declaredSeams: seamTableFor(selection.templateId)?.seams.map((seam) => seam.id) ?? [],
   });
 
   // Комплектность по факту выхода (FS-8, CT-12): поставщик отдал деталь, а мы

@@ -81,7 +81,7 @@ export async function POST(request: Request) {
   const title = typeof payload.title === "string" ? payload.title.slice(0, 120) : undefined;
 
   try {
-    const pattern = buildPatternSet({ spec: spec.data, measurements, id: "print" });
+    const pattern = await buildPatternSet({ spec: spec.data, measurements, id: "print" });
     const pdf = await buildPatternPdf({
       pieces: pattern.pieces,
       format,

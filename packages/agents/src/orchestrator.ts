@@ -160,7 +160,7 @@ export async function runStudio(
     ],
   });
 
-  let pattern = build({
+  let pattern = await build({
     spec,
     measurements: input.measurements,
     id: patternId,
@@ -249,7 +249,7 @@ export async function runStudio(
 
     const nextSpec = DesignSpecSchema.parse({ ...spec, ...chosen.patch });
     const previous = pattern;
-    pattern = build({
+    pattern = await build({
       spec: nextSpec,
       measurements: input.measurements,
       id: patternId,

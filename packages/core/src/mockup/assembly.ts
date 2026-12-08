@@ -76,12 +76,44 @@ function edgeLabel(edge: string): string {
 }
 
 /**
- * Шаг замыкает контур, если обе его стороны уже в одной группе деталей.
+ * Шов замыкает контур, если стороны уже в одной группе деталей.
  *
  * Это тот самый последний шов: после него изделие замкнуто.
  */
-function closesLoop(groups: Groups, a: string, b: string): boolean {
-  return groups.find(a) === groups.find(b);
+function closesLoop(groups: Groups, sideA: PieceRef[], sideB: PieceRef[]): boolean {
+  for (const a of sideA) {
+    for (const b of sideB) {
+      if (groups.find(a.id) === groups.find(b.id)) return true;
+    }
+  }
+  return false;
+}
+
+/** Имена деталей стороны шва — без повторов, в порядке появления. */
+function uniqueNames(pieces: PieceRef[]): string[] {
+  const names: string[] = [];
+  for (const piece of pieces) {
+    if (!names.includes(piece.name)) names.push(piece.name);
+  }
+  return names;
+}
+
+/** Номера деталей стороны шва — без повторов, в порядке появления. */
+function uniqueNumbers(pieces: PieceRef[]): number[] {
+  const numbers: number[] = [];
+  for (const piece of pieces) {
+    if (!numbers.includes(piece.pieceNumber)) numbers.push(piece.pieceNumber);
+  }
+  return numbers;
+}
+
+/** Подписи рёбер стороны шва — без повторов. */
+function uniqueLabels(labels: string[]): string[] {
+  const result: string[] = [];
+  for (const label of labels) {
+    if (!result.includes(label)) result.push(label);
+  }
+  return result;
 }
 
 /**
@@ -91,6 +123,10 @@ function closesLoop(groups: Groups, a: string, b: string): boolean {
  * порядке, в каком швы читаются из графа. Шаг с неизвестной деталью
  * пропускается: такой шов нельзя ни выполнить, ни проверить, а молча пропустить
  * его — значит отдать человеку неполный порядок сборки.
+ *
+ * Сторона шва — набор рёбер, и набор может принадлежать нескольким деталям:
+ * пояс сшивается с низом переда и спинки сразу. Поэтому шаг перечисляет все
+ * детали обеих сторон, а связность считается по всем сразу.
  */
 export function planAssembly(pieces: PatternPiece[], seams: SeamInterface[]): AssemblyPlan {
   const byId = new Map<string, PieceRef>();
@@ -108,22 +144,33 @@ export function planAssembly(pieces: PatternPiece[], seams: SeamInterface[]): As
   const connected = new Set<string>();
 
   for (const seam of seams) {
-    const a = byId.get(seam.edgeA.piece);
-    const b = byId.get(seam.edgeB.piece);
-    if (!a || !b) {
-      // Шов ссылается на деталь, которой в комплекте нет: такой интерфейс
-      // вычеркнуть нельзя, а выполнить его нельзя.
-      continue;
-    }
+    const sideA = seam.edgesA.map((edge) => byId.get(edge.piece));
+    const sideB = seam.edgesB.map((edge) => byId.get(edge.piece));
+    // Шов ссылается на деталь, которой в комплекте нет: такой интерфейс
+    // вычеркнуть нельзя, а выполнить его нельзя.
+    if (sideA.some((piece) => !piece) || sideB.some((piece) => !piece)) continue;
 
-    const closes = closesLoop(groups, a.id, b.id);
+    const refsA = sideA as PieceRef[];
+    const refsB = sideB as PieceRef[];
+    const namesA = uniqueNames(refsA);
+    const namesB = uniqueNames(refsB);
+    const edgesA = uniqueLabels(seam.edgesA.map((edge) => edgeLabel(edge.edge)));
+    const edgesB = uniqueLabels(seam.edgesB.map((edge) => edgeLabel(edge.edge)));
+    // Рёбра обеих сторон: если названия совпадают, хватает одного («бок» ↔ «бок»),
+    // а если разные — видно, что сшивают («бок» ↔ «боковая деталь»).
+    const joinBy =
+      edgesA.join("|") === edgesB.join("|")
+        ? `по ребру «${edgesA.join("», «")}»`
+        : `по рёбрам «${edgesA.join("», «")}» и «${edgesB.join("», «")}»`;
+
+    const closes = closesLoop(groups, refsA, refsB);
     const step: AssemblyStep = {
       order: 0,
-      title: `Соединить «${a.name}» и «${b.name}» по ребру «${edgeLabel(seam.edgeA.edge)}»`,
+      title: `Соединить «${namesA.join("», «")}» и «${namesB.join("», «")}» ${joinBy}`,
       description:
-        `Совместите парные надсечки, сшейте детали ${a.name} и ${b.name}. ` +
+        `Совместите парные надсечки, сшейте ${namesA.join(", ")} и ${namesB.join(", ")}. ` +
         `Припуск заутюжьте в одну сторону.`,
-      pieceNumbers: [a.pieceNumber, b.pieceNumber],
+      pieceNumbers: uniqueNumbers([...refsA, ...refsB]),
       status: "planned",
     };
 
@@ -140,10 +187,14 @@ export function planAssembly(pieces: PatternPiece[], seams: SeamInterface[]): As
       closingSteps.push(step);
     } else {
       openSteps.push(step);
-      groups.union(a.id, b.id);
+      // Сшитые детали становятся одной группой: дальше по порядку сборки они
+      // считаются одним изделием.
+      const first = refsA[0];
+      for (const piece of refsB) groups.union(first.id, piece.id);
     }
-    connected.add(a.id);
-    connected.add(b.id);
+    for (const piece of [...refsA, ...refsB]) {
+      connected.add(piece.id);
+    }
   }
 
   const steps = [...openSteps, ...closingSteps].map((step, index) => ({

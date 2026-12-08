@@ -4,6 +4,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./client": "./src/client.ts",
+    "./build-client": "./src/build-client.ts",
     "./units": "./src/units.ts",
     "./geometry/*": "./src/geometry/*.ts",
     "./print/*": "./src/print/*.ts",

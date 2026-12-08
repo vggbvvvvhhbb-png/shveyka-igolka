@@ -10,9 +10,16 @@ import {
   type DesignSpec,
   type GarmentId,
   type PatternFormat,
+  type QcIssue,
   type Trace,
 } from "@shveyka/core";
-import { RECIPES, buildHandles, buildPatternSet, MissingMeasurementsError } from "@shveyka/pattern";
+import {
+  RECIPES,
+  buildHandles,
+  buildPatternSetClient,
+  MissingMeasurementsError,
+  type PatternSet,
+} from "@shveyka/pattern/client";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
 import { type DimensionLevel } from "./canvas-legibility";
@@ -257,19 +264,42 @@ export function StudioClient() {
     ]
   );
 
-  const pattern = useMemo(() => {
-    try {
-      return buildPatternSet({ spec: correctedSpec ?? spec, measurements, id: "studio" });
-    } catch (cause) {
-      if (cause instanceof MissingMeasurementsError) {
-        return { error: cause.message } as const;
-      }
-      return { error: "Не удалось построить выкройку. Проверьте мерки." } as const;
-    }
-  }, [correctedSpec, spec, measurements]);
+  const [pattern, setPattern] = useState<PatternSet | { error: string } | null>(null);
 
-  const issues = "qc" in pattern ? pattern.qc.issues : [];
-  const pieces = "pieces" in pattern ? pattern.pieces : [];
+  useEffect(() => {
+    let cancelled = false;
+    try {
+      const result = buildPatternSetClient({
+        spec: correctedSpec ?? spec,
+        measurements,
+        id: "studio",
+      });
+      if (!cancelled) {
+        setPattern(result);
+        if ("pieces" in result) {
+          setBuiltInputs({
+            measurements,
+            easeProfile,
+            lengthCm,
+          });
+        }
+      }
+    } catch (cause) {
+      if (!cancelled) {
+        if (cause instanceof MissingMeasurementsError) {
+          setPattern({ error: cause.message } as const);
+        } else {
+          setPattern({ error: "Не удалось построить выкройку. Проверьте мерки." } as const);
+        }
+      }
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [correctedSpec, spec, measurements, easeProfile, lengthCm]);
+
+  const issues = pattern && "qc" in pattern ? (pattern.qc.issues as QcIssue[]) : [];
+  const pieces = pattern && "pieces" in pattern ? pattern.pieces : [];
 
   /**
    * Чертёж устарел: форма изменилась после сборки.
@@ -296,6 +326,7 @@ export function StudioClient() {
    */
   const exportBlocked = issues.some((issue) => issue.level === "error");
   const exportBlockReason = issues.find((issue) => issue.level === "error")?.human ?? "";
+
   /**
    * Основа лифа — отдельный случай: у неё свои мерки (плоские ширины по
    * Пивник), и общие поля формы ей не нужны.
@@ -348,7 +379,7 @@ export function StudioClient() {
    * где расклешение. Точки считаются из той же геометрии, что на экране.
    */
   const handles = useMemo(() => {
-    if (!("pieces" in pattern)) return [];
+    if (!pattern || !("pieces" in pattern)) return [];
     try {
       return buildHandles({
         spec: correctedSpec ?? spec,
@@ -432,6 +463,143 @@ export function StudioClient() {
     },
     [correctedSpec, measurements, patternId, spec]
   );
+
+  /** Рендеринг содержимого карточки «Чертёж». */
+  const patternContent = (() => {
+    if (!pattern) return null;
+    if ("error" in pattern) return <p className="text-sm text-thread">{pattern.error}</p>;
+    if (!("pieces" in pattern)) return null;
+
+    const showVersion = version !== null;
+    const provenance = "qc" in pattern ? pattern.provenance : undefined;
+    const showCorrected = correctedSpec;
+
+    return (
+      <div>
+        <PatternCanvas
+          pieces={pieces}
+          showAllowance={showAllowance}
+          highlightPieces={highlight}
+          mode={canvasMode}
+          showDimensions={showDimensions}
+          dimensionLevel={dimensionLevel}
+          onDimensionLevelChange={setDimensionLevel}
+          focusPieceId={focusPieceId ?? undefined}
+          showTileOverlay={showTileOverlay}
+          handles={handles}
+          onHandleDrag={applyHandleDrag}
+        />
+        {showVersion && (
+          <p className="mt-2 text-xs text-ink-3">
+            {`Версия выкройки: ${version}. Точки на чертеже — ручки: потяните их, чтобы изменить параметр.`}
+          </p>
+        )}
+        {provenance && <ProvenanceBadge provenance={provenance} className="mt-3" />}
+        {showCorrected && (
+          <p className="mt-2 text-xs text-thread">
+            Контролёр поправил параметры изделия: чертёж на экране и PDF собраны по исправленной
+            спецификации. Измените параметры в форме, чтобы вернуться к своей версии.
+          </p>
+        )}
+        <div className="flex flex-wrap items-center gap-4">
+          <Check label="Показывать припуски" checked={showAllowance} onChange={setShowAllowance} />
+          <Check label="Показывать размеры" checked={showDimensions} onChange={setShowDimensions} />
+          <Check
+            label="Границы листов печати"
+            checked={showTileOverlay}
+            onChange={setShowTileOverlay}
+          />
+          <Check label="Отразить детали (для проектора)" checked={mirror} onChange={setMirror} />
+          <div className="flex flex-wrap gap-2">
+            <button
+              className={canvasMode === "sheets" ? btnCls : btnGhostCls}
+              onClick={() => setCanvasMode("sheets")}
+            >
+              Листы: встык, без наложений
+            </button>
+            <button
+              className={canvasMode === "pieces" ? btnCls : btnGhostCls}
+              onClick={() => setCanvasMode("pieces")}
+            >
+              Детали отдельно
+            </button>
+          </div>
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            className={btnCls}
+            disabled={busy || exportBlocked}
+            onClick={() => download("a4-butt")}
+          >
+            Скачать PDF (A4, листы встык)
+          </button>
+          <button
+            className={btnGhostCls}
+            disabled={busy || exportBlocked}
+            onClick={() => download("a4-bleed")}
+          >
+            Скачать PDF (A4, в обрез — лист не режем)
+          </button>
+          <button
+            className={btnGhostCls}
+            disabled={busy || exportBlocked}
+            onClick={() => download("a0")}
+          >
+            Скачать PDF (A0)
+          </button>
+          <button
+            className={btnGhostCls}
+            disabled={busy || exportBlocked}
+            onClick={() => download("projector")}
+          >
+            Скачать PDF (проектор)
+          </button>
+          <button
+            className={btnGhostCls}
+            disabled={busy || exportBlocked}
+            onClick={() => downloadFile("a4-butt", "svg")}
+          >
+            Скачать SVG (для плоттера и редактора)
+          </button>
+          <button
+            className={btnGhostCls}
+            disabled={busy || exportBlocked}
+            onClick={() => downloadFile("a4-butt", "dxf")}
+          >
+            Скачать DXF (для режущего плоттера)
+          </button>
+        </div>
+        {exportBlocked && (
+          <p className="text-sm text-thread">
+            Выгрузка заблокирована: {exportBlockReason} Исправьте построение — и файл снова станет
+            доступен.
+          </p>
+        )}
+        <p className="text-xs text-ink-3">
+          Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть калибровочный
+          квадрат 100×100 мм — проверьте его линейкой до раскроя.
+        </p>
+        <p className="text-xs text-ink-3">
+          Режим «в обрез»: чертёж доходит до самого края листа, пунктирная линия идёт по краю
+          бумаги, и лист обрезать не нужно — стопка стыкуется физическими краями. Такой режим
+          требует печати без полей (borderless): если принтер печатает с полями, берите режим «листы
+          встык».
+        </p>
+        <p className="text-xs text-ink-3">
+          Листы встык: наложений нет, щели нет, чертёж через стык сплошной. Обрежьте листы по
+          пунктирной линии среза — белое поле уйдёт, и чертёж упрется в край бумаги; соедините листы
+          краями. На листах с чертежом есть миллиметровка 5 мм, в углу каждого листа — трёхзначный
+          код и подсказка, какой лист примыкает с какой стороны. Отдельная страница «Схема листов»
+          показывает всю стопку: как листы стоят рядом и где через стык проходит контур детали.
+        </p>
+        <p className="text-xs text-ink-3">
+          Режим проектора: тёмный фон, светлые толстые линии, без припусков. Масштаб проектора
+          калибруется на самом проекторе — выведите на него калибровочный квадрат и сверьте сторону
+          линейкой.
+        </p>
+      </div>
+    );
+  })();
 
   /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
   const selectEvent = useCallback(
@@ -884,151 +1052,7 @@ export function StudioClient() {
         )}
       </Card>
 
-      <Card title="Чертёж">
-        {"error" in pattern ? (
-          <p className="text-sm text-thread">{pattern.error}</p>
-        ) : (
-          <>
-            <PatternCanvas
-              pieces={pieces}
-              showAllowance={showAllowance}
-              highlightPieces={highlight}
-              mode={canvasMode}
-              showDimensions={showDimensions}
-              dimensionLevel={dimensionLevel}
-              onDimensionLevelChange={setDimensionLevel}
-              focusPieceId={focusPieceId ?? undefined}
-              showTileOverlay={showTileOverlay}
-              handles={handles}
-              onHandleDrag={applyHandleDrag}
-            />
-            {version !== null && (
-              <p className="mt-2 text-xs text-ink-3">
-                {`Версия выкройки: ${version}. Точки на чертеже — ручки: потяните их, чтобы изменить параметр.`}
-              </p>
-            )}
-            {/* Бейдж происхождения: чья это форма и по чему она построена (гейт 26). */}
-            {"qc" in pattern && pattern.provenance && (
-              <ProvenanceBadge provenance={pattern.provenance} className="mt-3" />
-            )}
-            {correctedSpec && (
-              <p className="mt-2 text-xs text-thread">
-                Контролёр поправил параметры изделия: чертёж на экране и PDF собраны по исправленной
-                спецификации. Измените параметры в форме, чтобы вернуться к своей версии.
-              </p>
-            )}
-            <div className="flex flex-wrap items-center gap-4">
-              <Check
-                label="Показывать припуски"
-                checked={showAllowance}
-                onChange={setShowAllowance}
-              />
-              <Check
-                label="Показывать размеры"
-                checked={showDimensions}
-                onChange={setShowDimensions}
-              />
-              <Check
-                label="Границы листов печати"
-                checked={showTileOverlay}
-                onChange={setShowTileOverlay}
-              />
-              <Check
-                label="Отразить детали (для проектора)"
-                checked={mirror}
-                onChange={setMirror}
-              />
-              <div className="flex flex-wrap gap-2">
-                <button
-                  className={canvasMode === "sheets" ? btnCls : btnGhostCls}
-                  onClick={() => setCanvasMode("sheets")}
-                >
-                  Листы: встык, без наложений
-                </button>
-                <button
-                  className={canvasMode === "pieces" ? btnCls : btnGhostCls}
-                  onClick={() => setCanvasMode("pieces")}
-                >
-                  Детали отдельно
-                </button>
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <button
-                className={btnCls}
-                disabled={busy || exportBlocked}
-                onClick={() => download("a4-butt")}
-              >
-                Скачать PDF (A4, листы встык)
-              </button>
-              <button
-                className={btnGhostCls}
-                disabled={busy || exportBlocked}
-                onClick={() => download("a4-bleed")}
-              >
-                Скачать PDF (A4, в обрез — лист не режем)
-              </button>
-              <button
-                className={btnGhostCls}
-                disabled={busy || exportBlocked}
-                onClick={() => download("a0")}
-              >
-                Скачать PDF (A0)
-              </button>
-              <button
-                className={btnGhostCls}
-                disabled={busy || exportBlocked}
-                onClick={() => download("projector")}
-              >
-                Скачать PDF (проектор)
-              </button>
-              <button
-                className={btnGhostCls}
-                disabled={busy || exportBlocked}
-                onClick={() => downloadFile("a4-butt", "svg")}
-              >
-                Скачать SVG (для плоттера и редактора)
-              </button>
-              <button
-                className={btnGhostCls}
-                disabled={busy || exportBlocked}
-                onClick={() => downloadFile("a4-butt", "dxf")}
-              >
-                Скачать DXF (для режущего плоттера)
-              </button>
-            </div>
-            {exportBlocked && (
-              <p className="text-sm text-thread">
-                Выгрузка заблокирована: {exportBlockReason} Исправьте построение — и файл снова
-                станет доступен.
-              </p>
-            )}
-            <p className="text-xs text-ink-3">
-              Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть
-              калибровочный квадрат 100×100 мм — проверьте его линейкой до раскроя.
-            </p>
-            <p className="text-xs text-ink-3">
-              Режим «в обрез»: чертёж доходит до самого края листа, пунктирная линия идёт по краю
-              бумаги, и лист обрезать не нужно — стопка стыкуется физическими краями. Такой режим
-              требует печати без полей (borderless): если принтер печатает с полями, берите режим
-              «листы встык».
-            </p>
-            <p className="text-xs text-ink-3">
-              Листы встык: наложений нет, щели нет, чертёж через стык сплошной. Обрежьте листы по
-              пунктирной линии среза — белое поле уйдёт, и чертёж упрется в край бумаги; соедините
-              листы краями. На листах с чертежом есть миллиметровка 5 мм, в углу каждого листа —
-              трёхзначный код и подсказка, какой лист примыкает с какой стороны. Отдельная страница
-              «Схема листов» показывает всю стопку: как листы стоят рядом и где через стык проходит
-              контур детали.
-            </p>
-            <p className="text-xs text-ink-3">
-              Режим проектора: тёмный фон, светлые толстые линии, без припусков. Масштаб проектора
-              калибруется на самом проекторе — выведите на него калибровочный квадрат и сверьте
-              сторону линейкой.
-            </p>
-          </>
-        )}
-      </Card>
+      <Card title="Чертёж">{patternContent}</Card>
 
       {/*
         Панели рядом с чертежом: что резать и из чего, в каком порядке

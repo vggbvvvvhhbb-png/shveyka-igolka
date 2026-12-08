@@ -18,7 +18,7 @@ import {
   type Trace,
 } from "@shveyka/core";
 import type { Provenance } from "@shveyka/core/pattern/provenance";
-import { RECIPES } from "@shveyka/pattern";
+import { RECIPES } from "@shveyka/pattern/client";
 import { btnCls, btnGhostCls, Card, NumberField, SelectField } from "@/components/ui";
 import { type DimensionLevel } from "./canvas-legibility";
 import { MaterialsPanel } from "./materials-panel";

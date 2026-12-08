@@ -14,7 +14,7 @@ import {
   tileFrames,
   tileGrid,
   type Dimension,
-} from "@shveyka/pattern";
+} from "@shveyka/pattern/client";
 
 /**
  * Полотно, собранное из листов A4 впритык.

@@ -1,0 +1,586 @@
+import type { PatternPiece, Point, SeamInterface, Segment } from "../pattern/contracts";
+import { readRegistry } from "../registry/paths";
+
+/**
+ * Граф швов: единственное место, где решается, сойдутся ли швы.
+ *
+ * Модуль отвечает на три вопроса, и ответы на них должны быть одни и те же
+ * везде — в наборе контраста поставщика (CT-2, CT-3) и в контролёре выкройки.
+ * Раньше парность проверялась дважды: по совпадению имён рёбер (`walkSeams`) и
+ * по графу швов. Две правды — значит, одна из них всегда врёт; при пустом графе
+ * врёт та, что молчит, и отчёт говорит «проверено», хотя проверять было нечем.
+ * Теперь механизм один, и он — граф.
+ *
+ * Три проверки:
+ *
+ * 1. **Целостность.** Шов, ссылающийся на несуществующую деталь или ребро, —
+ *    висячий: его нельзя ни выполнить, ни проверить. Это ошибка, а не
+ *    предупреждение.
+ * 2. **Парность.** Стороны шва должны сходиться по длине в пределах
+ *    объявленного допуска. Прибавка объявляется **до** измерения, иначе
+ *    проверка превращается в тождество «|L₁−L₂| ≤ |L₁−L₂|».
+ * 3. **Пары надсечек.** Надсечка должна стоять напротив парной: с обеих
+ *    сторон шва и на одной и той же дуге.
+ *
+ * Честность проверок: у каждой есть ненулевая способность провалиться. Шов с
+ * пустым графом, шов без источника прибавки и шов без источника соответствия
+ * дают статус «проверять нечем», а не «успех».
+ */
+
+/** Коды замечаний графа швов. */
+export type SeamGraphCode =
+  /** Граф пуст — парность проверять нечем. */
+  | "SEAM_GRAPH_EMPTY"
+  /** Шов ссылается на деталь или ребро, которых нет. */
+  | "DANGLING_SEAM"
+  /** Стороны шва не сходятся по длине. */
+  | "SEAM_MISMATCH"
+  /** Надсечка пары стоит только с одной стороны или не напротив. */
+  | "NOTCH_PAIR"
+  /** Проверять нечем: нет источника нормы. */
+  | "SEAM_UNVERIFIABLE"
+  /** Деталь не связана швами ни с кем. */
+  | "PIECE_UNATTACHED"
+  /** Шов, объявленный таблицей соответствия, в граф не попал. */
+  | "SEAM_GRAPH_INCOMPLETE";
+
+/** Какая проверка дала замечание. */
+export type SeamGraphCheck = "integrity" | "parity" | "notches";
+
+/** Замечание графа швов. */
+export type SeamGraphFinding = {
+  /** Код замечания. */
+  code: SeamGraphCode;
+  /** Проверка, к которой относится замечание. */
+  check: SeamGraphCheck;
+  /**
+   * Характер замечания:
+   *
+   * - `fail` — нарушение;
+   * - `unverifiable` — проверить нечем (нет источника нормы);
+   * - `note` — сведения для человека, ошибки в себе не содержащие.
+   */
+  kind: "fail" | "unverifiable" | "note";
+  /** Объяснение для человека. */
+  human: string;
+  /** Детали, которых касается замечание. */
+  pieces: string[];
+  /** Шов, к которому относится замечание. */
+  seamId: string | null;
+};
+
+/* ── Геометрия рёбер ──────────────────────────────────────────────────────── */
+
+/**
+ * Точки отрезка.
+ *
+ * Кривую Безье мы разбиваем набором точек: для проверок нужен хордовый
+ * обход, а не точная кривая. Плотность достаточна, чтобы ошибка была
+ * заведомо меньше любого допуска набора.
+ */
+export function segmentPoints(segment: Segment): Point[] {
+  if (segment.kind === "line") return [segment.a, segment.b];
+  if (segment.kind === "bezier") {
+    const steps = 24;
+    const out: Point[] = [];
+    for (let i = 0; i <= steps; i += 1) {
+      const t = i / steps;
+      const u = 1 - t;
+      out.push({
+        x:
+          u * u * u * segment.a.x +
+          3 * u * u * t * segment.c1.x +
+          3 * u * t * t * segment.c2.x +
+          t * t * t * segment.b.x,
+        y:
+          u * u * u * segment.a.y +
+          3 * u * u * t * segment.c1.y +
+          3 * u * t * t * segment.c2.y +
+          t * t * t * segment.b.y,
+      });
+    }
+    return out;
+  }
+  // Дуга: шаг в 2°.
+  const steps = Math.max(8, Math.ceil((Math.abs(segment.to - segment.from) / Math.PI) * 90));
+  const out: Point[] = [];
+  for (let i = 0; i <= steps; i += 1) {
+    const angle = segment.from + ((segment.to - segment.from) * i) / steps;
+    out.push({
+      x: segment.center.x + segment.r * Math.cos(angle),
+      y: segment.center.y + segment.r * Math.sin(angle),
+    });
+  }
+  return out;
+}
+
+/** Расстояние между точками. */
+export function pointDistance(a: Point, b: Point): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+/** Длина ломаной по точкам. */
+export function polylineLength(points: Point[]): number {
+  let total = 0;
+  for (let i = 1; i < points.length; i += 1) total += pointDistance(points[i - 1], points[i]);
+  return total;
+}
+
+/** Точки ребра детали по имени. */
+export function edgePoints(piece: PatternPiece, edge: string): Point[] {
+  const points: Point[] = [];
+  for (const segment of piece.outline) {
+    if (segment.name !== edge) continue;
+    const seg = segmentPoints(segment);
+    if (points.length === 0) points.push(...seg);
+    else points.push(...seg.slice(1));
+  }
+  return points;
+}
+
+/** Длина ребра детали, миллиметры. */
+export function edgeLength(piece: PatternPiece, edge: string): number {
+  return polylineLength(edgePoints(piece, edge));
+}
+
+/** Есть ли у детали ребро с таким именем. */
+export function hasEdge(piece: PatternPiece, edge: string): boolean {
+  return piece.outline.some((segment) => segment.name === edge);
+}
+
+/** Точка на ребре по доле длины дуги (инвариант «надсечки по дуге»). */
+export function pointOnEdge(piece: PatternPiece, edge: string, t: number): Point | null {
+  const points = edgePoints(piece, edge);
+  if (points.length < 2) return null;
+  const total = polylineLength(points);
+  if (total <= 0) return points[0];
+  const target = total * Math.min(Math.max(t, 0), 1);
+  let walked = 0;
+  for (let i = 1; i < points.length; i += 1) {
+    const step = pointDistance(points[i - 1], points[i]);
+    if (walked + step >= target) {
+      const rest = target - walked;
+      const ratio = step === 0 ? 0 : rest / step;
+      return {
+        x: points[i - 1].x + (points[i].x - points[i - 1].x) * ratio,
+        y: points[i - 1].y + (points[i].y - points[i - 1].y) * ratio,
+      };
+    }
+    walked += step;
+  }
+  return points[points.length - 1];
+}
+
+/* ── Нормы допусков ───────────────────────────────────────────────────────── */
+
+/** Допуски из реестра бюджетов. */
+export type SeamTolerances = {
+  /** Допуск разницы длин парных швов, мм (гейт 1). */
+  pairedSeamsMm: number;
+  /** Допуск расхождения надсечек по дуге, мм (CT-3). */
+  notchArcMm: number;
+};
+
+/**
+ * Допуски читаются из реестра, а не из кода: у каждого числа должен быть
+ * источник (конституция §13.1, инвариант 27).
+ *
+ * Значения по умолчанию — страховка на случай, если реестр недоступен; при
+ * нормальном запуске берутся из него.
+ */
+export function seamTolerances(): SeamTolerances {
+  const budgets = readRegistry<{ norms: Record<string, { value?: unknown }> }>("budgets.json");
+  const paired = budgets.norms.pairedSeams?.value;
+  const notch = budgets.norms.notchArcPosition?.value;
+  return {
+    pairedSeamsMm: typeof paired === "number" ? paired : 2,
+    notchArcMm: typeof notch === "number" ? notch : 0.5,
+  };
+}
+
+/* ── Проверки графа ───────────────────────────────────────────────────────── */
+
+/** Надсечка стороны шва: пара, ребро и расстояние по дуге. */
+type SideNotch = {
+  pair: string;
+  edge: string;
+  /** Расстояние по дуге от начала ребра, мм. */
+  arcMm: number;
+};
+
+/**
+ * Надсечки стороны шва.
+ *
+ * Расстояние считается от того края ребра, с которого его считает
+ * поставщик (`arcFrom`): окат рукава обходится от плеча, а пройма переда — от
+ * низа проймы, и расстояния от «начала» у них не равны, хотя надсечки стоят
+ * напротив.
+ */
+function collectNotches(
+  byId: Map<string, PatternPiece>,
+  edges: SeamInterface["edgesA"]
+): SideNotch[] {
+  const result: SideNotch[] = [];
+  for (const item of edges) {
+    const piece = byId.get(item.piece);
+    if (!piece) continue;
+    const length = edgeLength(piece, item.edge);
+    if (length <= 0) continue;
+    for (const notch of piece.notches) {
+      if (notch.edge !== item.edge) continue;
+      const fromEnd = notch.arcFrom === "end";
+      const fraction = fromEnd ? 1 - notch.t : notch.t;
+      result.push({ pair: notch.pair, edge: item.edge, arcMm: fraction * length });
+    }
+  }
+  return result;
+}
+
+/** Длина стороны шва с учётом кратности рёбер. */
+export function seamSideLength(
+  byId: Map<string, PatternPiece>,
+  edges: SeamInterface["edgesA"]
+): number {
+  let total = 0;
+  for (const item of edges) {
+    const piece = byId.get(item.piece);
+    if (!piece) continue;
+    total += edgeLength(piece, item.edge) * (item.copies ?? 1);
+  }
+  return total;
+}
+
+/** Человеческое описание шва: какие рёбра с какими. */
+export function describeSeamSides(seam: SeamInterface): string {
+  const side = (edges: SeamInterface["edgesA"]) =>
+    edges.map((edge) => `${edge.piece}/${edge.edge}`).join(" + ");
+  return `${side(seam.edgesA)} ↔ ${side(seam.edgesB)}`;
+}
+
+/** Имя шва для человека. */
+function seamName(seam: SeamInterface): string {
+  return seam.id ? `«${seam.id}»` : describeSeamSides(seam);
+}
+
+/**
+ * Проверка графа швов.
+ *
+ * Возвращает список замечаний; пустой список — значит, граф согласован.
+ * Замечания делятся на нарушения (`fail`), «проверять нечем» (`unverifiable`)
+ * и сведения (`note`): молчать здесь нельзя, иначе отчёт скажет «проверено»
+ * там, где проверять было нечем.
+ *
+ * `declaredSeams` — швы, объявленные таблицей соответствия. Это второй
+ * источник правды о составе швов: без него граф, из которого выпал шов,
+ * выглядит полным, и человек получает изделие не в том виде, в каком мы
+ * его обещали. Проверка включается, только когда источник назван.
+ */
+export function checkSeamGraph(
+  pieces: PatternPiece[],
+  seams: SeamInterface[],
+  declaredSeams?: readonly string[]
+): SeamGraphFinding[] {
+  const findings: SeamGraphFinding[] = [];
+  const byId = new Map(pieces.map((piece) => [piece.id, piece]));
+  const tolerances = seamTolerances();
+
+  if (seams.length === 0) {
+    findings.push({
+      code: "SEAM_GRAPH_EMPTY",
+      check: "integrity",
+      kind: "unverifiable",
+      human:
+        "Граф швов пуст: парность швов и совпадение надсечек не проверялись. " +
+        "Форма без графа — это выключенный датчик, а не проверенная выкройка.",
+      pieces: [],
+      seamId: null,
+    });
+    findings.push(...checkGraphComplete(seams, declaredSeams));
+    return findings;
+  }
+
+  const connected = new Set<string>();
+
+  for (const seam of seams) {
+    const label = seamName(seam);
+    const seamPieces = [...new Set([...seam.edgesA, ...seam.edgesB].map((edge) => edge.piece))];
+
+    // 1. Целостность: висячий шов.
+    const missing: string[] = [];
+    for (const edge of [...seam.edgesA, ...seam.edgesB]) {
+      const piece = byId.get(edge.piece);
+      if (!piece) {
+        missing.push(`${edge.piece}/${edge.edge} — детали нет в комплекте`);
+        continue;
+      }
+      if (!hasEdge(piece, edge.edge)) {
+        missing.push(`${edge.piece}/${edge.edge} — такого ребра на детали нет`);
+        continue;
+      }
+      connected.add(edge.piece);
+    }
+    if (missing.length > 0) {
+      findings.push({
+        code: "DANGLING_SEAM",
+        check: "integrity",
+        kind: "fail",
+        human:
+          `Шов ${label} ссылается на то, чего нет в комплекте: ${missing.join("; ")}. ` +
+          "Такой шов нельзя ни сшить, ни проверить.",
+        pieces: seamPieces,
+        seamId: seam.id ?? null,
+      });
+      continue;
+    }
+
+    // 2. Парность сторон.
+    findings.push(...checkParity(byId, seam, tolerances));
+    // 3. Пары надсечек.
+    findings.push(...checkNotchPairs(byId, seam, tolerances));
+  }
+
+  // 4. Детали, не связанные швами: их порядок сборки не утверждён.
+  const unattached = pieces.filter((piece) => !connected.has(piece.id));
+  if (unattached.length > 0) {
+    findings.push({
+      code: "PIECE_UNATTACHED",
+      check: "integrity",
+      kind: "note",
+      human:
+        `Швами не связаны детали: ${unattached.map((piece) => piece.name).join(", ")}. ` +
+        "Порядок сборки для них не выведен из графа — он остаётся инструкцией дизайна.",
+      pieces: unattached.map((piece) => piece.id),
+      seamId: null,
+    });
+  }
+
+  // 5. Полнота графа: объявленные швы должны в нём быть.
+  findings.push(...checkGraphComplete(seams, declaredSeams));
+
+  return findings;
+}
+
+/**
+ * Полнота графа: все швы, объявленные таблицей соответствия, должны быть и
+ * в графе.
+ *
+ * Шов выпадает из графа, когда ребро не найдено в контуре детали: так
+ * поставщик меняет имя ребра, а мы узнаём об этом только по тому, что шва
+ * нет. Без этой проверки отчёт говорил бы «ошибок нет» при выкройке, из
+ * которой выпал кусок сборки.
+ */
+function checkGraphComplete(
+  seams: SeamInterface[],
+  declaredSeams?: readonly string[]
+): SeamGraphFinding[] {
+  if (!declaredSeams || declaredSeams.length === 0) return [];
+  const built = new Set(seams.map((seam) => seam.id).filter((id): id is string => Boolean(id)));
+  const missing = declaredSeams.filter((id) => !built.has(id));
+  if (missing.length === 0) return [];
+  return [
+    {
+      code: "SEAM_GRAPH_INCOMPLETE",
+      check: "integrity",
+      kind: "fail",
+      human:
+        `Швы, объявленные таблицей соответствия, в граф не попали: ${missing.join(", ")}. ` +
+        "Изделие собрано не так, как мы обещали: часть швов в выкройке отсутствует.",
+      pieces: [],
+      seamId: null,
+    },
+  ];
+}
+
+/**
+ * Парность сторон шва.
+ *
+ * Правило зависит от режима шва:
+ *
+ * - `arc-length` — стороны сшиваются по всей длине: расхождение не больше
+ *   объявленной прибавки плюс допуск набора;
+ * - `eased` — сторона A растягивается (резинка, манжета): она короче стороны B
+ *   на объявленную долю;
+ * - `gathered` — сторона A собирается: она длиннее стороны B на объявленную
+ *   долю.
+ *
+ * Объявленная прибавка и объявленная доля приходят извне (таблица
+ * соответствия поставщика). Без источника проверка невозможна, и шов получает
+ * статус «проверять нечем», а не «пройден».
+ */
+function checkParity(
+  byId: Map<string, PatternPiece>,
+  seam: SeamInterface,
+  tolerances: SeamTolerances
+): SeamGraphFinding[] {
+  const label = seamName(seam);
+  const mode = seam.mode ?? "arc-length";
+  const lengthA = seamSideLength(byId, seam.edgesA);
+  const lengthB = seamSideLength(byId, seam.edgesB);
+  const pieces = [...new Set([...seam.edgesA, ...seam.edgesB].map((edge) => edge.piece))];
+
+  if (lengthA <= 0 || lengthB <= 0) {
+    return [
+      {
+        code: "SEAM_MISMATCH",
+        check: "parity",
+        kind: "fail",
+        human: `Шов ${label}: у стороны нет длины — ребро не найдено в контуре детали.`,
+        pieces,
+        seamId: seam.id ?? null,
+      },
+    ];
+  }
+
+  if (!seam.declaredEaseSource) {
+    return [
+      {
+        code: "SEAM_UNVERIFIABLE",
+        check: "parity",
+        kind: "unverifiable",
+        human:
+          `Шов ${label}: нет источника объявленной прибавки — равенство сторон проверить нечем. ` +
+          "Проверка «|L₁−L₂| ≤ |L₁−L₂|» ничего не проверяет.",
+        pieces,
+        seamId: seam.id ?? null,
+      },
+    ];
+  }
+
+  if (mode === "arc-length") {
+    const diff = Math.abs(lengthA - lengthB) - seam.declaredEaseMm;
+    if (diff > tolerances.pairedSeamsMm) {
+      return [
+        {
+          code: "SEAM_MISMATCH",
+          check: "parity",
+          kind: "fail",
+          human:
+            `Шов ${label}: стороны ${lengthA.toFixed(1)} мм и ${lengthB.toFixed(1)} мм — ` +
+            `расхождение ${diff.toFixed(1)} мм больше допуска ${tolerances.pairedSeamsMm} мм. ` +
+            "Деталь с такой разницей не сойдётся.",
+          pieces,
+          seamId: seam.id ?? null,
+        },
+      ];
+    }
+    return [];
+  }
+
+  const fraction = seam.declaredEaseFraction;
+  if (fraction === null || fraction === undefined) {
+    return [
+      {
+        code: "SEAM_UNVERIFIABLE",
+        check: "parity",
+        kind: "unverifiable",
+        human:
+          `Шов ${label}: шов с растяжением, но объявленная доля растяжения не названа — ` +
+          "проверять нечего.",
+        pieces,
+        seamId: seam.id ?? null,
+      },
+    ];
+  }
+  const factor = mode === "eased" ? 1 - fraction : 1 + fraction;
+  const diff = Math.abs(lengthA - lengthB * factor);
+  if (diff > tolerances.pairedSeamsMm) {
+    return [
+      {
+        code: "SEAM_MISMATCH",
+        check: "parity",
+        kind: "fail",
+        human:
+          `Шов ${label}: стороны ${lengthA.toFixed(1)} мм и ${lengthB.toFixed(1)} мм — ` +
+          `ожидалось ${(lengthB * factor).toFixed(1)} мм (${mode === "eased" ? "растяжение" : "сборка"} ` +
+          `${(fraction * 100).toFixed(0)} %), расхождение ${diff.toFixed(1)} мм ` +
+          `больше допуска ${tolerances.pairedSeamsMm} мм.`,
+        pieces,
+        seamId: seam.id ?? null,
+      },
+    ];
+  }
+  return [];
+}
+
+/**
+ * Пары надсечек: надсечка должна стоять напротив парной.
+ *
+ * Пара надсечек названа одинаково с обеих сторон шва; сравниваются расстояния
+ * по дуге от соответствующего края ребра.
+ */
+function checkNotchPairs(
+  byId: Map<string, PatternPiece>,
+  seam: SeamInterface,
+  tolerances: SeamTolerances
+): SeamGraphFinding[] {
+  const label = seamName(seam);
+  const pieces = [...new Set([...seam.edgesA, ...seam.edgesB].map((edge) => edge.piece))];
+
+  if (!seam.correspondenceSource) {
+    return [
+      {
+        code: "SEAM_UNVERIFIABLE",
+        check: "notches",
+        kind: "unverifiable",
+        human:
+          `Шов ${label}: нет источника соответствия точек шва — совпадение надсечек ` +
+          "не проверялось.",
+        pieces,
+        seamId: seam.id ?? null,
+      },
+    ];
+  }
+
+  const notchesA = collectNotches(byId, seam.edgesA);
+  const notchesB = collectNotches(byId, seam.edgesB);
+  if (notchesA.length === 0 && notchesB.length === 0) return [];
+
+  const tolerance = seam.notchToleranceMm ?? tolerances.notchArcMm;
+  const findings: SeamGraphFinding[] = [];
+
+  if (notchesA.length === 0 || notchesB.length === 0) {
+    findings.push({
+      code: "NOTCH_PAIR",
+      check: "notches",
+      kind: "fail",
+      human:
+        `Шов ${label}: надсечки есть только с одной стороны (${notchesA.length} и ${notchesB.length}) — ` +
+        "детали сядут не с той стороны.",
+      pieces,
+      seamId: seam.id ?? null,
+    });
+    return findings;
+  }
+
+  for (const notchA of notchesA) {
+    const partner = notchesB.find((notch) => notch.pair === notchA.pair);
+    if (!partner) {
+      findings.push({
+        code: "NOTCH_PAIR",
+        check: "notches",
+        kind: "fail",
+        human:
+          `Шов ${label}: надсечка пары «${notchA.pair}» есть на ребре «${notchA.edge}», ` +
+          "но парной надсечки на другой стороне шва нет.",
+        pieces,
+        seamId: seam.id ?? null,
+      });
+      continue;
+    }
+    const shift = Math.abs(notchA.arcMm - partner.arcMm);
+    if (shift > tolerance) {
+      findings.push({
+        code: "NOTCH_PAIR",
+        check: "notches",
+        kind: "fail",
+        human:
+          `Шов ${label}: пара «${notchA.pair}» — расхождение по дуге ${shift.toFixed(2)} мм ` +
+          `(допуск ${tolerance.toFixed(2)} мм). Надсечки стоят не напротив друг друга.`,
+        pieces,
+        seamId: seam.id ?? null,
+      });
+    }
+  }
+
+  return findings;
+}

@@ -121,7 +121,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     // текущую геометрию, коэффициент и границы параметра.
     let nextSpec: Record<string, unknown> = { ...baseSpec };
     if (drag) {
-      const current = buildPatternSet({
+      const current = await buildPatternSet({
         spec: baseSpec,
         measurements: stored.measurements,
         id,
@@ -161,7 +161,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return errorResponse("Правка не проходит проверку параметров изделия.", 400, requestId);
     }
 
-    const pattern = buildPatternSet({
+    const pattern = await buildPatternSet({
       spec: merged.data,
       measurements: stored.measurements,
       id,

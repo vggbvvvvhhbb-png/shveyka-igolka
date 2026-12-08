@@ -112,7 +112,7 @@ export async function POST(request: Request) {
   const patternId = crypto.randomUUID();
 
   try {
-    const pattern = buildPatternSet({
+    const pattern = await buildPatternSet({
       spec: spec.data,
       measurements,
       id: patternId,

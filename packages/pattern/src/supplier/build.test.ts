@@ -92,18 +92,28 @@ describe("сборка на форме поставщика", () => {
     ).rejects.toThrow(/не подключён/);
   });
 
-  it("неполный комплект поставщика не выдаётся", async () => {
-    // У Sarah контур собран из смысловых путей, а не из `seam`/`outline`, и мы
-    // такие детали не читаем. Отдавать изделие без них нельзя: сшить его не
-    // получится, а ошибка должна быть видна до выгрузки.
+  it("Sarah: детали читаются, но припуск слишком широк для тесных кривых", async () => {
+    // У Sarah контур разбит на смысловые пути, теперь мы их читаем,
+    // но припуск 10 мм вызывает ALLOWANCE_TOO_WIDE на вытачках талии.
     const pattern = await buildSupplierPattern({
       spec: spec("sarah"),
       measurements: REFERENCE_BODY,
     });
-    const issue = pattern.qc.issues.find((item) => item.code === "INCOMPLETE_SET");
-    expect(issue).toBeDefined();
-    expect(issue?.level).toBe("error");
-    expect(issue?.human).toContain("sarah.front");
+    expect(pattern.pieces.length).toBe(2); // перед и спинка
+    const allowanceIssues = pattern.qc.issues.filter((item) => item.code === "ALLOWANCE_TOO_WIDE");
+    expect(allowanceIssues.length).toBeGreaterThan(0);
+    expect(pattern.qc.passed).toBe(false);
+  });
+
+  it("Opal: pocketSlashShield имеет ALLOWANCE_COLLAPSE (деталь слишком мала для припуска)", async () => {
+    // У Opal деталь pocketSlashShield имеет только путь "shield" — слишком мал для припуска 10 мм.
+    const pattern = await buildSupplierPattern({
+      spec: spec("opal"),
+      measurements: REFERENCE_BODY,
+    });
+    const collapseIssues = pattern.qc.issues.filter((item) => item.code === "ALLOWANCE_COLLAPSE");
+    expect(collapseIssues.length).toBeGreaterThan(0);
+    expect(collapseIssues.some((i) => i.human.includes("pocketSlashShield"))).toBe(true);
     expect(pattern.qc.passed).toBe(false);
   });
 
@@ -126,13 +136,27 @@ describe("сборка на форме поставщика", () => {
     });
     const falseSeam = pattern.seams.find(
       (seam) =>
-        (seam.edgeA.piece.endsWith("front") && seam.edgeB.piece.endsWith("back")) ||
-        (seam.edgeB.piece.endsWith("front") && seam.edgeA.piece.endsWith("back"))
+        seam.edgesA.some((edge) => edge.edge === "armhole-front") &&
+        seam.edgesB.some((edge) => edge.edge === "armhole-back")
     );
     expect(falseSeam).toBeUndefined();
-    expect(pattern.warnings.some((warning) => warning.includes("пары швов не выведены"))).toBe(
-      true
-    );
+  });
+
+  it("пары швов берутся из таблицы, а не из совпадения имён надсечек", async () => {
+    // У свитра надсечка «armholePitchNotch» стоит и на переда, и на спинке, но
+    // сшиваются они с рукавом: шва между ними в изделии нет. Если выводить
+    // пары по совпадению имён, граф получает несуществующий интерфейс, а
+    // комплект макета — неверный порядок сборки.
+    //
+    // Перед и спинка у свитра сшиваются — но по боковому шву, а не по пройме.
+    const pattern = await buildSupplierPattern({
+      spec: spec("sven"),
+      measurements: REFERENCE_BODY,
+    });
+    const sideSeam = pattern.seams.find((seam) => seam.id === "sven:side");
+    expect(sideSeam).toBeDefined();
+    expect(sideSeam?.edgesA[0].edge).toBe("side-front");
+    expect(sideSeam?.edgesB[0].edge).toBe("side-back");
   });
 
   it("пара из таблицы соответствия даёт шов", async () => {

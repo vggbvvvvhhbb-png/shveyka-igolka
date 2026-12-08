@@ -1,5 +1,5 @@
 import { countPhrase, type Material, type PatternPiece } from "@shveyka/core";
-import { MATERIAL_LABELS, cutTotal } from "@shveyka/pattern";
+import { MATERIAL_LABELS, cutTotal } from "@shveyka/pattern/client";
 
 /**
  * Панель «Лекала по материалам».

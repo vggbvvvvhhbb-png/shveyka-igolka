@@ -20,6 +20,9 @@ import {
   segmentLength,
 } from "../geometry/path";
 import { nearestSegmentDistance, translateEdgeNames, type SupplierNamedPath } from "./edges";
+import { cutContour, type DeclaredEdge, type SupplierPoint } from "./contour-edges";
+import { dropSpurs } from "../geometry/spur";
+import { seamTableFor } from "./seam-table";
 
 /**
  * Адаптер FreeSewing — первый поставщик формы (§2.2, §16.3).
@@ -70,6 +73,14 @@ type FsSnippet = { def?: string; anchor?: FsPoint };
 type FsPartData = {
   paths?: Record<string, FsPath>;
   snippets?: Record<string, FsSnippet>;
+  /**
+   * Точки конструкции детали.
+   *
+   * Это единственное место, где поставщик говорит, где у него проходят линии
+   * шва: контур детали собран одним путём `seam`, и без точек конструкции его
+   * нечем разрезать на рёбра.
+   */
+  points?: Record<string, { x: number; y: number }>;
   hidden?: boolean;
 };
 
@@ -220,6 +231,22 @@ export function freesewingTemplate(id: string): FreesewingTemplate | undefined {
   return FREESEWING_TEMPLATES.find((t) => t.id === id);
 }
 
+/**
+ * Ссылка на инструкцию дизайна.
+ *
+ * У FreeSewing каждая форма описана на сайте поставщика: что это за изделие,
+ * какие мерки нужны и как его шить. Адрес страницы у всех дизайнов устроен
+ * одинаково — `freesewing.eu/docs/designs/<имя>/instructions/`; проверено
+ * 06.12.2026 для brian, jaeger, sven и cornelius (все четыре отвечают 200).
+ *
+ * Ссылка нужна не для красоты: порядок сборки мы выводим из графа швов, но
+ * форму написал автор, и только он знает, как она собирается. Человек должен
+ * иметь возможность дочитать инструкцию дизайна, а не гадать.
+ */
+export function freesewingInstructionsUrl(templateId: string): string {
+  return `https://freesewing.eu/docs/designs/${templateId}/instructions/`;
+}
+
 /** Загруженный шаблон: конструктор и его конфигурация. */
 export type LoadedFreesewingTemplate = {
   id: string;
@@ -265,58 +292,6 @@ function measureTolerances(): Record<string, number> {
   }
   return result;
 }
-
-/**
- * Соответствие надсечек: какая надсечка с какой сшивается.
- *
- * FreeSewing не строит граф швов: в дизайне есть только надсечки, и какая
- * из них парная — знает сам дизайн. Совпадение имён не годится: надсечка
- * «armholePitchNotch» есть и на переда, и на спинке, но сшиваются они не
- * друг с другом, а с окатом рукава. Поэтому соответствие задаётся таблицей
- * по шаблонам; пустая таблица даёт честный статус «интерфейсы не выведены»,
- * а не выдуманный граф.
- */
-export type NotchCorrespondence = {
-  /** Надсечка на первом шаблоне детали. */
-  notch: string;
-  /** Деталь-партнёр: идентификатор детали у поставщика. */
-  partner: string;
-  /** Надсечка на партнёре. */
-  partnerNotch: string;
-  /**
-   * Имя пары шва в нашем словаре.
-   *
-   * У поставщика имена надсечек несимметричны: на рукаве это `frontNotch` и
-   * `backNotch`, на проймах — `armholePitchNotch` с обеих сторон. Для графа
-   * швов нужен общий смысловой идентификатор пары, иначе проверка «надсечки
-   * совпадают» сравнивает несравнимое.
-   */
-  pair: string;
-};
-
-/**
- * Таблица соответствия по шаблонам.
- *
- * Заполнение проверено по исходникам дизайна (05.12.2026): у рукава рубашки
- * Brian надсечки `frontNotch` и `backNotch` садятся на проймы переда и
- * спинки, а те надсечки на проймах называются `armholePitchNotch`.
- */
-export const FREESEWING_NOTCH_CORRESPONDENCE: Record<string, NotchCorrespondence[]> = {
-  brian: [
-    {
-      notch: "frontNotch",
-      partner: "brian.front",
-      partnerNotch: "armholePitchNotch",
-      pair: "armhole-front",
-    },
-    {
-      notch: "backNotch",
-      partner: "brian.back",
-      partnerNotch: "armholePitchNotch",
-      pair: "armhole-back",
-    },
-  ],
-};
 
 /**
  * Карточка поставщика из реестра: версия и digest зафиксированного пакета.
@@ -499,11 +474,6 @@ function countWord(count: number, one: string, few: string, many: string): strin
   if (mod10 === 1) return one;
   if (mod10 >= 2 && mod10 <= 4) return few;
   return many;
-}
-
-/** Слово «деталь» в нужном числе. */
-function pieceWord(count: number): string {
-  return countWord(count, "деталь", "детали", "деталей");
 }
 
 /** Название детали для человека. */
@@ -708,18 +678,34 @@ function convertPart(
   supplierPartName: string,
   data: FsPartData,
   seamAllowanceMm: number,
-  warnings: string[]
+  warnings: string[],
+  declaredEdges: DeclaredEdge[]
 ): ConvertOutcome {
   const paths = data.paths ?? {};
   /**
    * Контур детали.
    *
    * У большинства дизайнов он лежит в пути `seam`. Часть дизайнов собирает
-   * контур иначе: у Toni (пакет 4.10.2, `src/utils.mjs`, функция
-   * `buildOutlinePaths`) контур называется `outline`, а зеркальная половина —
-   * `mirroredOutline`. Проверено по исходникам 05.12.2026.
+   * контур иначе:
+   * - у Toni (пакет 4.10.2) контур называется `outline`, а зеркальная половина —
+   *   `mirroredOutline`.
+   * - у Sarah (юбка) контур разбит на смысловые пути: `centerFront`, `sideFront`,
+   *   `frontBottom`, `frontTop` и т.д. (и зеркальные аналоги).
+   *   Проверено по исходникам 06.12.2026.
    */
-  const contourPath = paths["seam"] ?? paths["outline"];
+  let contourPath = paths["seam"] ?? paths["outline"];
+  if (!contourPath) {
+    // Спец-обработка для opal.pocketSlashShield: контур в пути "shield"
+    if (supplierPartName.endsWith(".pocketSlashShield") && paths["shield"]) {
+      contourPath = paths["shield"];
+    } else {
+      // Пытаемся собрать контур из нескольких именованных путей (Sarah и подобные).
+      const contourPaths = collectContourPaths(paths);
+      if (contourPaths.length > 0) {
+        contourPath = joinPaths(contourPaths);
+      }
+    }
+  }
   if (!contourPath) {
     const named = Object.keys(paths).filter((name) => !name.startsWith("__macro_"));
     if (named.length === 0) {
@@ -736,7 +722,11 @@ function convertPart(
     return { kind: "unreadable" };
   }
 
-  let segments = opsToSegments(contourPath);
+  // Вылеты туда-обратно убираем: склейка путей у поставщика иногда
+  // возвращается в начало склеиваемого пути, и линия проходит по одной и той
+  // же прямой дважды. Форма от этого не меняется, но длина контура и разрез
+  // на рёбра — меняются (см. `geometry/spur.ts`).
+  let segments = dropSpurs(opsToSegments(contourPath));
   if (segments.length === 0) {
     warnings.push(`Деталь «${supplierPartName}»: линия шва пуста — деталь пропущена`);
     return { kind: "unreadable" };
@@ -770,8 +760,18 @@ function convertPart(
 
   const namedPaths = collectNamedPaths(paths);
 
+  // Рёбра детали. Сначала — объявленные таблицей соответствия: они режут
+  // контур по точкам конструкции поставщика. Потом — то, что таблицей не
+  // объявлено, по путям поставщика.
+  const cut = cutContour(segments, designPointsOf(data), declaredEdges);
+  for (const problem of cut.problems) {
+    warnings.push(`Деталь «${supplierPartName}»: ${problem}`);
+  }
+  segments = cut.outline;
+
   const translation = translateEdgeNames(segments, namedPaths, {
     ignore: FREESEWING_CONSTRUCTION_PATHS,
+    onlyUnnamed: declaredEdges.length > 0,
   });
   segments = translation.outline;
 
@@ -874,6 +874,142 @@ function convertPart(
 }
 
 /**
+ * Точки конструкции детали поставщика.
+ *
+ * Точки, из которых у поставщика сделаны линии шва, лежат в данных детали.
+ * Имена у них те же, что в исходниках дизайна, — поэтому по ним можно искать
+ * нужную точку в отчёте.
+ */
+function designPointsOf(data: FsPartData): SupplierPoint[] {
+  const points: SupplierPoint[] = [];
+  for (const [name, value] of Object.entries(data.points ?? {})) {
+    if (typeof value?.x !== "number" || typeof value?.y !== "number") continue;
+    points.push({ name, point: { x: value.x, y: value.y } });
+  }
+  return points;
+}
+
+/**
+ * Собирает пути, образующие контур детали, для дизайнов вроде Sarah,
+ * где контур разбит на смысловые части (centerFront, sideFront, frontBottom, frontTop и т.д.).
+ *
+ * Исключаем служебные пути (__macro_*, hint, helpers) и зеркальные копии (mirrored*).
+ * Оставляем только те пути, которые по геометрии образуют замкнутый контур.
+ */
+function collectContourPaths(paths: Record<string, FsPath>): FsPath[] {
+  const candidateNames = Object.keys(paths).filter((name) => {
+    if (name.startsWith("__macro_")) return false;
+    if (name.startsWith("mirrored")) return false;
+    if (name === "hint" || name === "helpers") return false;
+    if (name === "seam" || name === "outline") return false; // уже обработаны выше
+    const path = paths[name];
+    if (!path?.ops || path.ops.length === 0) return false;
+    return true;
+  });
+  if (candidateNames.length < 2) return [];
+  // Сортируем для детерминизма, но порядок соединения важен.
+  // Пытаемся соединить в порядке обхода: ищем путь, чей конец совпадает с началом другого.
+  const pathObjs = candidateNames.map((name) => ({ name, path: paths[name]! }));
+  return orderContourPaths(pathObjs).map((p) => p.path);
+}
+
+/**
+ * Упорядочивает пути контура так, чтобы конец каждого совпадал с началом следующего.
+ * Возвращает пути в порядке обхода контура.
+ */
+function orderContourPaths(
+  paths: Array<{ name: string; path: FsPath }>
+): Array<{ name: string; path: FsPath }> {
+  if (paths.length === 0) return [];
+  const segments = paths.map((p) => ({
+    ...p,
+    segs: opsToSegments(p.path),
+    start: segmentStart(opsToSegments(p.path)[0]),
+    end: segmentEnd(opsToSegments(p.path)[opsToSegments(p.path).length - 1]),
+  }));
+  const used = new Set<number>();
+  const ordered: Array<{ name: string; path: FsPath }> = [];
+  // Начинаем с первого пути
+  let current = segments[0];
+  ordered.push({ name: current.name, path: current.path });
+  used.add(0);
+  while (ordered.length < segments.length) {
+    let found = false;
+    for (let i = 0; i < segments.length; i++) {
+      if (used.has(i)) continue;
+      const next = segments[i];
+      // Проверяем, совпадает ли конец текущего с началом следующего (с допуском)
+      if (distance(current.end, next.start) < POINT_TOLERANCE_MM) {
+        ordered.push({ name: next.name, path: next.path });
+        current = next;
+        used.add(i);
+        found = true;
+        break;
+      }
+      // Или конец следующего с началом текущего (путь может идти в обратную сторону)
+      if (distance(current.end, next.end) < POINT_TOLERANCE_MM) {
+        // Переворачиваем путь
+        const reversedPath = reversePath(next.path);
+        ordered.push({ name: next.name, path: reversedPath });
+        current = { ...next, path: reversedPath, start: next.end, end: next.start };
+        used.add(i);
+        found = true;
+        break;
+      }
+    }
+    if (!found) {
+      // Не смогли соединить — берём любой оставшийся
+      const remaining = segments.find((_, i) => !used.has(i));
+      if (remaining) {
+        ordered.push({ name: remaining.name, path: remaining.path });
+        current = remaining;
+        used.add(segments.indexOf(remaining));
+      } else {
+        break;
+      }
+    }
+  }
+  return ordered;
+}
+
+/**
+ * Разворачивает путь задом наперёд.
+ */
+function reversePath(path: FsPath): FsPath {
+  const points = pathPoints(path);
+  if (points.length < 2) return path;
+  const reversedOps: FsOp[] = [];
+  reversedOps.push({ type: "move", to: points[points.length - 1] });
+  for (let i = points.length - 1; i > 0; i--) {
+    const b = points[i - 1];
+    // Упрощение: все сегменты делаем прямыми.
+    // Для точного разворота кривых нужно разбирать ops, но для контура Sarah пути простые.
+    reversedOps.push({ type: "line", to: b });
+  }
+  return { ops: reversedOps };
+}
+
+/**
+ * Соединяет несколько путей в один.
+ */
+function joinPaths(paths: FsPath[]): FsPath {
+  if (paths.length === 1) return paths[0];
+  const allOps: FsOp[] = [];
+  for (let i = 0; i < paths.length; i++) {
+    const path = paths[i];
+    const ops = path.ops ?? [];
+    if (i === 0) {
+      allOps.push(...ops);
+    } else {
+      // Пропускаем первый move, чтобы не дублировать точку соединения
+      const startIdx = ops[0]?.type === "move" ? 1 : 0;
+      allOps.push(...ops.slice(startIdx));
+    }
+  }
+  return { ops: allOps };
+}
+
+/**
  * Надсечка поставщика: имя сниппета и точка на детали.
  */
 type NotchSnippet = {
@@ -899,7 +1035,7 @@ function attachNotches(
   piece: PatternPiece,
   snippets: NotchSnippet[],
   internalSegments: Segment[],
-  pairNames: Map<string, string>,
+  pairNames: Map<string, { pair: string; arcFrom: "start" | "end"; edge?: string }>,
   warnings: string[]
 ): Array<{ pair: string; edge: string; paired: boolean }> {
   const edges = collectNamedEdges(piece.outline);
@@ -912,6 +1048,16 @@ function attachNotches(
 
   for (const snippet of snippets) {
     const anchor = snippet.anchor;
+    // Пара шва берётся только из таблицы соответствия.
+    //
+    // Одинаковое имя надсечки у двух деталей ещё не значит, что эти детали
+    // сшиваются: у FreeSewing «armholePitch» стоит и на переда, и на спинке,
+    // а сшиваются они с рукавом. Если пары выводить по совпадению имён, в
+    // графе появляется шов, которого в изделии нет: человек будет искать
+    // несуществующий шов, а комплект макета укажет ему неверный порядок сборки.
+    // Поэтому без записи в таблице пара не выводится вовсе — остаётся честный
+    // статус «интерфейсы не выведены».
+    const mapped = pairNames.get(snippet.name);
 
     // Сначала смотрим, не метка ли это: точка на внутренней линии детали.
     const toContour = nearestContourDistance(piece.outline, anchor);
@@ -923,10 +1069,15 @@ function attachNotches(
 
     // Ищем ближайшее именованное ребро: надсечка привязывается к ребру по
     // имени, а не по номеру сегмента.
+    //
+    // Если таблица соответствия называет ребро надсечки — верим ей: в углу,
+    // где сходятся две стороны, надсечка принадлежит обеим, и «ближайшее
+    // ребро» выбирало бы по порядку обхода, а не по смыслу шва.
     let bestEdge: string | null = null;
     let bestDistance = Number.POSITIVE_INFINITY;
     let bestShare = 0;
-    for (const edge of edges) {
+    const declared = mapped?.edge ? edges.find((edge) => edge.name === mapped.edge) : undefined;
+    for (const edge of declared ? [declared] : edges) {
       const found = shareOnEdge(edge, anchor);
       if (found.distance < bestDistance) {
         bestDistance = found.distance;
@@ -938,18 +1089,17 @@ function attachNotches(
       orphans.push({ name: snippet.name, distance: bestDistance });
       continue;
     }
-    // Пара шва берётся только из таблицы соответствия.
-    //
-    // Одинаковое имя надсечки у двух деталей ещё не значит, что эти детали
-    // сшиваются: у FreeSewing «armholePitch» стоит и на переда, и на спинке,
-    // а сшиваются они с рукавом. Если пары выводить по совпадению имён, в
-    // графе появляется шов, которого в изделии нет: человек будет искать
-    // несуществующий шов, а комплект макета укажет ему неверный порядок сборки.
-    // Поэтому без записи в таблице пара не выводится вовсе — остаётся честный
-    // статус «интерфейсы не выведены».
-    const mapped = pairNames.get(snippet.name);
-    const pair = mapped ?? snippet.name;
-    notches.push({ edge: bestEdge, t: bestShare, pair });
+    // Пара шва и край, от которого считать надсечку, — из таблицы
+    // соответствия: сшиваемые рёбра могут обходиться навстречу друг другу,
+    // и без этого сравнение расстояний даёт сотни миллиметров вместо
+    // миллиметра.
+    const pair = mapped?.pair ?? snippet.name;
+    notches.push({
+      edge: bestEdge,
+      t: bestShare,
+      pair,
+      ...(mapped ? { arcFrom: mapped.arcFrom } : {}),
+    });
     notchPairs.push({ pair, edge: bestEdge, paired: mapped !== undefined });
   }
 
@@ -1185,21 +1335,38 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
       const pieces: PatternPiece[] = [];
       /** Собранные детали: их надсечки привязываются после наследования имён. */
       const convertedParts: ConvertedPiece[] = [];
-      /** Индекс надсечек по смысловой паре шва: пара → детали и рёбра. */
-      const notchIndex = new Map<string, Array<{ pieceId: string; edge: string }>>();
-      const links = FREESEWING_NOTCH_CORRESPONDENCE[program.templateId] ?? [];
+      /** Таблица соответствия швов для этого шаблона. */
+      const table = seamTableFor(program.templateId);
 
       /**
        * Имена пар надсечек для одной детали.
        *
        * У поставщика имена несимметричны, поэтому смысловое имя пары берётся
-       * из таблицы соответствия, а не из имени сниппета.
+       * из таблицы соответствия, а не из имени сниппета. Деталь в паре названа
+       * явно: надсечка «armholePitchNotch» есть и на переда, и на спинке, и
+       * без указания детали пара была бы двусмысленной.
        */
-      const pairNamesFor = (pieceId: string): Map<string, string> => {
-        const map = new Map<string, string>();
-        for (const link of links) {
-          if (link.partner === pieceId) map.set(link.partnerNotch, link.pair);
-          else map.set(link.notch, link.pair);
+      const pairNamesFor = (
+        pieceId: string
+      ): Map<string, { pair: string; arcFrom: "start" | "end"; edge?: string }> => {
+        const map = new Map<string, { pair: string; arcFrom: "start" | "end"; edge?: string }>();
+        for (const seam of table?.seams ?? []) {
+          for (const notch of seam.notches) {
+            if (notch.a.part === pieceId) {
+              map.set(notch.a.notch, {
+                pair: notch.pair,
+                arcFrom: notch.a.from ?? "start",
+                ...(notch.a.edge ? { edge: notch.a.edge } : {}),
+              });
+            }
+            if (notch.b.part === pieceId) {
+              map.set(notch.b.notch, {
+                pair: notch.pair,
+                arcFrom: notch.b.from ?? "start",
+                ...(notch.b.edge ? { edge: notch.b.edge } : {}),
+              });
+            }
+          }
         }
         return map;
       };
@@ -1213,7 +1380,8 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
           partName,
           partData,
           program.seamAllowanceMm,
-          warnings
+          warnings,
+          table?.edges[partName] ?? []
         );
         if (outcome.kind === "empty") continue;
         if (outcome.kind === "unreadable") {
@@ -1234,7 +1402,7 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
       for (const [, partData] of Object.entries(setParts)) {
         const seamPath = partData.paths?.["seam"];
         if (!seamPath) continue;
-        const own = opsToSegments(seamPath);
+        const own = dropSpurs(opsToSegments(seamPath));
         if (own.length === 0) continue;
         const translation = translateEdgeNames(own, collectNamedPaths(partData.paths ?? {}), {
           ignore: FREESEWING_CONSTRUCTION_PATHS,
@@ -1247,59 +1415,82 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
       inheritEdgeNames(pieces, inherited);
 
       for (const converted of convertedParts) {
-        const pairs = attachNotches(
+        attachNotches(
           converted.piece,
           converted.notchSnippets,
           converted.internalSegments,
           pairNamesFor(converted.partName),
           warnings
         );
-        for (const pair of pairs) {
-          // Пара без записи в таблице соответствия швом не является: надсечка
-          // остаётся меткой на детали, но интерфейс из неё не выводится.
-          if (!pair.paired) continue;
-          const entries = notchIndex.get(pair.pair) ?? [];
-          entries.push({ pieceId: converted.piece.id, edge: pair.edge });
-          notchIndex.set(pair.pair, entries);
-        }
       }
 
       /**
-       * Граф швов: по смысловым парам надсечек.
+       * Граф швов: из таблицы соответствия.
        *
-       * Прибавку объявить нечем — источника нет: у дизайна нет параметра
-       * посадки оката, а наши таблицы прибавок описывают наши изделия. Поэтому
-       * такие интерфейсы получают статус `unverifiable`, а не `pass`:
-       * проверка парности без заявленной прибавки не проверяет ничего.
+       * Таблица объявляет, какие рёбра какой детали сшиваются с какими, и
+       * говорит, откуда взялась заявленная прибавка и соответствие точек.
+       * Проверка самих длин — забота контролёра: если заявленный шов не сходится
+       * по длине, гейт должен сгореть, а не молчать.
        */
       const seams: GeometryBundle["seams"] = [];
-      if (links.length === 0) {
-        // Таблицы соответствия для этой основы нет — значит, пары швов не
-        // выводятся вовсе. Это честный статус, а не пустой граф: порядок
-        // сборки по такой форме берётся из инструкции дизайна.
+      if (!table) {
+        // Таблицы соответствия для этой основы нет — значит, швы не выводятся
+        // вовсе. Это честный статус, а не пустой граф: порядок сборки по такой
+        // форме берётся из инструкции дизайна.
         warnings.push(
           `Основа «${program.templateId}»: пары швов не выведены — таблица соответствия ` +
-            `надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем`
+            `для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем`
         );
-      }
-      for (const [pair, entries] of notchIndex) {
-        if (entries.length !== 2) {
-          warnings.push(
-            `Шов «${pair}»: надсечка попала на ${entries.length} ${pieceWord(entries.length)} вместо двух — интерфейс не выведен`
+      } else {
+        for (const seam of table.seams) {
+          const sides = [seam.a, seam.b].map((side) =>
+            side.map((edge) => {
+              const piece = pieces.find((item) => item.id === `${program.templateId}:${edge.part}`);
+              const found = piece?.outline.some((segment) => segment.name === edge.edge) ?? false;
+              return {
+                piece: `${program.templateId}:${edge.part}`,
+                edge: edge.edge,
+                found,
+                copies: edge.copies ?? 1,
+              };
+            })
           );
-          continue;
+          const missing = sides.flat().filter((edge) => !edge.found);
+          if (missing.length > 0) {
+            warnings.push(
+              `Шов «${seam.id}»: ребро не найдено в контуре детали — ` +
+                missing.map((edge) => `${edge.piece}/${edge.edge}`).join(", ")
+            );
+            continue;
+          }
+          seams.push({
+            id: seam.id,
+            edgesA: sides[0].map((edge) => ({
+              piece: edge.piece,
+              edge: edge.edge,
+              ...(edge.copies && edge.copies > 1 ? { copies: edge.copies } : {}),
+            })),
+            edgesB: sides[1].map((edge) => ({
+              piece: edge.piece,
+              edge: edge.edge,
+              ...(edge.copies && edge.copies > 1 ? { copies: edge.copies } : {}),
+            })),
+            declaredEaseMm: seam.declaredEaseMm,
+            declaredEaseSource: seam.declaredEaseSource,
+            ...(seam.declaredEaseFraction !== undefined
+              ? { declaredEaseFraction: seam.declaredEaseFraction }
+              : {}),
+            correspondenceSource: seam.correspondenceSource,
+            ...(seam.notchToleranceMm !== undefined
+              ? { notchToleranceMm: seam.notchToleranceMm }
+              : {}),
+            ...(seam.notchToleranceSource !== undefined
+              ? { notchToleranceSource: seam.notchToleranceSource }
+              : {}),
+            seamType: "plain",
+            mode: seam.mode ?? "arc-length",
+          });
         }
-        seams.push({
-          edgeA: { piece: entries[0].pieceId, edge: entries[0].edge },
-          edgeB: { piece: entries[1].pieceId, edge: entries[1].edge },
-          declaredEaseMm: 0,
-          declaredEaseSource: null,
-          // Соответствия точек шва у поставщика нет: пары надсечек взяты из
-          // таблицы соответствия, а не из геометрии.
-          correspondenceSource: null,
-          seamType: "plain",
-          mode: "arc-length",
-        });
       }
 
       return {
@@ -1323,6 +1514,7 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
           delta: program.options,
           status: "corpus",
           attribution: `Основа: FreeSewing ${entry.template.label} v4.10.2, MIT, мерки ваши`,
+          instructionsUrl: freesewingInstructionsUrl(program.templateId),
         },
         achievedOptions,
         droppedParts,

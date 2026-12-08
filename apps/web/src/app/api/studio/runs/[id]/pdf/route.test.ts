@@ -120,8 +120,8 @@ describe("PDF выкройки студии", () => {
   async function seedRun(
     runId: string,
     patternId: string
-  ): Promise<ReturnType<typeof buildPatternSet>> {
-    const pattern = buildPatternSet({
+  ): Promise<Awaited<ReturnType<typeof buildPatternSet>>> {
+    const pattern = await buildPatternSet({
       spec: { ...SPEC },
       measurements: { waist: 700 },
       id: patternId,

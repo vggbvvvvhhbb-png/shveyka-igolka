@@ -47,8 +47,8 @@ function rectangle(
 /** Шов без источника соответствия — как у формы поставщика. */
 function seam(a: string, b: string): SeamInterface {
   return {
-    edgeA: { piece: a, edge: "side" },
-    edgeB: { piece: b, edge: "side" },
+    edgesA: [{ piece: a, edge: "side" }],
+    edgesB: [{ piece: b, edge: "side" }],
     declaredEaseMm: 0,
     declaredEaseSource: null,
     correspondenceSource: null,

@@ -208,7 +208,6 @@ export function translateEdgeNames(
     /** Сегменты контура, которые путь закрывает целиком или частично. */
     const hits: Array<{ index: number; share: number; fromT: number; toT: number }> = [];
     for (let index = 0; index < outline.length; index++) {
-      if (options.onlyUnnamed && outline[index].name) continue;
       const result = coverage(outline[index], path.segments);
       if (result.share >= EDGE_COVERAGE_PART) {
         hits.push({ index, share: result.share, fromT: result.fromT, toT: result.toT });
@@ -217,17 +216,33 @@ export function translateEdgeNames(
 
     if (hits.length === 0) {
       // Путь не лежит на контуре. Внутренняя линия или построительная геометрия.
-      if (!options.onlyUnnamed && isInternalLine(path, outline)) internal.push(path.name);
+      //
+      // Проверка идёт по всем сегментам, даже если имена расставлены таблицей
+      // соответствия: иначе внутренняя линия детали (линия талии, линия
+      // груди) объявлялась бы «неопознанной» и терялась вместе с долевой,
+      // которая строится по ней.
+      if (isInternalLine(path, outline)) internal.push(path.name);
       else unknown.push(path.name);
       continue;
     }
 
     const ourName = path.ourName ?? ourEdgeName(path.name);
 
+    // Имена сегментов, которым путь даёт имя. В режиме наследования
+    // (`onlyUnnamed`) уже названные сегменты не трогаются: ребро, названное
+    // таблицей соответствия, переименовывать нельзя.
+    const applicable = options.onlyUnnamed ? hits.filter((hit) => !outline[hit.index].name) : hits;
+    if (applicable.length === 0) {
+      // Путь лежит на контуре, но это ребро уже названо: ни переименовывать, ни
+      // считать внутренней линией его нельзя.
+      named.push(path.name);
+      continue;
+    }
+
     // Путь закрывает контур: именуем покрытый интервал. Если закрыт целиком
     // сегмент — это весь сегмент; если частично — ребро начинается или
     // кончается внутри сегмента, и его надо отрезать.
-    for (const hit of hits) {
+    for (const hit of applicable) {
       const range: EdgeRange =
         hit.share >= EDGE_COVERAGE_FULL
           ? { name: ourName, fromT: 0, toT: 1 }

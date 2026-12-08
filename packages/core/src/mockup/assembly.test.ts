@@ -28,8 +28,8 @@ function piece(id: string, pieceNumber: number, name = id): PatternPiece {
 /** Шов между двумя деталями. */
 function seam(a: string, b: string, edgeA = "side", edgeB = "side"): SeamInterface {
   return {
-    edgeA: { piece: a, edge: edgeA },
-    edgeB: { piece: b, edge: edgeB },
+    edgesA: [{ piece: a, edge: edgeA }],
+    edgesB: [{ piece: b, edge: edgeB }],
     declaredEaseMm: 0,
     declaredEaseSource: null,
     correspondenceSource: null,

@@ -26,7 +26,7 @@ import {
   tileGrid,
   translatePath,
   type PlacedPick,
-} from "@shveyka/pattern";
+} from "@shveyka/pattern/client";
 import { btnGhostCls } from "@/components/ui";
 import {
   DIMENSION_LEVEL_LABELS,

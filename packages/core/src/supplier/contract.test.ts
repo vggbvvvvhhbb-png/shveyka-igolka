@@ -215,8 +215,8 @@ describe("Contract Test Kit", () => {
         pieces: [piece("front"), piece("back")],
         seams: [
           {
-            edgeA: { piece: "front", edge: "side" },
-            edgeB: { piece: "back", edge: "side" },
+            edgesA: [{ piece: "front", edge: "side" }],
+            edgesB: [{ piece: "back", edge: "side" }],
             declaredEaseMm: 0,
             declaredEaseSource: null,
             seamType: "plain",

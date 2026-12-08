@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { runContractKit, type ContractFixture } from "@shveyka/core/supplier/contract-kit";
 import { readBranchMap, lipschitzFor } from "@shveyka/core/supplier/branch-map";
 import type { SupplierProgram } from "@shveyka/core/supplier/contract";
+import { segmentLength } from "../geometry/path";
 import { createFreesewingAdapter } from "./freesewing";
 import { REFERENCE_BODY } from "./fixtures/reference-body";
 
@@ -50,13 +51,44 @@ describe("Адаптер FreeSewing", () => {
     const adapter = await createFreesewingAdapter();
     const report = runContractKit(adapter, FIXTURE);
     expect(report.violations.map((v) => `${v.code}: ${v.detail}`)).toEqual([]);
-    // Проверки, которые нечем проверять, перечисляем явно: молчаливый
-    // «unverifiable» — это спрятанный провал.
-    // Парность швов: у FreeSewing нет источника заявленной прибавки.
-    expect(report.unverifiable.map((v) => v.code)).toContain("CT-2");
-    // Совпадение надсечек: у поставщика нет машинно-читаемого соответствия
-    // точек шва, и совпадение имён надсечек — не соответствие.
-    expect(report.unverifiable.map((v) => v.code)).toContain("CT-3");
+    // Парность швов и совпадение надсечек теперь проверяются: у формы рубашки
+    // есть граф швов с объявленными источниками прибавки и соответствия точек.
+    // Раньше эти проверки были «непроверяемыми» — то есть молчаливыми.
+    expect(report.unverifiable.map((v) => v.code)).not.toContain("CT-2");
+    expect(report.unverifiable.map((v) => v.code)).not.toContain("CT-3");
+  });
+
+  it("выводит граф швов формы: стороны объявлены, прибавка и соответствие — с источником", async () => {
+    const adapter = await createFreesewingAdapter();
+    const bundle = adapter.compile(PROGRAM, adapter.mapMeasurements(REFERENCE_BODY, PROGRAM));
+    // Граф непустой: иначе парность швов нечем проверять, а отчёт молчит.
+    expect(bundle.seams.length).toBeGreaterThan(0);
+    for (const seam of bundle.seams) {
+      expect(seam.edgesA.length).toBeGreaterThan(0);
+      expect(seam.edgesB.length).toBeGreaterThan(0);
+      // Без источника прибавки проверка парности — тождество.
+      expect(seam.declaredEaseSource).toBeTruthy();
+      expect(seam.correspondenceSource).toBeTruthy();
+    }
+    // Плечевой шов рубашки: стороны равны, и это видно по числам, а не по
+    // обещанию «проверено».
+    const shoulder = bundle.seams.find((seam) => seam.id === "brian:shoulder");
+    expect(shoulder).toBeDefined();
+    if (!shoulder) throw new Error("Плечевой шов рубашки не выведен в граф швов.");
+    const byId = new Map(bundle.pieces.map((piece) => [piece.id, piece]));
+    const lengthOf = (edges: typeof shoulder.edgesA): number =>
+      edges.reduce((sum, edge) => {
+        const piece = byId.get(edge.piece);
+        if (!piece) return sum;
+        return (
+          sum +
+          piece.outline
+            .filter((segment) => segment.name === edge.edge)
+            .reduce((inner, segment) => inner + segmentLength(segment), 0) *
+            (edge.copies ?? 1)
+        );
+      }, 0);
+    expect(lengthOf(shoulder.edgesA)).toBeCloseTo(lengthOf(shoulder.edgesB), 1);
   });
 
   it("переводит наши мерки в словарь поставщика и помечает потерю точности", async () => {
@@ -220,13 +252,26 @@ describe("Адаптер FreeSewing", () => {
     expect(bundle.pieces.length).toBeGreaterThan(0);
   });
 
-  it("объявляет детали, которые прочитать нечем", async () => {
-    // У Sarah контур собран из смысловых путей, а не из `seam`/`outline`.
-    // Такие детали мы пока не читаем — и говорим об этом прямо, чтобы
-    // комплект не выдали неполным.
+  it("Sarah: детали читаются, но с предупреждениями о припуске", async () => {
+    // У Sarah контур разбит на смысловые пути, теперь мы их читаем,
+    // но припуск 10 мм вызывает ALLOWANCE_TOO_WIDE на вытачках талии.
     const adapter = await createFreesewingAdapter();
     const program: SupplierProgram = { ...PROGRAM, templateId: "sarah" };
     const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
-    expect(bundle.droppedParts ?? []).toEqual(["sarah.front", "sarah.back"]);
+    expect(bundle.droppedParts ?? []).toEqual([]);
+    expect(bundle.pieces.length).toBe(2);
+    expect(bundle.warnings.some((w) => w.includes("припуск") || w.includes("разомкнута"))).toBe(
+      true
+    );
+  });
+
+  it("Opal: pocketSlashShield читается, но с ALLOWANCE_COLLAPSE", async () => {
+    // У Opal деталь pocketSlashShield имеет только путь "shield" — слишком мал для припуска 10 мм.
+    const adapter = await createFreesewingAdapter();
+    const program: SupplierProgram = { ...PROGRAM, templateId: "opal" };
+    const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
+    expect(bundle.droppedParts ?? []).toEqual([]);
+    expect(bundle.pieces.some((p) => p.id.endsWith(".pocketSlashShield"))).toBe(true);
+    expect(bundle.warnings.some((w) => w.includes("pocketSlashShield"))).toBe(true);
   });
 });

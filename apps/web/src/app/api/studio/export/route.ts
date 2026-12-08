@@ -1,11 +1,15 @@
 import { NextResponse } from "next/server";
 import { DesignSpecSchema } from "@shveyka/core/pattern/contracts";
+import type { PatternPiece, ProjectStep, SeamInterface } from "@shveyka/core/pattern/contracts";
 import { parsePatternFormat } from "@shveyka/core/pattern/format";
+import { planAssembly } from "@shveyka/core/mockup/assembly";
+import { assemblyStepsToProjectSteps } from "@shveyka/core/mockup/steps";
 import {
   buildPatternSet,
   exportBlockers,
   exportBlockMessage,
   MissingMeasurementsError,
+  RECIPES,
   withProvenanceGate,
 } from "@shveyka/pattern";
 import { buildSupplierPattern } from "@shveyka/pattern/supplier/build";
@@ -33,6 +37,26 @@ export const runtime = "nodejs";
 
 /** Что можно выгрузить. */
 export type ExportTarget = "pdf" | "svg" | "dxf";
+
+/**
+ * Шаги пошива для выкройки.
+ *
+ * У нашей базы шаги берутся из рецепта изделия — так было, и рецепт остаётся
+ * источником правды. У формы поставщика рецепта нет: зато есть граф швов, и
+ * порядок сборки выводится из него топологически (§Б.2). Подставлять туда
+ * шаги чужого рецепта нельзя, а молча оставлять выкройку без инструкции —
+ * тоже нельзя: человек шьёт, а порядка у него нет.
+ */
+function sewingSteps(
+  pieces: PatternPiece[],
+  seams: SeamInterface[],
+  garment: string
+): ProjectStep[] | undefined {
+  if (seams.length > 0) {
+    return assemblyStepsToProjectSteps(planAssembly(pieces, seams).steps);
+  }
+  return RECIPES[garment]?.steps;
+}
 
 /** Тело запроса: спецификация, мерки и формат печати. */
 type ExportRequest = {
@@ -92,9 +116,11 @@ export async function POST(request: Request) {
     // Основа выкройки: своя база или форма поставщика. Путь выбирает
     // спецификация, а не клиент отдельной кнопкой: иначе чертёж на экране и
     // файл на диске могут оказаться разными.
-    const pattern = spec.data.supplier
+    const supplier = spec.data.supplier
       ? await buildSupplierPattern({ spec: spec.data, measurements, id: "studio" })
-      : buildPatternSet({ spec: spec.data, measurements, id: "studio" });
+      : null;
+    const pattern =
+      supplier ?? (await buildPatternSet({ spec: spec.data, measurements, id: "studio" }));
 
     // Гейт provenance (гейт 26): у каждой выгрузки есть provenance-бейдж.
     // Без него файл не отдаём — выкройка неизвестного происхождения выглядит
@@ -122,6 +148,11 @@ export async function POST(request: Request) {
     // Строка атрибуции — в PDF и в свойства файла: по ней человек понимает,
     // чья это форма (FS-18).
     const attribution = pattern.provenance?.attribution;
+    // Ссылка на инструкцию дизайна: порядок сборки мы выводим из графа швов,
+    // а форму написал автор, и человек должен иметь возможность дочитать его
+    // инструкцию.
+    const instructionsUrl = pattern.provenance?.instructionsUrl;
+    const steps = sewingSteps(pattern.pieces, supplier?.seams ?? [], spec.data.garment);
 
     if (target === "svg") {
       const svg = piecesToSvg(pattern.pieces, { title: title ?? "Выкройка" });
@@ -153,6 +184,8 @@ export async function POST(request: Request) {
       mirror,
       title: title ?? "Выкройка",
       ...(attribution ? { attribution } : {}),
+      ...(instructionsUrl ? { instructionsUrl } : {}),
+      ...(steps ? { steps } : {}),
     });
 
     return new NextResponse(Buffer.from(pdf.bytes), {

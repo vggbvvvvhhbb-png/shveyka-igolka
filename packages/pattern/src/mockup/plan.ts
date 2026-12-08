@@ -7,7 +7,7 @@ import type {
   MockupPlan,
   MockupPrintPlan,
 } from "@shveyka/core/mockup/contracts";
-import { planAssembly } from "@shveyka/core/mockup/assembly";
+import { planAssembly, type AssemblyPlan } from "@shveyka/core/mockup/assembly";
 import { MOCKUP_CHECKS } from "@shveyka/core/mockup/protocol";
 import { pathBBox } from "../geometry/path";
 import { layoutByMaterial } from "../export/layout";
@@ -37,6 +37,14 @@ export type MockupPlanInput = {
   pieces: PatternPiece[];
   /** Граф швов: из него выводится порядок сборки. */
   seams: SeamInterface[];
+  /**
+   * Уже посчитанный порядок сборки.
+   *
+   * Нужен там, где порядок нужен дважды: в инструкции по пошиву и в протоколе.
+   * Считать его два раза — значит получить в одном файле два разных порядка,
+   * если граф изменится между расчётами.
+   */
+  assembly?: AssemblyPlan;
   /** Отчёт контролёра: ошибки блокируют макет. */
   qc: QcReport;
   /** Откуда взялась выкройка. */
@@ -115,7 +123,7 @@ function printPlanOf(input: MockupPlanInput, fabricWidthMm: number): MockupPrint
  */
 export function buildMockupPlan(input: MockupPlanInput): MockupPlan {
   const fabricWidthMm = input.fabricWidthMm ?? DEFAULT_FABRIC_WIDTH_MM;
-  const assembly = planAssembly(input.pieces, input.seams);
+  const assembly = input.assembly ?? planAssembly(input.pieces, input.seams);
 
   const blockers = input.qc.issues
     .filter((issue) => issue.level === "error")

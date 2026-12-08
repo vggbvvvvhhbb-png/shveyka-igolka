@@ -51,14 +51,12 @@
         "Деталь «jaeger.underCollar»: долевая не задана — взята первая сторона контура",
         "Деталь «jaeger.innerPocketWelt»: долевая не задана — взята первая сторона контура",
         "Деталь «Перед»: метки на внутренних линиях (frontPocketTopLeft-notch, frontPocketBottomLeft-notch) — шовными знаками не считаются",
-        "Деталь «Перед»: надсечек без ребра (neck-notch, shoulder-notch, armholePitch-notch, chestPocketBottomLeft-notch, chestPocketBottomRight-notch, lapelBreakPoint-notch, notchMax-notch, notch-notch, innerPocketLeft-notch, innerPocketRight-notch, armholeHollow-notch, waist-notch) — ближайшее ребро в 326.9 мм, рёбра детали без смысловых имён",
-        "Деталь «side»: надсечки без ребра (sideNotchFront, sideNotchBack) — ближайшее ребро в 322.0 мм, рёбра детали без смысловых имён",
-        "Деталь «Спинка»: надсечки без ребра (neck-notch, cbWaist-notch, waist-notch) — ближайшее ребро в 135.0 мм, рёбра детали без смысловых имён",
+        "Деталь «Перед»: надсечки без ребра (chestPocketBottomLeft-notch, chestPocketBottomRight-notch, innerPocketLeft-notch, innerPocketRight-notch) — ближайшее ребро в 36.2 мм, рёбра детали без смысловых имён",
         "Деталь «Стойка воротника»: надсечки без ребра (collarstandCbBottom-notch, collarstandCbTop-notch) — у детали нет ни одного ребра с смысловым именем",
         "Деталь «Воротник»: надсечки без ребра (collarstandCbTop-notch, notchTip-notch, notchTipLeft-notch) — у детали нет ни одного ребра с смысловым именем",
         "Деталь «Верхняя часть рукава»: надсечки без ребра (top-notch, tsElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
         "Деталь «Нижняя часть рукава»: надсечки без ребра (top-notch, usElbowLeft-notch, elbowRight-notch) — у детали нет ни одного ребра с смысловым именем",
-        "Основа «jaeger»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем",
+        "Деталь «Перед»: припуск уменьшен с 10 мм до 9 мм — больший в эту деталь не помещается",
         "Деталь «Стойка воротника»: припуск уменьшен с 10 мм до 6 мм — больший в эту деталь не помещается"
       ]
     },
@@ -72,13 +70,13 @@
       ],
       "qcErrors": [],
       "qcErrorTexts": [],
-      "qcWarnings": [],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Корпусной блок (Bent) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "9615345a62f32022",
       "warnings": [
         "Деталь «brian.back»: долевая не нарисована поставщиком — построена перпендикулярно линии талии",
         "Деталь «brian.front»: долевая не нарисована поставщиком — построена перпендикулярно линии талии",
-        "Основа «bent»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Основа «bent»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "titan": {
@@ -86,11 +84,11 @@
       "pieceNames": ["Спинка", "Перед"],
       "qcErrors": [],
       "qcErrorTexts": [],
-      "qcWarnings": [],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Брючный блок (Titan) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "6df26c37a2cf7a5a",
       "warnings": [
-        "Основа «titan»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Основа «titan»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "cornelius": {
@@ -116,10 +114,7 @@
         "Деталь «cornelius.waistband»: долевая не задана — взята первая сторона контура",
         "Деталь «cornelius.pocket»: долевая не задана — взята первая сторона контура",
         "Деталь «cornelius.zipperguard»: линия шва у поставщика разомкнута — замкнули прямой стороной (163.5 мм)",
-        "Деталь «cornelius.zipperguard»: долевая не задана — взята первая сторона контура",
-        "Деталь «legband»: надсечки без ребра (n1, n2, n3) — у детали нет ни одного ребра с смысловым именем",
-        "Деталь «waistband»: надсечка без ребра (n1) — ближайшее ребро в 220.0 мм, рёбра детали без смысловых имён",
-        "Основа «cornelius»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Деталь «cornelius.zipperguard»: долевая не задана — взята первая сторона контура"
       ]
     },
     "shelly": {
@@ -127,7 +122,7 @@
       "pieceNames": ["Перед", "Спинка", "raglanSleeve", "neckband"],
       "qcErrors": [],
       "qcErrorTexts": [],
-      "qcWarnings": [],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Рубашка с реглином (Shelly) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "0f9b6c69a530ef20",
       "warnings": [
@@ -137,7 +132,7 @@
         "Деталь «Перед»: надсечка без ребра (armpitScoopEnd) — ближайшее ребро в 179.7 мм, рёбра детали без смысловых имён",
         "Деталь «Спинка»: надсечка без ребра (armpitScoopEnd) — ближайшее ребро в 179.7 мм, рёбра детали без смысловых имён",
         "Деталь «raglanSleeve»: надсечки без ребра (frontArmholeScoopEnd, backArmholeScoopEnd) — ближайшее ребро в 171.6 мм, рёбра детали без смысловых имён",
-        "Основа «shelly»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Основа «shelly»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "toni": {
@@ -145,7 +140,7 @@
       "pieceNames": ["Спинка", "Перед", "Рукав"],
       "qcErrors": [],
       "qcErrorTexts": [],
-      "qcWarnings": [],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Приталенный топ (Toni) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "4d713e8f4d63abcb",
       "warnings": [
@@ -153,7 +148,7 @@
         "Деталь «toni.front»: линия шва у поставщика разомкнута — замкнули прямой стороной (500.5 мм)",
         "Деталь «Спинка»: метки на внутренних линиях (mirroredSideChestNotch, mirroredSideWaistNotch, armholePitchNotchReversed) — шовными знаками не считаются",
         "Деталь «Перед»: метки на внутренних линиях (mirroredSideChestNotch, mirroredSideWaistNotch, armholePitchNotchReversed) — шовными знаками не считаются",
-        "Основа «toni»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Основа «toni»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "sven": {
@@ -168,8 +163,7 @@
         "Деталь «sven.front»: долевая не задана — взята первая сторона контура",
         "Деталь «sven.back»: долевая не задана — взята первая сторона контура",
         "Деталь «sven.cuff»: долевая не задана — взята первая сторона контура",
-        "Деталь «sven.waistband»: долевая не задана — взята первая сторона контура",
-        "Основа «sven»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Деталь «sven.waistband»: долевая не задана — взята первая сторона контура"
       ]
     },
     "teagan": {
@@ -177,7 +171,7 @@
       "pieceNames": ["Перед", "Спинка", "Рукав"],
       "qcErrors": [],
       "qcErrorTexts": [],
-      "qcWarnings": [],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Футболка (Teagan) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "aadb3ae68693f3d6",
       "warnings": [
@@ -185,7 +179,7 @@
         "Деталь «teagan.back»: долевая не задана — взята первая сторона контура",
         "Деталь «Перед»: надсечка без ребра (armholeNotch) — ближайшее ребро в 106.2 мм, рёбра детали без смысловых имён",
         "Деталь «Спинка»: надсечка без ребра (armholeNotch) — ближайшее ребро в 103.2 мм, рёбра детали без смысловых имён",
-        "Основа «teagan»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Основа «teagan»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "wahid": {
@@ -202,54 +196,184 @@
       ],
       "qcErrors": [],
       "qcErrorTexts": [],
-      "qcWarnings": [],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Жилет (Wahid) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "776376d7004b878a",
       "warnings": [
         "Деталь «pocketWelt»: надсечки без ребра (notchLeft-notch, notchRight-notch) — у детали нет ни одного ребра с смысловым именем",
         "Деталь «pocketFacing»: надсечки без ребра (notchLeft-notch, notchRight-notch) — у детали нет ни одного ребра с смысловым именем",
         "Деталь «pocketInterfacing»: надсечки без ребра (notchLeft-notch, notchRight-notch) — у детали нет ни одного ребра с смысловым именем",
-        "Основа «wahid»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Основа «wahid»: пары швов не выведены — таблица соответствия для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
       ]
     },
     "sarah": {
-      "pieces": 0,
-      "pieceNames": [],
-      "qcErrors": ["INCOMPLETE_SET"],
-      "qcErrorTexts": [
-        "[INCOMPLETE_SET] Поставщик отдал детали, которые мы не смогли прочитать: sarah.front, sarah.back. Комплект неполон, и сшить такое изделие нельзя."
+      "pieces": 2,
+      "pieceNames": ["Перед", "Спинка"],
+      "qcErrors": [
+        "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_TOO_WIDE",
+        "SEAM_GRAPH_INCOMPLETE"
       ],
-      "qcWarnings": [],
+      "qcErrorTexts": [
+        "[ALLOWANCE_TOO_WIDE] У детали «Перед» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (340.3, -7.7) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Перед» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (358.2, -6.7) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (67.6, -3.2) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (82.8, -4.0) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (142.8, -6.8) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (158.0, -7.6) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[SEAM_GRAPH_INCOMPLETE] Швы, объявленные таблицей соответствия, в граф не попали: sarah:side, sarah:waist. Изделие собрано не так, как мы обещали: часть швов в выкройке отсутствует."
+      ],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Юбка (Sarah) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "afdd1bfdecb56f99",
       "warnings": [
-        "Деталь «sarah.front»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [sideFront, frontBottom, centerFront, frontTopNoDart, frontTop, helpers, mirroredFrontTop, mirroredHelpers, mirroredSideFront, mirroredFrontTopNoDart, mirroredFrontBottom]",
-        "Деталь «sarah.back»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [centerBack, backBottom, sideBack, backTopNoDarts, backTop, helpers, mirroredHelpers, mirroredBackBottom, mirroredBackTop, mirroredSideBack, mirroredBackTopNoDarts]",
-        "Основа «sarah»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Деталь «sarah.front»: линия шва у поставщика разомкнута — замкнули прямой стороной (426.0 мм)",
+        "Деталь «sarah.front»: точка «sfWaist» не лежит на контуре детали",
+        "Деталь «sarah.front»: точка «sfWaist» не лежит на контуре детали",
+        "Деталь «sarah.front»: ребро «center-front»: точки «cfTop» и «cfBottom» объявлены в обратном порядке обхода — ребро должно идти от первой точки ко второй по контуру",
+        "Деталь «sarah.front»: ребро «side-front»: точки «cfBottom» и «sideBottom» объявлены в обратном порядке обхода — ребро должно идти от первой точки ко второй по контуру",
+        "Деталь «sarah.front»: 19 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «sarah.back»: линия шва у поставщика разомкнута — замкнули прямой стороной (225.9 мм)",
+        "Деталь «sarah.back»: точка «sbWaist» не лежит на контуре детали",
+        "Деталь «sarah.back»: точка «sbWaist» не лежит на контуре детали",
+        "Деталь «sarah.back»: 24 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Шов «sarah:side»: ребро не найдено в контуре детали — sarah:sarah.front/side-front",
+        "Шов «sarah:waist»: ребро не найдено в контуре детали — sarah:sarah.front/waist-front, sarah:sarah.back/waist-back"
       ]
     },
     "opal": {
-      "pieces": 5,
-      "pieceNames": ["Перед", "bib", "waistband", "bibPlacket", "pocketSlash"],
-      "qcErrors": ["INCOMPLETE_SET"],
-      "qcErrorTexts": [
-        "[INCOMPLETE_SET] Поставщик отдал детали, которые мы не смогли прочитать: opal.back, opal.pocketSlashShield, opal.pocketBib, opal.pocketBack, opal.pocketCarpenter, opal.pocketCarpenterExtra, opal.hammerLoop. Комплект неполон, и сшить такое изделие нельзя."
+      "pieces": 12,
+      "pieceNames": [
+        "Перед",
+        "bib",
+        "Спинка",
+        "waistband",
+        "bibPlacket",
+        "pocketSlash",
+        "pocketSlashShield",
+        "pocketBib",
+        "pocketBack",
+        "pocketCarpenter",
+        "pocketCarpenterExtra",
+        "hammerLoop"
       ],
-      "qcWarnings": [],
+      "qcErrors": [
+        "ALLOWANCE_COLLAPSE",
+        "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_TOO_WIDE",
+        "SEAM_GRAPH_INCOMPLETE"
+      ],
+      "qcErrorTexts": [
+        "[ALLOWANCE_COLLAPSE] У детали «pocketSlashShield» линия припуска пересекает сама себя: припуск на швы слишком велик для этой детали. Уменьшите припуск.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (-117.6, -193.6) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[ALLOWANCE_TOO_WIDE] У детали «Спинка» припуск на швы шире, чем позволяет сама деталь: вогнутая вершина (-80.5, 299.0) мм оказалась внутри припуска, и вырез из линии припуска исчез. По такому чертежу кроить нельзя: вырезать прорезь нечем. Уменьшите припуск или сделайте вырез шире.",
+        "[SEAM_GRAPH_INCOMPLETE] Швы, объявленные таблицей соответствия, в граф не попали: opal:side-front, opal:inseam, opal:crotch, opal:bib-front, opal:waistband, opal:pocket-slash. Изделие собрано не так, как мы обещали: часть швов в выкройке отсутствует."
+      ],
+      "qcWarnings": ["SEAM_GRAPH_EMPTY"],
       "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
       "settingsDigest": "776b6b95363455ee",
       "warnings": [
         "Деталь «opal.front»: линия шва у поставщика разомкнута — замкнули прямой стороной (270.7 мм)",
+        "Деталь «opal.front»: точка «cfTop» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «cfBottom» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «cfBottom» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «sideBottom» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «sideBottom» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «crotchFront» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «crotchFront» у поставщика не объявлена",
+        "Деталь «opal.front»: точка «cfTop» у поставщика не объявлена",
+        "Деталь «opal.front»: 7 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
         "Деталь «opal.bib»: линия шва у поставщика разомкнута — замкнули прямой стороной (434.8 мм)",
-        "Деталь «opal.back»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [centerSeam, outseam, legHem, hem, pocketBackHem, pocketBackSeam, pocketCarpenterHem, pocketCarpenterSeam, pocketCarpenterExtraHem, pocketCarpenterExtraSeam, hammerLoopCenter, hammerLoopLeft, hammerLoopRight, hint, bibLowerHexagonHint, bibUpperHexagonHint]",
+        "Деталь «opal.bib»: точка «bibTopLeft» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibTopRight» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibTopLeft» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibTopRight» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibBottomRight» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.bib»: точка «bibBottomRight» у поставщика не объявлена",
+        "Деталь «opal.bib»: 5 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.back»: линия шва у поставщика разомкнута — замкнули прямой стороной (150.3 мм)",
+        "Деталь «opal.back»: точка «cbTop» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «cbBottom» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «cbBottom» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «sideBottom» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «sideBottom» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «crotchBack» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «crotchBack» у поставщика не объявлена",
+        "Деталь «opal.back»: точка «cbTop» у поставщика не объявлена",
+        "Деталь «opal.back»: 39 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.waistband»: точка «wbTopLeft» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbTopRight» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbBottomRight» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbTopLeft» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbTopRight» у поставщика не объявлена",
+        "Деталь «opal.waistband»: точка «wbBottomRight» у поставщика не объявлена",
+        "Деталь «opal.waistband»: 4 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.bibPlacket»: точка «plTop» у поставщика не объявлена",
+        "Деталь «opal.bibPlacket»: точка «plBottom» у поставщика не объявлена",
+        "Деталь «opal.bibPlacket»: 8 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.pocketSlash»: точка «slashBottom» у поставщика не объявлена",
+        "Деталь «opal.pocketSlash»: точка «slashBottom» у поставщика не объявлена",
+        "Деталь «opal.pocketSlash»: 5 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
         "Деталь «opal.pocketSlash»: долевая не задана — взята первая сторона контура",
-        "Деталь «opal.pocketSlashShield»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [shield]",
-        "Деталь «opal.pocketBib»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [bibPocketHem, bibPocketSeam]",
-        "Деталь «opal.pocketBack»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [pocketBackHem, pocketBackSeam]",
-        "Деталь «opal.pocketCarpenter»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [pocketCarpenterHem, pocketCarpenterSeam]",
-        "Деталь «opal.pocketCarpenterExtra»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [pocketCarpenterExtraHem, pocketCarpenterExtraSeam]",
-        "Деталь «opal.hammerLoop»: нет пути линии шва (seam) и контура (outline) — деталь пропущена, пути [hammerLoop, bottomInside, topInside, topFold1]",
-        "Основа «opal»: пары швов не выведены — таблица соответствия надсечек для этой основы не заполнена, поэтому порядок сборки по ней мы не утверждаем"
+        "Деталь «opal.pocketSlashShield»: точка «shieldStart» у поставщика не объявлена",
+        "Деталь «opal.pocketSlashShield»: точка «shieldEnd» у поставщика не объявлена",
+        "Деталь «opal.pocketSlashShield»: 5 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.pocketSlashShield»: долевая не задана — взята первая сторона контура",
+        "Деталь «opal.pocketBib»: точка «bpTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: точка «bpTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBib»: 5 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.pocketBack»: точка «bkpTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: точка «bkpTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketBack»: 6 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.pocketCarpenter»: точка «cpTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: точка «cpTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenter»: 5 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeTopRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeBottomRight» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeBottomLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: точка «cpeTopLeft» у поставщика не объявлена",
+        "Деталь «opal.pocketCarpenterExtra»: 4 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.hammerLoop»: линия шва у поставщика разомкнута — замкнули прямой стороной (120.8 мм)",
+        "Деталь «opal.hammerLoop»: точка «loopStart» у поставщика не объявлена",
+        "Деталь «opal.hammerLoop»: точка «loopEnd» у поставщика не объявлена",
+        "Деталь «opal.hammerLoop»: 8 кусков контура не входит ни в одно ребро — это края изделия: низ, срез, передний край",
+        "Деталь «opal.hammerLoop»: долевая не задана — взята первая сторона контура",
+        "Шов «opal:side-front»: ребро не найдено в контуре детали — opal:opal.front/side-front, opal:opal.back/side-back",
+        "Шов «opal:inseam»: ребро не найдено в контуре детали — opal:opal.front/inseam-front, opal:opal.back/inseam-back",
+        "Шов «opal:crotch»: ребро не найдено в контуре детали — opal:opal.front/crotch-front, opal:opal.back/crotch-back",
+        "Шов «opal:bib-front»: ребро не найдено в контуре детали — opal:opal.bib/bib-bottom, opal:opal.front/center-front",
+        "Шов «opal:waistband»: ребро не найдено в контуре детали — opal:opal.waistband/waistband-top, opal:opal.front/waist-front, opal:opal.back/waist-back",
+        "Шов «opal:pocket-slash»: ребро не найдено в контуре детали — opal:opal.pocketSlash/slash-mouth, opal:opal.front/slash-opening"
       ]
     }
   }

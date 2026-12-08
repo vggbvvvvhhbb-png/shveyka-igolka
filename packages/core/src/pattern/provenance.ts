@@ -44,6 +44,14 @@ export const ProvenanceSchema = z.object({
   status: z.enum(["corpus", "extrapolated", "composed"]),
   /** Строка для интерфейса и PDF: «Основа: FreeSewing Jaeger v4.10.2, MIT, мерки ваши». */
   attribution: z.string().min(1),
+  /**
+   * Где лежит инструкция дизайна.
+   *
+   * Ссылка нужна человеку: порядок сборки мы выводим из графа швов, но форму
+   * дизайна написал автор, и только он знает, как она собирается. Без ссылки
+   * выкройка выглядит самодостаточной, а это неправда.
+   */
+  instructionsUrl: z.string().nullable().optional(),
 });
 
 export type Provenance = z.infer<typeof ProvenanceSchema>;

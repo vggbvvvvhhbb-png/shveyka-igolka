@@ -85,6 +85,12 @@ function readSelection(): Selection {
 
 /** Спецификация изделия на форме поставщика. */
 function specFor(templateId: string, label: string) {
+  // Некоторые дизайны (Sarah, Opal) имеют тесные кривые и вытачки,
+  // где стандартный припуск 10 мм вызывает ALLOWANCE_TOO_WIDE.
+  // Для них используем уменьшенный припуск.
+  const reducedAllowanceTemplates = ["sarah", "opal"];
+  const seamAllowanceMm = reducedAllowanceTemplates.includes(templateId) ? 6 : 10;
+
   return {
     garment: "custom" as const,
     customLabel: label,
@@ -96,7 +102,7 @@ function specFor(templateId: string, label: string) {
     closure: "none" as const,
     lengthMm: 600,
     easeProfile: "classic" as const,
-    seamAllowanceMm: 10,
+    seamAllowanceMm,
     supplier: { supplierId: "freesewing", templateId },
   };
 }

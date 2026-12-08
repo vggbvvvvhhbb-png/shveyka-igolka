@@ -1,5 +1,7 @@
 import type { PatternFormat } from "@shveyka/core/pattern/format";
 import type { MockupPlan } from "@shveyka/core/mockup/contracts";
+import { planAssembly } from "@shveyka/core/mockup/assembly";
+import { assemblyStepsToProjectSteps } from "@shveyka/core/mockup/steps";
 import {
   A4,
   PAGE_MARGIN_MM,
@@ -46,6 +48,11 @@ export type MockupKit = {
 export async function buildMockupKit(input: MockupKitInput): Promise<MockupKit> {
   const format = input.format ?? "a4-butt";
   const attribution = input.provenance?.attribution;
+  const instructionsUrl = input.provenance?.instructionsUrl;
+  // Порядок сборки — из графа швов, один раз: и для инструкции в файле, и для
+  // протокола. Два расчёта дали бы два разных порядка в одном файле.
+  const assembly = planAssembly(input.pieces, input.seams);
+  const steps = assemblyStepsToProjectSteps(assembly.steps);
 
   const built = await buildPatternDocument({
     pieces: input.pieces,
@@ -54,10 +61,15 @@ export async function buildMockupKit(input: MockupKitInput): Promise<MockupKit> 
     fabricWidthMm: input.fabricWidthMm,
     calibration: false,
     ...(attribution ? { attribution } : {}),
+    ...(instructionsUrl ? { instructionsUrl } : {}),
+    // Инструкция по пошиву едет вместе с чертежом: отдельно она теряется, а
+    // порядок сборки без неё пришлось бы выводить заново.
+    ...(steps.length > 0 ? { steps } : {}),
   });
 
   const plan = buildMockupPlan({
     ...input,
+    assembly,
     print: {
       format,
       pages: built.pdf.getPageCount(),

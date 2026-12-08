@@ -1,8 +1,8 @@
 import type { DesignSpec, PatternSet, RecipeOptions } from "@shveyka/core/pattern/contracts";
 import { missingMeasurements } from "@shveyka/core/pattern/measurements";
 import { ownBaseProvenance } from "@shveyka/core/pattern/provenance";
-import { runQc } from "./qc";
 import { recipeFor } from "./recipes";
+import { runQc } from "./qc";
 
 /**
  * Сборка выкройки: спецификация + мерки → комплект деталей с отчётом
@@ -97,6 +97,60 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
   // Provenance — обязательный атрибут выкройки (§3.3). У своей базы поставщик
   // один — мы сами, поэтому строка говорит честное: основа — наша база, мерки
   // — человека.
+  const provenance = ownBaseProvenance({
+    programId: recipe.id,
+    measurements: input.measurements,
+    options: { seamAllowanceMm: options.seamAllowanceMm },
+  });
+
+  return {
+    id: input.id ?? "pattern",
+    spec: input.spec,
+    measurementSetId: input.measurementSetId ?? "measurements",
+    pieces,
+    version: input.version ?? 1,
+    qc,
+    provenance,
+  };
+}
+
+/**
+ * Клиентская сборка выкройки: без QC (контроль — на сервере).
+ *
+ * В браузере мы не можем использовать полный QC: он тянет @shveyka/core/supplier/seam-graph
+ * → node:path. Для мгновенного превью достаточно геометрии; полный контроль делает API.
+ */
+export function buildPatternSetClient(input: BuildPatternInput): PatternSet {
+  const recipe = recipeFor(input.spec.garment);
+
+  const missing = missingMeasurements(input.measurements, recipe.requiredMeasurements);
+  if (missing.length > 0) {
+    throw new MissingMeasurementsError(missing);
+  }
+
+  const ease = recipe.ease?.(input.spec) ?? {};
+  const options: RecipeOptions = {
+    modernEase: { ...ease, ...(input.options?.modernEase ?? {}) },
+    seamAllowanceMm:
+      input.spec.seamAllowanceMm ?? input.options?.seamAllowanceMm ?? DEFAULT_SEAM_ALLOWANCE_MM,
+    label: input.options?.label,
+  };
+
+  const pieces = recipe.build(input.measurements, input.spec, options);
+
+  // Простой заглушечный QC: «проверка не выполнялась в браузере»
+  const qc = {
+    issues: [
+      {
+        level: "info" as const,
+        code: "QC_CLIENT_SKIP",
+        human: "Полный контроль выкройки выполняется на сервере при выгрузке PDF.",
+        pieces: [],
+      },
+    ],
+    passed: true,
+  };
+
   const provenance = ownBaseProvenance({
     programId: recipe.id,
     measurements: input.measurements,

@@ -3,6 +3,7 @@ import type { PatternFormat } from "@shveyka/core/pattern/format";
 import { DEFAULT_PATTERN_FORMAT } from "@shveyka/core/pattern/format";
 import {
   PDFDocument,
+  PDFString,
   clip,
   closePath,
   degrees,
@@ -195,6 +196,14 @@ export type BuildPdfInput = {
    */
   attribution?: string;
   /**
+   * Ссылка на инструкцию дизайна.
+   *
+   * Печатается строкой под бейджем и делается кликабельной: порядок сборки
+   * мы выводим из графа швов, а форму написал автор дизайна, и человек должен
+   * иметь возможность дочитать его инструкцию.
+   */
+  instructionsUrl?: string;
+  /**
    * Рисовать ли калибровочный квадрат.
    *
    * По умолчанию — да, квадрат обязателен (гейт 12). Отключается только там,
@@ -246,7 +255,12 @@ export async function buildPatternDocument(input: BuildPdfInput): Promise<Patter
   // страницы с бейджем отрезали (гейт 26).
   if (input.attribution) {
     pdf.setSubject(input.attribution);
-    pdf.setKeywords([input.attribution, "выкройка", "provenance"]);
+    pdf.setKeywords([
+      input.attribution,
+      ...(input.instructionsUrl ? [input.instructionsUrl] : []),
+      "выкройка",
+      "provenance",
+    ]);
   }
 
   const pieces = input.mirror ? input.pieces.map(mirrorPiece) : input.pieces;
@@ -279,14 +293,32 @@ export async function buildPatternDocument(input: BuildPdfInput): Promise<Patter
   );
 
   // Схема сборки: как детали лежат на полотне.
-  drawMapPage(pdf, fonts, sheetPieces, sheet, input.title, format, input.attribution);
+  drawMapPage(
+    pdf,
+    fonts,
+    sheetPieces,
+    sheet,
+    input.title,
+    format,
+    input.attribution,
+    input.instructionsUrl
+  );
 
   let tilePages = 0;
   if (format === "a4-butt" || format === "a4-bleed") {
     const print = tilePrintFor(format);
     // Схема листов: человек печатает стопку и должен знать, какой лист к
     // какому примыкает. Без неё стопку не собрать.
-    drawSheetSchemePage(pdf, fonts, sheetPieces, sheet, input.title, print, input.attribution);
+    drawSheetSchemePage(
+      pdf,
+      fonts,
+      sheetPieces,
+      sheet,
+      input.title,
+      print,
+      input.attribution,
+      input.instructionsUrl
+    );
     tilePages = drawTiles(pdf, fonts, sheetPieces, sheet, print);
   } else if (format === "a0") {
     tilePages = drawA0(pdf, fonts, sheetPieces, sheet);
@@ -626,6 +658,78 @@ function tangentOn(segment: Segment, t: number): Point {
 }
 
 /**
+ * Бейдж происхождения: строка «Основа: …» и, если он назван, ссылка на
+ * инструкцию дизайна.
+ *
+ * Ссылка печатается строкой выше бейджа (ниже поля нельзя: край листа
+ * обрезается при печати) и делается кликабельной: человек открывает файл на
+ * телефоне или на столе, и ссылка должна работать.
+ */
+function drawAttributionBadge(
+  pdf: PDFDocument,
+  page: PDFPage,
+  fonts: PdfFonts,
+  attribution?: string,
+  instructionsUrl?: string
+): void {
+  const x = PAGE_MARGIN_MM * PT_PER_MM;
+  const y = PAGE_MARGIN_MM * PT_PER_MM;
+  if (attribution) {
+    page.drawText(attribution, {
+      x,
+      y,
+      size: 8,
+      font: fonts.regular,
+      color: COLOR_DIMENSION,
+    });
+  }
+  if (!instructionsUrl) return;
+  const label = `Инструкция дизайна: ${instructionsUrl}`;
+  const linkY = y + 3.6 * PT_PER_MM;
+  page.drawText(label, {
+    x,
+    y: linkY,
+    size: 8,
+    font: fonts.regular,
+    color: COLOR_DIMENSION,
+  });
+  addLinkAnnotation(
+    pdf,
+    page,
+    x,
+    linkY,
+    fonts.regular.widthOfTextAtSize(label, 8),
+    8 * PT_PER_MM,
+    instructionsUrl
+  );
+}
+
+/**
+ * Кликабельная ссылка: прямоугольник с действием «перейти по адресу».
+ *
+ * Строка в PDF — это просто текст: щёлкнуть по нему можно, но не всякий
+ * просмотрщик это сделает. Настоящая ссылка работает везде.
+ */
+function addLinkAnnotation(
+  pdf: PDFDocument,
+  page: PDFPage,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  url: string
+): void {
+  const annotation = pdf.context.obj({
+    Type: "Annot",
+    Subtype: "Link",
+    Rect: [x, y, x + width, y + height],
+    Border: [0, 0, 0],
+    A: { Type: "Action", S: "URI", URI: PDFString.of(url) },
+  });
+  page.node.addAnnot(pdf.context.register(annotation));
+}
+
+/**
  * Схема сборки: все детали на полотне, уменьшенные до одной страницы.
  *
  * Это карта раскроя: видно, сколько ткани уйдёт и как детали лягут.
@@ -637,7 +741,8 @@ function drawMapPage(
   sheet: Sheet,
   title?: string,
   format?: PatternFormat,
-  attribution?: string
+  attribution?: string,
+  instructionsUrl?: string
 ): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
   const scale = Math.min(
@@ -719,15 +824,7 @@ function drawMapPage(
 
   // Бейдж происхождения: на чём построена выкройка (гейт 26). Строка внизу
   // страницы — она не мешает чертежу и остаётся вместе с выкройкой.
-  if (attribution) {
-    page.drawText(attribution, {
-      x: PAGE_MARGIN_MM * PT_PER_MM,
-      y: PAGE_MARGIN_MM * PT_PER_MM,
-      size: 8,
-      font: fonts.regular,
-      color: COLOR_DIMENSION,
-    });
-  }
+  drawAttributionBadge(pdf, page, fonts, attribution, instructionsUrl);
 }
 
 /**
@@ -746,7 +843,8 @@ function drawSheetSchemePage(
   sheet: Sheet,
   title?: string,
   print: TilePrint = tilePrintFor("a4-butt"),
-  attribution?: string
+  attribution?: string,
+  instructionsUrl?: string
 ): void {
   const page = pdf.addPage([A4.w * PT_PER_MM, A4.h * PT_PER_MM]);
   const grid = tileGrid(sheet.width, sheet.height, print.spec);
@@ -856,15 +954,7 @@ function drawSheetSchemePage(
 
   // Бейдж происхождения — на странице, которая остаётся вместе со стопкой
   // листов (гейт 26).
-  if (attribution) {
-    page.drawText(attribution, {
-      x: PAGE_MARGIN_MM * PT_PER_MM,
-      y: PAGE_MARGIN_MM * PT_PER_MM,
-      size: 8,
-      font: fonts.regular,
-      color: COLOR_DIMENSION,
-    });
-  }
+  drawAttributionBadge(pdf, page, fonts, attribution, instructionsUrl);
 }
 
 /** Что печатать дальше — короткое пояснение под схемой раскроя. */

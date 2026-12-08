@@ -66,7 +66,7 @@ export async function POST(request: Request) {
   const allowCrosswise = payload.allowCrosswise === true;
 
   try {
-    const pattern = buildPatternSet({ spec: spec.data, measurements, id: "studio" });
+    const pattern = await buildPatternSet({ spec: spec.data, measurements, id: "studio" });
     const layout = nestPieces(pattern.pieces, { fabricWidthMm, gapMm, allowCrosswise });
 
     const comparison = compareLayoutWithCutting({

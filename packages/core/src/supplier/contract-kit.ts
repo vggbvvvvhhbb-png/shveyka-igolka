@@ -1,4 +1,4 @@
-import type { PatternPiece, Point, Segment } from "../pattern/contracts";
+import type { PatternPiece, Point } from "../pattern/contracts";
 import type {
   GeometryBundle,
   MappedMeasurements,
@@ -7,6 +7,16 @@ import type {
 } from "./contract";
 import type { BranchMap } from "./branch-map";
 import { declaredBranchAt } from "./branch-map";
+import {
+  checkSeamGraph,
+  edgeLength,
+  edgePoints,
+  pointDistance,
+  pointOnEdge,
+  segmentPoints,
+} from "./seam-graph";
+
+export { edgeLength, edgePoints };
 
 /**
  * Contract Test Kit — единый набор проверок для любого поставщика (§2.4).
@@ -110,98 +120,22 @@ export type ContractCase = {
 // ============================================================================
 
 /**
- * Точки отрезка.
+ * Геометрия рёбер — в `supplier/seam-graph.ts`.
  *
- * Кривую Безье мы разбиваем набором точек: для проверок набора нужна длина и
- * положение точки по дуге, а не точная кривая. Длина считается по ломаной с
- * достаточной плотностью, чтобы ошибка была заведомо меньше допусков набора.
+ * Помощники переехали туда вместе с проверками графа: пока длина ребра и
+ * проверка парности жили в разных местах, они со временем разошлись (одна
+ * считала по своему допуску, другая — по своему), и пара швов оказывалась
+ * «сходящейся» в одном отчёте и «расходящейся» в другом. Теперь геометрия и
+ * проверка живут вместе.
  */
-function segmentPoints(segment: Segment): Point[] {
-  if (segment.kind === "line") return [segment.a, segment.b];
-  if (segment.kind === "bezier") {
-    const steps = 24;
-    const out: Point[] = [];
-    for (let i = 0; i <= steps; i++) {
-      const t = i / steps;
-      const u = 1 - t;
-      out.push({
-        x:
-          u * u * u * segment.a.x +
-          3 * u * u * t * segment.c1.x +
-          3 * u * t * t * segment.c2.x +
-          t * t * t * segment.b.x,
-        y:
-          u * u * u * segment.a.y +
-          3 * u * u * t * segment.c1.y +
-          3 * u * t * t * segment.c2.y +
-          t * t * t * segment.b.y,
-      });
-    }
-    return out;
-  }
-  // Дуга: шаг в 2°.
-  const steps = Math.max(8, Math.ceil((Math.abs(segment.to - segment.from) / Math.PI) * 90));
-  const out: Point[] = [];
-  for (let i = 0; i <= steps; i++) {
-    const angle = segment.from + ((segment.to - segment.from) * i) / steps;
-    out.push({
-      x: segment.center.x + segment.r * Math.cos(angle),
-      y: segment.center.y + segment.r * Math.sin(angle),
-    });
-  }
-  return out;
-}
 
+/** Расстояние между точками. */
 function distance(a: Point, b: Point): number {
-  return Math.hypot(a.x - b.x, a.y - b.y);
-}
-
-/** Длина ломаной по точкам. */
-function polylineLength(points: Point[]): number {
-  let total = 0;
-  for (let i = 1; i < points.length; i++) total += distance(points[i - 1], points[i]);
-  return total;
-}
-
-/** Точки ребра детали по имени. */
-export function edgePoints(piece: PatternPiece, edge: string): Point[] {
-  const points: Point[] = [];
-  for (const segment of piece.outline) {
-    if (segment.name !== edge) continue;
-    const seg = segmentPoints(segment);
-    if (points.length === 0) points.push(...seg);
-    else points.push(...seg.slice(1));
-  }
-  return points;
-}
-
-/** Длина ребра детали, миллиметры. */
-export function edgeLength(piece: PatternPiece, edge: string): number {
-  return polylineLength(edgePoints(piece, edge));
+  return pointDistance(a, b);
 }
 
 /** Точка на ребре по доле длины дуги (инвариант «надсечки по дуге»). */
-export function pointOnEdge(piece: PatternPiece, edge: string, t: number): Point | null {
-  const points = edgePoints(piece, edge);
-  if (points.length < 2) return null;
-  const total = polylineLength(points);
-  if (total <= 0) return points[0];
-  const target = total * Math.min(Math.max(t, 0), 1);
-  let walked = 0;
-  for (let i = 1; i < points.length; i++) {
-    const step = distance(points[i - 1], points[i]);
-    if (walked + step >= target) {
-      const rest = target - walked;
-      const ratio = step === 0 ? 0 : rest / step;
-      return {
-        x: points[i - 1].x + (points[i].x - points[i - 1].x) * ratio,
-        y: points[i - 1].y + (points[i].y - points[i - 1].y) * ratio,
-      };
-    }
-    walked += step;
-  }
-  return points[points.length - 1];
-}
+export { pointOnEdge };
 
 /** Разность контура: насколько он не замкнут. */
 export function contourGap(piece: PatternPiece): number {
@@ -300,146 +234,65 @@ const ct1: ContractCase = {
   },
 };
 
-/** CT-2: парные длины швов в допуске с заявленной прибавкой. */
+/**
+ * CT-2: парные длины швов в допуске с заявленной прибавкой.
+ *
+ * Проверка живёт в `supplier/seam-graph.ts` — там же, где её считает
+ * контролёр выкройки. Две реализации разошлись бы: набор контраста и отчёт
+ * о выкройке должны говорить об одном и том же шве одно и то же.
+ */
 const ct2: ContractCase = {
   id: "CT-2",
   title: "Парные длины швов",
   catches: "Тихо сшитые не те рёбра; ловушка «declaredEase = |L₁−L₂|»",
   status: "implemented",
   run(_adapter, fixture, bundle) {
-    const violations: ContractViolation[] = [];
-    if (bundle.seams.length === 0) {
-      // Проверять нечего: пустой граф швов даёт «успех» без проверки, а это
-      // ровно тот случай, когда тест ничего не проверяет (§2.4).
-      return [
-        {
-          code: "CT-2",
-          kind: "unverifiable",
-          detail: "Интерфейсов швов нет — парность швов не проверяется",
-        },
-      ];
-    }
-    for (const seam of bundle.seams) {
-      const pieceA = bundle.pieces.find((p) => p.id === seam.edgeA.piece);
-      const pieceB = bundle.pieces.find((p) => p.id === seam.edgeB.piece);
-      if (!pieceA || !pieceB) {
-        violations.push({
-          code: "CT-2",
-          kind: "fail",
-          detail: `Шов ${seam.edgeA.piece}/${seam.edgeA.edge} ↔ ${seam.edgeB.piece}/${seam.edgeB.edge}: деталь не найдена`,
-        });
-        continue;
-      }
-      const lengthA = edgeLength(pieceA, seam.edgeA.edge);
-      const lengthB = edgeLength(pieceB, seam.edgeB.edge);
-      if (lengthA === 0 || lengthB === 0) {
-        violations.push({
-          code: "CT-2",
-          kind: "fail",
-          detail: `Шов ${seam.edgeA.edge} ↔ ${seam.edgeB.edge}: ребро не найдено в контуре`,
-        });
-        continue;
-      }
-      if (!seam.declaredEaseSource) {
-        violations.push({
-          code: "CT-2",
-          kind: "unverifiable",
-          detail:
-            `Шов ${seam.edgeA.edge} ↔ ${seam.edgeB.edge}: нет источника заявленной прибавки — ` +
-            "проверка парности не может считаться пройденной",
-        });
-        continue;
-      }
-      const diff = Math.abs(lengthA - lengthB) - seam.declaredEaseMm;
-      if (diff > 2) {
-        violations.push({
-          code: "CT-2",
-          kind: "fail",
-          detail:
-            `Шов ${seam.edgeA.edge} (${lengthA.toFixed(1)} мм) ↔ ${seam.edgeB.edge} (${lengthB.toFixed(1)} мм): ` +
-            `расхождение ${diff.toFixed(1)} мм больше допуска 2 мм`,
-        });
-      }
-    }
     void fixture;
-    return violations;
+    return seamViolations("CT-2", bundle, "parity");
   },
 };
 
-/** CT-3: надсечки по длине дуги, пары сходятся. */
+/**
+ * CT-3: надсечки по длине дуги, пары сходятся.
+ *
+ * Считается тем же механизмом, что и CT-2: разведённая надсечка и
+ * несходящиеся швы — это две стороны одного графа.
+ */
 const ct3: ContractCase = {
   id: "CT-3",
   title: "Надсечки по длине дуги",
   catches: "Уехавшие надсечки после offset; несовпадающие пары",
   status: "implemented",
   run(_adapter, fixture, bundle) {
-    const violations: ContractViolation[] = [];
-    if (bundle.seams.length === 0) {
-      return [
-        {
-          code: "CT-3",
-          kind: "unverifiable",
-          detail: "Интерфейсов швов нет — совпадение надсечек не проверяется",
-        },
-      ];
-    }
-    for (const seam of bundle.seams) {
-      const pieceA = bundle.pieces.find((p) => p.id === seam.edgeA.piece);
-      const pieceB = bundle.pieces.find((p) => p.id === seam.edgeB.piece);
-      if (!pieceA || !pieceB) continue;
-      if (!seam.correspondenceSource) {
-        // Соответствия точек шва нет: сверять нечего, а «успех» был бы
-        // vacuous — проверка, которая не может провалиться (§2.4).
-        violations.push({
-          code: "CT-3",
-          kind: "unverifiable",
-          detail:
-            `Шов ${seam.edgeA.edge} ↔ ${seam.edgeB.edge}: нет источника соответствия точек — ` +
-            "совпадение надсечек не проверяется",
-        });
-        continue;
-      }
-      const notchesA = pieceA.notches.filter((n) => n.edge === seam.edgeA.edge);
-      const notchesB = pieceB.notches.filter((n) => n.edge === seam.edgeB.edge);
-      if (notchesA.length === 0 && notchesB.length === 0) continue;
-      if (notchesA.length === 0 || notchesB.length === 0) {
-        violations.push({
-          code: "CT-3",
-          kind: "fail",
-          detail:
-            `Шов ${seam.edgeA.edge} ↔ ${seam.edgeB.edge}: надсечки есть только с одной стороны ` +
-            `(${notchesA.length} и ${notchesB.length})`,
-        });
-        continue;
-      }
-      const lengthA = edgeLength(pieceA, seam.edgeA.edge);
-      const lengthB = edgeLength(pieceB, seam.edgeB.edge);
-      for (const notchA of notchesA) {
-        const partner = notchesB.find((n) => n.pair === notchA.pair);
-        if (!partner) {
-          violations.push({
-            code: "CT-3",
-            kind: "fail",
-            detail: `Надсечка пары «${notchA.pair}» есть на ${seam.edgeA.edge}, но нет на ${seam.edgeB.edge}`,
-          });
-          continue;
-        }
-        const shift = Math.abs(notchA.t * lengthA - partner.t * lengthB);
-        if (shift > 0.5) {
-          violations.push({
-            code: "CT-3",
-            kind: "fail",
-            detail:
-              `Пара «${notchA.pair}»: расхождение по дуге ${shift.toFixed(2)} мм ` +
-              `(допуск 0.5 мм) — надсечки не совпадают`,
-          });
-        }
-      }
-    }
     void fixture;
-    return violations;
+    return seamViolations("CT-3", bundle, "notches");
   },
 };
+
+/**
+ * Замечания графа швов — в формате набора контраста.
+ *
+ * Проверка, у которой нет ненулевой способности провалиться, в набор не
+ * годится: нарушение превращается в «успех» (дефект A1 из отчёта).
+ */
+function seamViolations(
+  code: string,
+  bundle: GeometryBundle,
+  check: "parity" | "notches"
+): ContractViolation[] {
+  const findings = checkSeamGraph(bundle.pieces, bundle.seams).filter(
+    (finding) => finding.check === check || finding.code === "SEAM_GRAPH_EMPTY"
+  );
+  const violations: ContractViolation[] = [];
+  for (const finding of findings) {
+    violations.push({
+      code,
+      kind: finding.kind === "fail" ? "fail" : "unverifiable",
+      detail: finding.human,
+    });
+  }
+  return violations;
+}
 
 /** CT-4: долевая, «резать 2», «по сгибу» — явны. */
 const ct4: ContractCase = {
