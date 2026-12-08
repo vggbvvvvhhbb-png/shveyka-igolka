@@ -1,5 +1,7 @@
 import { z } from "zod";
 import { extractJson } from "@shveyka/core";
+import { detectGarmentClass, garmentClassLabel } from "@shveyka/core/pattern/garmentClass";
+import type { GarmentClassId } from "@shveyka/core/pattern/garmentClass";
 import { chat, modelChain, type ChatTurn } from "@shveyka/core/ai/llm";
 import { dedupeSources, exaSearch } from "@shveyka/core/ai/exa";
 import type { Source } from "@shveyka/core/ai/source";
@@ -57,6 +59,25 @@ export const RESEARCHER_AGENT = "Исследователь";
 
 /** Сколько источников уходит в промпт и в программу. */
 export const MAX_SOURCES = 5;
+
+/**
+ * Сколько раз модель повторяет план, прежде чем конвейер сдаётся.
+ *
+ * Три — потому что дальше крутить бессмысленно: если модель три раза не
+ * поняла требование, человек должен получить честное «не получилось», а не
+ * бесконечный цикл. Первый ответ не считается повтором: повторов три.
+ */
+export const MAX_PLAN_REPAIRS = 3;
+
+/**
+ * Предел длины ответа модели с планом, токены.
+ *
+ * План изделия — это JSON на несколько деталей, и на две тысячи токенов он
+ * не помещался: ответ обрывался, объект JSON не закрывался, и человек
+ * получал «в ответе нет объекта JSON». Четыре тысячи — с запасом на
+ * шесть-восемь деталей.
+ */
+export const PLAN_MAX_TOKENS = 4000;
 
 /** Сколько результатов берём из одного поискового запроса. */
 const RESULTS_PER_QUERY = 3;
@@ -137,7 +158,7 @@ async function defaultAnalyze(messages: ChatTurn[]): Promise<string> {
     models: modelChain("reason"),
     modelKind: "reason",
     temperature: 0.2,
-    maxTokens: 2000,
+    maxTokens: PLAN_MAX_TOKENS,
     provider: "red-thread",
   });
   return result.text;
@@ -186,7 +207,12 @@ function issueText(issue: z.ZodIssue): string {
 function parsePlan(text: string): { plan: DraftingPlan | null; problems: string[] } {
   const raw = extractJson(text);
   if (raw === null) {
-    return { plan: null, problems: ["в ответе нет объекта JSON"] };
+    // Обрыв и «объекта нет» — разные поломки, и чинить их по-разному:
+    // обрыв лечится коротким ответом, отсутствие объекта — форматом.
+    return {
+      plan: null,
+      problems: [looksCutOff(text) ? "ответ оборвался на середине" : "в ответе нет объекта JSON"],
+    };
   }
   const parsed = DraftingPlanSchema.safeParse(raw);
   if (parsed.success) {
@@ -197,6 +223,17 @@ function parsePlan(text: string): { plan: DraftingPlan | null; problems: string[
     return path ? `${path}: ${issueText(issue)}` : issueText(issue);
   });
   return { plan: null, problems };
+}
+
+/**
+ * Похоже ли, что ответ оборвался.
+ *
+ * Обрыв — обычное дело при длинном JSON: модель исчерпала лимит токенов, и
+ * объект не закрылся. Такой ответ разбирать бесполезно, и повторять надо с
+ * другим требованием: ответить короче.
+ */
+export function looksCutOff(text: string): boolean {
+  return text.includes("{") && !text.includes("}");
 }
 
 /** Замечания компилятора — коротким списком для модели и для человека. */
@@ -213,11 +250,20 @@ function issueList(issues: CompileIssue[]): string[] {
  * Изделие всегда «по замыслу»: у него нет рецепта в каталоге, и строит его
  * программа. Остальные поля — разумные значения по умолчанию; то, что человек
  * назвал сам, накладывается поверх.
+ *
+ * `garmentClass` — класс, который человек назвал в замысле. По нему
+ * контролёр проверяет, что построенное изделие того класса, о котором
+ * просили: без него подмена класса не видна.
  */
-export function buildRedThreadSpec(input: RedThreadInput, label: string): DesignSpec {
+export function buildRedThreadSpec(
+  input: RedThreadInput,
+  label: string,
+  garmentClass?: GarmentClassId
+): DesignSpec {
   const base: DesignSpec = {
     garment: "custom",
     customLabel: label,
+    ...(garmentClass ? { garmentClass } : {}),
     silhouette: "straight",
     waistFinish: "none",
     dartPlacement: "none",
@@ -373,16 +419,31 @@ export async function runRedThread(
     },
   });
 
-  const messages = buildRedThreadMessages({ intent, measurements, sources, citations });
+  // Класс изделия по замыслу: человек назвал «юбку-карандаш» — значит, класс
+  // «юбка-карандаш». Дальше этот класс живёт в промпте, в плане и в
+  // спецификации, и контролёр сверяет с ним то, что реально построено.
+  const requestedClass = detectGarmentClass(intent);
+
+  const messages = buildRedThreadMessages({
+    intent,
+    measurements,
+    sources,
+    citations,
+    garmentClass: requestedClass,
+  });
 
   // ── Шаг 4: разбор ответа ────────────────────────────────────────────────
   let lastAnswer = "";
   let problems: string[] = [];
   let plan: DraftingPlan | null = null;
 
-  for (let attempt = 0; attempt < 2 && !plan; attempt += 1) {
+  for (let attempt = 0; attempt <= MAX_PLAN_REPAIRS && !plan; attempt += 1) {
     const request =
-      attempt === 0 ? messages : buildRedThreadRepairMessages(messages, problems, lastAnswer);
+      attempt === 0
+        ? messages
+        : buildRedThreadRepairMessages(messages, problems, lastAnswer, {
+            short: looksCutOff(lastAnswer),
+          });
     let answer: string;
     try {
       answer = await analyze(request);
@@ -398,7 +459,24 @@ export async function runRedThread(
   }
 
   if (!plan) {
-    const failure = `Не удалось получить план построения: ${problems.join("; ")}`;
+    // Подробности разбора — в журнал сервера: человеку они ничего не
+    // говорят, а «в ответе нет объекта JSON» — не объяснение, а деталь
+    // реализации.
+    console.warn("[red-thread] план построения не разобран", { problems });
+    emit({ t: "error", message: "Ответ модели не подошёл: план построения не собран." });
+    const failure =
+      "Не получилось собрать план построения. " +
+      "Опишите изделие подробнее: какие детали нужны и какой силуэт.";
+    return { pattern: null, plan: null, program: null, trace, failure };
+  }
+
+  // Класс не подменяется: если модель объявила другое изделие, конвейер
+  // отказывает до построения. Строить чужое изделие и отдавать его как
+  // заказанное — значит обмануть человека.
+  if (requestedClass && plan.garmentClass && plan.garmentClass !== requestedClass) {
+    const failure =
+      `Вы просили «${garmentClassLabel(requestedClass)}», а план получился для другого изделия — ` +
+      `«${garmentClassLabel(plan.garmentClass)}». Подменять класс нельзя: уточните замысел.`;
     emit({ t: "error", message: failure });
     return { pattern: null, plan: null, program: null, trace, failure };
   }
@@ -456,7 +534,11 @@ export async function runRedThread(
   }
 
   if (!program) {
-    const failure = `Не удалось посчитать выкройку: ${issueList(compileIssues).join("; ")}`;
+    // Подробности компилятора — в журнал сервера.
+    console.warn("[red-thread] компиляция не сошлась", { issues: compileIssues });
+    // Человеку показываем, что именно не сошлось: замечания компилятора
+    // actionable — по ним видно, какую долю или какую мерку поправить.
+    const failure = `Не получилось посчитать выкройку: ${issueList(compileIssues).join("; ")}`;
     emit({ t: "error", message: failure });
     return { pattern: null, plan, program: null, trace, failure };
   }
@@ -464,10 +546,14 @@ export async function runRedThread(
   // ── Шаг 6: построение ───────────────────────────────────────────────────
   let spec: DesignSpec;
   try {
-    spec = DesignSpecSchema.parse(buildRedThreadSpec(input, plan.garmentLabel));
+    spec = DesignSpecSchema.parse(
+      buildRedThreadSpec(input, plan.garmentLabel, requestedClass ?? undefined)
+    );
   } catch (err) {
     const reason = err instanceof Error ? err.message : "Параметры изделия не проходят проверку.";
-    const failure = `Не удалось собрать спецификацию изделия: ${reason}`;
+    console.warn("[red-thread] спецификация изделия не прошла проверку", { reason });
+    const failure =
+      "Не получилось собрать параметры изделия. Опишите замысел подробнее или поправьте его в форме.";
     emit({ t: "error", message: failure });
     return { pattern: null, plan, program, trace, failure };
   }

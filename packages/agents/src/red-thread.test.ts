@@ -207,3 +207,96 @@ describe("красная нить: от замысла к выкройке", () 
     ).rejects.toThrow("Ключ LLM-провайдера не настроен");
   });
 });
+
+describe("красная нить: класс не подменяется", () => {
+  /** Замысел с названным классом: юбка-карандаш. */
+  const pencilIntent = "Хочу юбку-карандаш из плотной ткани";
+
+  it("отказывает, когда модель объявила другое изделие", async () => {
+    const wrongClass = { ...VALID_PLAN, garmentClass: "elastic-skirt" };
+    const result = await run(
+      { analyze: async () => answerWithPlan(wrongClass) },
+      { intent: pencilIntent }
+    );
+
+    expect(result.pattern).toBeNull();
+    expect(result.program).toBeNull();
+    expect(result.failure).toContain("Юбка-карандаш");
+    expect(result.failure).toContain("Подменять класс нельзя");
+  });
+
+  it("план того же класса принимается", async () => {
+    const sameClass = { ...VALID_PLAN, garmentClass: "pencil-skirt" };
+    const result = await run(
+      { analyze: async () => answerWithPlan(sameClass) },
+      { intent: pencilIntent }
+    );
+
+    expect(result.failure).toBeNull();
+    expect(result.pattern).not.toBeNull();
+    // Класс доезжает до спецификации: по нему контролёр проверяет детали.
+    expect(result.pattern?.spec.garmentClass).toBe("pencil-skirt");
+  });
+
+  it("называет класс в промпте, чтобы модель объявила его сама", async () => {
+    const requests: ChatTurn[][] = [];
+    const result = await run(
+      {
+        analyze: async (messages: ChatTurn[]) => {
+          requests.push(messages);
+          return answerWithPlan();
+        },
+      },
+      { intent: pencilIntent }
+    );
+
+    expect(requests[0].length).toBeGreaterThan(1);
+    const user = requests[0][requests[0].length - 1];
+    expect(user.content).toContain("Класс изделия");
+    expect(user.content).toContain("Юбка-карандаш");
+    expect(result.failure).toBeNull();
+  });
+});
+
+describe("красная нить: честная неудача вместо технической ошибки", () => {
+  it("человеку не показывают внутренности разбора", async () => {
+    const result = await run({ analyze: async () => "не знаю, как это сделать" });
+
+    expect(result.failure).not.toBeNull();
+    expect(result.failure).not.toContain("JSON");
+    expect(result.failure).toContain("Опишите изделие подробнее");
+  });
+
+  it("план повторяют не больше трёх раз", async () => {
+    let calls = 0;
+    const result = await run({
+      analyze: async () => {
+        calls += 1;
+        return "простите, JSON забыл";
+      },
+    });
+
+    // Первый ответ и три повтора — четыре обращения к модели.
+    expect(calls).toBe(4);
+    expect(result.failure).not.toBeNull();
+  });
+
+  it("при обрыве ответа просим ответить короче", async () => {
+    const requests: ChatTurn[][] = [];
+    let call = 0;
+    const result = await run({
+      analyze: async (messages: ChatTurn[]) => {
+        requests.push(messages);
+        call += 1;
+        // Первый ответ — оборванный JSON.
+        return call === 1 ? '{"garmentLabel": "Юбка", "parts": [' : answerWithPlan();
+      },
+    });
+
+    expect(requests.length).toBe(2);
+    const last = requests[1][requests[1].length - 1];
+    expect(last.content).toContain("оборвался");
+    expect(last.content).toContain("короче");
+    expect(result.failure).toBeNull();
+  });
+});

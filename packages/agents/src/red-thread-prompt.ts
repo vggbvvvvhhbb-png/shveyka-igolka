@@ -2,6 +2,7 @@ import type { ChatTurn } from "@shveyka/core/ai/llm";
 import type { Source } from "@shveyka/core/ai/source";
 import { PRESETS, STANDARD_SEAM_ALLOWANCES } from "@shveyka/core/pattern/archetypes";
 import { citationLine, type BookCitation } from "@shveyka/core/pattern/bookSearch";
+import { garmentClassLabel, type GarmentClassId } from "@shveyka/core/pattern/garmentClass";
 import { MEASUREMENT_KEYS, MEASUREMENT_LABELS } from "@shveyka/core/pattern/measurements";
 import { archetypeCatalog } from "@shveyka/core/pattern/program";
 
@@ -42,6 +43,7 @@ export const RED_THREAD_SYSTEM_PROMPT = [
   "{",
   '  "garmentLabel": "Юбка-миди с оборками",',
   '  "intent": "замысел человека своими словами",',
+  '  "garmentClass": "pencil-skirt",',
   '  "blueprintId": "skirt-flare",',
   '  "parts": [',
   "    {",
@@ -84,6 +86,13 @@ export type RedThreadPromptInput = {
   sources: Source[];
   /** Выдержки из книг: нашёл агент-«Учитель», у каждой — номер страницы. */
   citations?: BookCitation[];
+  /**
+   * Класс изделия, который человек назвал.
+   *
+   * Класс передаётся модели, чтобы она назвала его же в плане: расхождение
+   * между замыслом и планом конвейер замечает и отказывает до построения.
+   */
+  garmentClass?: GarmentClassId | null;
 };
 
 /** Профили свободы: имена и слоты, которые можно назвать в правиле. */
@@ -138,6 +147,19 @@ export function buildRedThreadMessages(input: RedThreadPromptInput): ChatTurn[] 
 
   lines.push(`Замысел человека: ${input.intent}`);
   lines.push("");
+
+  const requestedClass = input.garmentClass ?? null;
+  if (requestedClass) {
+    lines.push(
+      `Класс изделия, который назвал человек: «${garmentClassLabel(requestedClass)}». ` +
+        `В поле garmentClass плана укажи ровно этот класс.`
+    );
+    lines.push(
+      "Подменять класс нельзя: если собрать изделие этого класса из архетипов нельзя, " +
+        "не бери архетипы от другого изделия — напиши это в notes."
+    );
+    lines.push("");
+  }
 
   lines.push("Мерки человека (в миллиметрах):");
   const measurementEntries = Object.entries(input.measurements);
@@ -225,14 +247,18 @@ export function buildRedThreadMessages(input: RedThreadPromptInput): ChatTurn[] 
 /**
  * Повторный запрос: тот же промпт плюс то, что не сошлось.
  *
- * Один повтор — не два: если модель не поняла требование и после
- * подсказки, дальше крутить бессмысленно, и человек должен получить честное
+ * Повторов не больше трёх: если модель и после подсказки не поняла
+ * требование, дальше крутить бессмысленно, и человек должен получить честное
  * «не получилось», а не бесконечный цикл.
+ *
+ * `short` — требование ответить короче: оно нужно, когда прошлый ответ
+ * оборвался, и разбирать его снова бесполезно.
  */
 export function buildRedThreadRepairMessages(
   messages: ChatTurn[],
   problems: string[],
-  lastAnswer: string
+  lastAnswer: string,
+  options?: { short?: boolean }
 ): ChatTurn[] {
   const lines: string[] = [];
   lines.push("Ответ не подошёл. Что именно не так:");
@@ -240,7 +266,14 @@ export function buildRedThreadRepairMessages(
     lines.push(`- ${problem}`);
   }
   lines.push("");
-  lines.push("Исправь план и ответь снова строго тем же JSON, без пояснений вокруг.");
+  if (options?.short) {
+    lines.push(
+      "Прошлый ответ оборвался на середине. Ответь короче: без поля notes и без лишних деталей, " +
+        "но с теми же деталями изделия, что нужны человеку."
+    );
+  } else {
+    lines.push("Исправь план и ответь снова строго тем же JSON, без пояснений вокруг.");
+  }
 
   return [
     ...messages,
