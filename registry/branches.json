@@ -515,6 +515,56 @@
     },
     {
       "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "chest",
+      "referenceValueMm": 900,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "referenceValueMm": 780,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 2.508831,
+      "medianStepResponseMm": 0.505,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": [
+        {
+          "atValueMm": 778,
+          "responseMm": 87.723157,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 787,
+          "responseMm": 70.158445,
+          "topologyChanged": false
+        }
+      ]
+    },
+    {
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "hips",
+      "referenceValueMm": 960,
+      "stepMm": 1,
+      "rangeMm": 30,
+      "lipschitzL": 0,
+      "medianStepResponseMm": 0,
+      "piecesCount": 3,
+      "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
+      "jumps": []
+    },
+    {
+      "supplier": "freesewing@4.10.2",
       "templateId": "opal",
       "measurement": "chest",
       "referenceValueMm": 900,
@@ -702,6 +752,26 @@
       "atValueMm": 922,
       "jumpMm": 1.576783,
       "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.28 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "penelope:waist@778",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 778,
+      "jumpMm": 87.723157,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.505 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "penelope:waist@787",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 787,
+      "jumpMm": 70.158445,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.505 мм).",
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     }
   ]
