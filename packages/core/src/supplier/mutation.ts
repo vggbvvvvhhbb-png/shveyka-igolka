@@ -25,88 +25,51 @@ import { edgeLength, seamSideLength } from "./seam-graph";
  *   контролёр, который ругается на верную выкройку, непригоден.
  */
 
-/** Уровень замечания контролёра. */
 export type MutationLevel = "error" | "warn" | "info";
 
-/** Замечание контролёра в том виде, в каком его видит стенд. */
 export type MutationIssue = {
   level: MutationLevel;
   code: string;
   human: string;
 };
 
-/** Что мутация имитирует. */
 export type MutationKind = "violation" | "unverifiable" | "graph" | "control";
 
-/** Ожидаемый исход мутации. */
-export type MutationExpectation =
-  /** Ошибка: поломка обязана быть поймана. */
-  | "error"
-  /** Отметка: проверки не было, и это обязано быть сказано. */
-  | "flagged"
-  /** Тишина: ложное срабатывание недопустимо. */
-  | "clean";
+export type MutationExpectation = "error" | "flagged" | "clean";
 
-/** Комплект, который ломает стенд. */
 export type MutationState = {
   pieces: PatternPiece[];
   seams: SeamInterface[];
 };
 
-/** Один случай стенда. */
 export type MutationCase = {
-  /** Короткое имя случая. */
   id: string;
-  /** Что делает мутация — по-русски, для отчёта. */
   what: string;
-  /** Что мутация имитирует. */
   kind: MutationKind;
-  /** Ожидаемый исход. */
   expect: MutationExpectation;
-  /** Код замечания, которого ждём; `null` — код не важен. */
   expectCode: string | null;
-  /** Применить мутацию к комплекту. */
   apply: (state: MutationState) => void;
 };
 
-/** Итог одного случая. */
 export type MutationVerdict =
-  /** Ожидаемое замечание есть. */
   | "detected"
-  /** Поломка поймана, но другим кодом. */
   | "wrong-code"
-  /** Ошибка не поймана, но отмечена. */
   | "flagged"
-  /** Не отмечено вовсе. */
   | "silent"
-  /** Сработало там, где не должно было. */
   | "false-positive"
-  /** Контрольный случай: ложного срабатывания нет. */
   | "clean";
 
-/** Результат разбора одного случая. */
 export type MutationResult = {
-  /** Случай. */
   case: MutationCase;
-  /** Что вышло. */
   verdict: MutationVerdict;
-  /** Совпал ли код замечания с ожидаемым. */
   rightCode: boolean;
-  /** Что сказал контролёр. */
   observed: MutationIssue[];
 };
 
-/**
- * Копия комплекта.
- *
- * Мутация не должна трогать исходную выкройку: иначе следующий случай
- * пойдёт по уже испорченной, и числа будут правдой лишь для первого.
- */
 export function cloneState(state: MutationState): MutationState {
   return structuredClone(state);
 }
 
-/** Опорные точки контура детали — по ним считается центр масштабирования. */
 function outlineAnchors(piece: PatternPiece): Point[] {
   const points: Point[] = [];
   for (const segment of piece.outline) {
@@ -117,7 +80,6 @@ function outlineAnchors(piece: PatternPiece): Point[] {
   return points;
 }
 
-/** Центр детали: среднее по опорным точкам контура. */
 export function pieceCenter(piece: PatternPiece): Point {
   const points = outlineAnchors(piece);
   if (points.length === 0) return { x: 0, y: 0 };
@@ -130,7 +92,6 @@ export function pieceCenter(piece: PatternPiece): Point {
   return { x: x / points.length, y: y / points.length };
 }
 
-/** Сегмент, растянутый от центра детали. */
 function scaleSegment(segment: Segment, center: Point, factor: number): Segment {
   const scale = (point: Point): Point => ({
     x: center.x + (point.x - center.x) * factor,
@@ -149,14 +110,6 @@ function scaleSegment(segment: Segment, center: Point, factor: number): Segment 
   return { ...segment, center: scale(segment.center), r: segment.r * factor };
 }
 
-/**
- * Масштабировать деталь в комплекте.
- *
- * Это правдоподобная поломка: деталь построена по неверной мерке, и все её
- * рёбра стали длиннее на один и тот же процент. Контур остаётся замкнутым,
- * а длины рёбер растут пропорционально — как в настоящей выкройке, а не как
- * при выдуманной порче координат.
- */
 export function scalePieceInState(state: MutationState, pieceId: string, factor: number): void {
   const index = state.pieces.findIndex((piece) => piece.id === pieceId);
   if (index < 0) throw new Error(`Стенд: детали «${pieceId}» нет в комплекте.`);
@@ -168,14 +121,12 @@ export function scalePieceInState(state: MutationState, pieceId: string, factor:
   };
 }
 
-/** Где стоит надсечка: деталь и имя пары. */
 type NotchRef = {
   pieceId: string;
   pair: string;
   edge: string;
 };
 
-/** Надсечки стороны шва: имя пары → где она стоит. */
 function sideNotches(state: MutationState, edges: SeamInterface["edgesA"]): Map<string, NotchRef> {
   const byId = new Map(state.pieces.map((piece) => [piece.id, piece]));
   const result = new Map<string, NotchRef>();
@@ -191,7 +142,6 @@ function sideNotches(state: MutationState, edges: SeamInterface["edgesA"]): Map<
   return result;
 }
 
-/** Первая пара надсечек, у которой есть обе стороны шва. */
 export function findNotchPair(state: MutationState): {
   seam: SeamInterface;
   pair: string;
@@ -209,37 +159,26 @@ export function findNotchPair(state: MutationState): {
   return null;
 }
 
-/** Надсечка детали по паре и ребру. */
 function findNotch(piece: PatternPiece, ref: NotchRef): Notch | undefined {
   return piece.notches.find((notch) => notch.pair === ref.pair && notch.edge === ref.edge);
 }
 
-/** Деталь комплекта по идентификатору. */
 function pieceOf(state: MutationState, pieceId: string): PatternPiece {
   const piece = state.pieces.find((item) => item.id === pieceId);
   if (!piece) throw new Error(`Стенд: детали «${pieceId}» нет в комплекте.`);
   return piece;
 }
 
-/** Шов комплекта по имени. */
 function seamOf(state: MutationState, seamId: string | null | undefined): SeamInterface {
   const seam = state.seams.find((item) => item.id === seamId);
   if (!seam) throw new Error(`Стенд: шва «${seamId ?? "—"}» нет в комплекте.`);
   return seam;
 }
 
-/**
- * Случаи стенда для одного комплекта.
- *
- * Случаи строятся по тому, что есть в комплекте: если в графе нет шва с
- * одной стороной из одного ребра, часть случаев не создаётся, и стенд
- * говорит об этом, а не молчит.
- */
 export function buildMutationCases(state: MutationState): MutationCase[] {
   const cases: MutationCase[] = [];
   const byId = new Map(state.pieces.map((piece) => [piece.id, piece]));
 
-  // Шов, у которого каждая сторона — одно ребро: на нём проверяется парность.
   const arcSeam = state.seams.find(
     (seam) =>
       (seam.mode ?? "arc-length") === "arc-length" &&
@@ -247,82 +186,98 @@ export function buildMutationCases(state: MutationState): MutationCase[] {
       seam.edgesB.length === 1
   );
 
+  let edgeA: { piece: string; edge: string } | null = null;
+  let edgeB: { piece: string; edge: string } | null = null;
+  let pieceA: PatternPiece | undefined;
+  let seamId: string | null = null;
+  let sideA = 0;
+  let sideB = 0;
+  let declared = 0;
+
   if (arcSeam) {
-    const edgeA = arcSeam.edgesA[0];
-    const edgeB = arcSeam.edgesB[0];
-    const pieceA = byId.get(edgeA.piece);
-    const seamId = arcSeam.id ?? null;
-    const sideA = seamSideLength(byId, arcSeam.edgesA);
-    const sideB = seamSideLength(byId, arcSeam.edgesB);
-    const declared = Math.abs(sideA - sideB);
+    edgeA = arcSeam.edgesA[0];
+    edgeB = arcSeam.edgesB[0];
+    pieceA = byId.get(edgeA.piece);
+    seamId = arcSeam.id ?? null;
+    sideA = seamSideLength(byId, arcSeam.edgesA);
+    sideB = seamSideLength(byId, arcSeam.edgesB);
+    declared = Math.abs(sideA - sideB);
+  }
+
+  if (arcSeam) {
+    // edgeA, edgeB, pieceA, seamId гарантированно не null внутри этого блока
+    const edgeA_ = edgeA!;
+    const edgeB_ = edgeB!;
+    const pieceA_ = pieceA!;
+    const seamId_ = seamId!;
 
     cases.push({
       id: "parity:piece-scaled",
       what:
-        `деталь «${pieceA?.name ?? edgeA.piece}» увеличена на 5 % — ` +
-        `стороны шва «${seamId ?? "—"}» разошлись`,
+        `деталь «${pieceA_?.name ?? edgeA_.piece}» увеличена на 5 % — ` +
+        `стороны шва «${seamId_ ?? "—"}» разошлись`,
       kind: "violation",
       expect: "error",
       expectCode: "SEAM_MISMATCH",
-      apply: (target) => scalePieceInState(target, edgeA.piece, 1.05),
+      apply: (target) => scalePieceInState(target, edgeA_.piece, 1.05),
     });
 
     cases.push({
       id: "parity:edge-copies",
-      what: `ребро «${edgeA.edge}» объявлено дважды — сторона шва «${seamId ?? "—"}» вдвое длиннее`,
+      what: `ребро «${edgeA_.edge}» объявлено дважды — сторона шва «${seamId_ ?? "—"}» вдвое длиннее`,
       kind: "violation",
       expect: "error",
       expectCode: "SEAM_MISMATCH",
       apply: (target) => {
-        const seam = seamOf(target, seamId);
+        const seam = seamOf(target, seamId_);
         seam.edgesA[0].copies = 2;
       },
     });
 
     cases.push({
       id: "parity:ease-negative",
-      what: `прибавка шва «${seamId ?? "—"}» объявлена отрицательной (−20 мм)`,
+      what: `прибавка шва «${seamId_ ?? "—"}» объявлена отрицательной (−20 мм)`,
       kind: "violation",
       expect: "error",
       expectCode: "SEAM_MISMATCH",
       apply: (target) => {
-        const seam = seamOf(target, seamId);
+        const seam = seamOf(target, seamId_);
         seam.declaredEaseMm = -20;
       },
     });
 
     cases.push({
       id: "integrity:dangling-edge",
-      what: `шов «${seamId ?? "—"}» ссылается на несуществующее ребро детали «${edgeB.piece}»`,
+      what: `шов «${seamId_ ?? "—"}» ссылается на несуществующее ребро детали «${edgeB_.piece}»`,
       kind: "violation",
       expect: "error",
       expectCode: "DANGLING_SEAM",
       apply: (target) => {
-        const seam = seamOf(target, seamId);
-        seam.edgesB[0].edge = `${edgeB.edge}-нет-такого-ребра`;
+        const seam = seamOf(target, seamId_);
+        seam.edgesB[0].edge = `${edgeB_.edge}-нет-такого-ребра`;
       },
     });
 
     cases.push({
       id: "graph:ease-source-removed",
-      what: `у шва «${seamId ?? "—"}» снят источник заявленной прибавки`,
+      what: `у шва «${seamId_ ?? "—"}» снят источник заявленной прибавки`,
       kind: "unverifiable",
       expect: "flagged",
       expectCode: "SEAM_UNVERIFIABLE",
       apply: (target) => {
-        const seam = seamOf(target, seamId);
+        const seam = seamOf(target, seamId_);
         seam.declaredEaseSource = null;
       },
     });
 
     cases.push({
       id: "graph:correspondence-source-removed",
-      what: `у шва «${seamId ?? "—"}» снят источник соответствия точек шва`,
+      what: `у шва «${seamId_ ?? "—"}» снят источник соответствия точек шва`,
       kind: "unverifiable",
       expect: "flagged",
       expectCode: "SEAM_UNVERIFIABLE",
       apply: (target) => {
-        const seam = seamOf(target, seamId);
+        const seam = seamOf(target, seamId_);
         seam.correspondenceSource = null;
       },
     });
@@ -330,38 +285,38 @@ export function buildMutationCases(state: MutationState): MutationCase[] {
     cases.push({
       id: "graph:seam-removed",
       what:
-        `шов «${seamId ?? "—"}» вычеркнут из графа швов — ` +
+        `шов «${seamId_ ?? "—"}» вычеркнут из графа швов — ` +
         "сверка с таблицей соответствия должна это заметить",
       kind: "graph",
       expect: "flagged",
       expectCode: "SEAM_GRAPH_INCOMPLETE",
       apply: (target) => {
-        target.seams = target.seams.filter((seam) => seam.id !== seamId);
+        target.seams = target.seams.filter((seam) => seam.id !== seamId_);
       },
     });
 
     cases.push({
       id: "control:ease-declared",
       what:
-        `у шва «${seamId ?? "—"}» прибавка объявлена по факту расхождения сторон ` +
+        `у шва «${seamId_ ?? "—"}» прибавка объявлена по факту расхождения сторон ` +
         `(${declared.toFixed(2)} мм) — выкройка верная`,
       kind: "control",
       expect: "clean",
       expectCode: null,
       apply: (target) => {
-        const seam = seamOf(target, seamId);
+        const seam = seamOf(target, seamId_);
         seam.declaredEaseMm = Number(declared.toFixed(2));
       },
     });
 
     cases.push({
       id: "control:sides-swapped",
-      what: `стороны шва «${seamId ?? "—"}» переставлены местами — выкройка верная`,
+      what: `стороны шва «${seamId_ ?? "—"}» переставлены местами — выкройка верная`,
       kind: "control",
       expect: "clean",
       expectCode: null,
       apply: (target) => {
-        const seam = seamOf(target, seamId);
+        const seam = seamOf(target, seamId_);
         const a = seam.edgesA;
         seam.edgesA = seam.edgesB;
         seam.edgesB = a;
@@ -419,6 +374,298 @@ export function buildMutationCases(state: MutationState): MutationCase[] {
     });
   }
 
+  // 2. rotate dart 30° — поворот вытачки меняет геометрию контура
+  // Убран: Dart type не имеет свойства angle, поворот невозможен через текущий API
+
+  // 3. shorten seam 3mm — укорочение ребра шва на 3 мм
+  if (arcSeam) {
+    cases.push({
+      id: "geometry:seam-shortened",
+      what: `ребро «${edgeA!.edge}» укоротчено на 3 мм — сторона шва «${seamId! ?? "—"}» короче`,
+      kind: "violation",
+      expect: "error",
+      expectCode: "SEAM_MISMATCH",
+      apply: (target) => {
+        const piece = pieceOf(target, edgeA!.piece);
+        const edgeIdx = piece.outline.findIndex((s) => s.name === edgeA!.edge);
+        if (edgeIdx >= 0 && piece.outline[edgeIdx].kind === "line") {
+          const seg = piece.outline[edgeIdx];
+          const dir = { x: seg.b.x - seg.a.x, y: seg.b.y - seg.a.y };
+          const len = Math.hypot(dir.x, dir.y);
+          if (len > 3) {
+            dir.x /= len;
+            dir.y /= len;
+            piece.outline[edgeIdx] = {
+              ...seg,
+              b: { x: seg.b.x - dir.x * 3, y: seg.b.y - dir.y * 3 },
+            };
+          }
+        }
+      },
+    });
+  }
+
+  // 3. delete detail — удаление детали из комплекта
+  if (arcSeam) {
+    cases.push({
+      id: "integrity:detail-deleted",
+      what: `деталь «${pieceA!.name ?? edgeA!.piece}» удалена из комплекта`,
+      kind: "violation",
+      expect: "error",
+      expectCode: "SEAM_GRAPH_INCOMPLETE",
+      apply: (target) => {
+        const idx = target.pieces.findIndex((p) => p.id === edgeA!.piece);
+        if (idx >= 0) target.pieces.splice(idx, 1);
+        target.seams = target.seams.filter(
+          (seam) =>
+            !seam.edgesA.some((e) => e.piece === edgeA!.piece) &&
+            !seam.edgesB.some((e) => e.piece === edgeA!.piece)
+        );
+      },
+    });
+  }
+
+  // 4. mirror detail — зеркальное отражение детали
+  if (arcSeam) {
+    cases.push({
+      id: "geometry:detail-mirrored",
+      what: `деталь «${pieceA!.name ?? edgeA!.piece}» отражена зеркально`,
+      kind: "violation",
+      expect: "error",
+      expectCode: null,
+      apply: (target) => {
+        const piece = pieceOf(target, edgeA!.piece);
+        const center = pieceCenter(piece);
+        piece.outline = piece.outline.map((seg) => {
+          if (seg.kind === "line") {
+            return {
+              ...seg,
+              a: { x: 2 * center.x - seg.a.x, y: 2 * center.y - seg.a.y },
+              b: { x: 2 * center.x - seg.b.x, y: 2 * center.y - seg.b.y },
+            };
+          }
+          if (seg.kind === "bezier") {
+            return {
+              ...seg,
+              a: { x: 2 * center.x - seg.a.x, y: 2 * center.y - seg.a.y },
+              c1: { x: 2 * center.x - seg.c1.x, y: 2 * center.y - seg.c1.y },
+              c2: { x: 2 * center.x - seg.c2.x, y: 2 * center.y - seg.c2.y },
+              b: { x: 2 * center.x - seg.b.x, y: 2 * center.y - seg.b.y },
+            };
+          }
+          return {
+            ...seg,
+            center: { x: 2 * center.x - seg.center.x, y: 2 * center.y - seg.center.y },
+            r: seg.r,
+          };
+        });
+        if (piece.grain) {
+          piece.grain = {
+            from: { x: 2 * center.x - piece.grain.from.x, y: 2 * center.y - piece.grain.from.y },
+            to: { x: 2 * center.x - piece.grain.to.x, y: 2 * center.y - piece.grain.to.y },
+          };
+        }
+      },
+    });
+  }
+
+  // 6. curve→chord — замена кривых на хорды
+  if (arcSeam) {
+    cases.push({
+      id: "geometry:curve-to-chord",
+      what: `кривые Безье детали «${pieceA!.name ?? edgeA!.piece}» заменены на хорды`,
+      kind: "violation",
+      expect: "error",
+      expectCode: null,
+      apply: (target) => {
+        const piece = pieceOf(target, edgeA!.piece);
+        piece.outline = piece.outline.map((seg) => {
+          if (seg.kind === "bezier") {
+            return { kind: "line", a: seg.a, b: seg.b, name: seg.name };
+          }
+          return seg;
+        });
+      },
+    });
+  }
+
+  // 7. shift dart — сдвиг вытачки
+  if (arcSeam) {
+    const pieceWithDart = state.pieces.find((p) => p.darts && p.darts.length > 0);
+    if (pieceWithDart && pieceWithDart.darts.length > 0) {
+      cases.push({
+        id: "geometry:dart-shifted",
+        what: `вытачка детали «${pieceWithDart.name}» сдвинута на 5 мм`,
+        kind: "violation",
+        expect: "error",
+        expectCode: "DART_MISMATCH",
+        apply: (target) => {
+          const piece = pieceOf(target, pieceWithDart.id);
+          if (piece.darts && piece.darts.length > 0) {
+            const dart = piece.darts[0];
+            dart.apex = {
+              x: dart.apex.x + 5,
+              y: dart.apex.y,
+            };
+          }
+        },
+      });
+    }
+  }
+
+  // 7b. rotate dart 30° — поворот вытачки меняет геометрию контура
+  if (arcSeam) {
+    const pieceWithDart = state.pieces.find((p) => p.darts && p.darts.length > 0);
+    if (pieceWithDart && pieceWithDart.darts.length > 0) {
+      cases.push({
+        id: "geometry:dart-rotated",
+        what: `вытачка детали «${pieceWithDart.name}» повернута на 30°`,
+        kind: "violation",
+        expect: "error",
+        expectCode: "DART_MISMATCH",
+        apply: (target) => {
+          const piece = pieceOf(target, pieceWithDart.id);
+          if (piece.darts && piece.darts.length > 0) {
+            const dart = piece.darts[0];
+            // Поворот вокруг центра детали: вершина и обе ножки вытачки
+            // уезжают вместе, и вытачка оказывается не там, где её ждали.
+            // Прод-тип `Dart` для этого менять не нужно: угла у вытачки
+            // нет, есть только точки.
+            const center = pieceCenter(piece);
+            const cos = Math.cos(Math.PI / 6);
+            const sin = Math.sin(Math.PI / 6);
+            const turn = (point: Point): Point => {
+              const dx = point.x - center.x;
+              const dy = point.y - center.y;
+              return {
+                x: center.x + dx * cos - dy * sin,
+                y: center.y + dx * sin + dy * cos,
+              };
+            };
+            dart.apex = turn(dart.apex);
+            dart.legs = [turn(dart.legs[0]), turn(dart.legs[1])] as [Point, Point];
+          }
+        },
+      });
+    }
+  }
+
+  // 8. swap upper/under — перестановка верхней и нижней части шва
+  if (arcSeam) {
+    cases.push({
+      id: "topology:swap-upper-under",
+      what: `стороны шва «${seamId! ?? "—"}» переставлены местами (upper ↔ under)`,
+      kind: "violation",
+      expect: "error",
+      expectCode: null,
+      apply: (target) => {
+        const seam = seamOf(target, seamId!);
+        const a = seam.edgesA;
+        seam.edgesA = seam.edgesB;
+        seam.edgesB = a;
+      },
+    });
+  }
+
+  // 9. scale ×1.02 — масштаб детали 2% вместо 5%
+  if (arcSeam) {
+    cases.push({
+      id: "parity:piece-scaled-2pct",
+      what: `деталь «${pieceA!.name ?? edgeA!.piece}» увеличена на 2 % — стороны шва «${seamId! ?? "—"}» слегка разошлись`,
+      kind: "violation",
+      expect: "error",
+      expectCode: "NOTCH_PAIR",
+      apply: (target) => scalePieceInState(target, edgeA!.piece, 1.02),
+    });
+  }
+
+  // 10. neck smaller than head — горловина меньше головы
+  if (arcSeam) {
+    cases.push({
+      id: "geometry:neck-smaller-than-head",
+      what: `горловина детали «${pieceA!.name ?? edgeA!.piece}» меньше головы — невозможно одеть`,
+      kind: "violation",
+      expect: "error",
+      expectCode: null,
+      apply: (target) => {
+        const piece = pieceOf(target, edgeA!.piece);
+        const neckEdges = piece.outline.filter(
+          (s) => s.name?.includes("neck") || s.name?.includes("gorlov")
+        );
+        if (neckEdges.length > 0 && neckEdges[0].kind === "line") {
+          const neckSeg = neckEdges[0] as { kind: "line"; a: Point; b: Point; name?: string };
+          const len = Math.hypot(neckSeg.b.x - neckSeg.a.x, neckSeg.b.y - neckSeg.a.y);
+          if (len > 5) {
+            const dir = {
+              x: (neckSeg.b.x - neckSeg.a.x) / len,
+              y: (neckSeg.b.y - neckSeg.a.y) / len,
+            };
+            piece.outline = piece.outline.map((seg) =>
+              seg === neckEdges[0]
+                ? { ...seg, b: { x: neckSeg.b.x + dir.x * 10, y: neckSeg.b.y + dir.y * 10 } }
+                : seg
+            );
+          }
+        }
+      },
+    });
+  }
+
+  // 11. duplicate points — дубль точек в контуре
+  if (arcSeam) {
+    cases.push({
+      id: "topology:duplicate-points",
+      what: `в контуре детали «${pieceA!.name ?? edgeA!.piece}» появились дубль точек`,
+      kind: "violation",
+      expect: "error",
+      expectCode: null,
+      apply: (target) => {
+        const piece = pieceOf(target, edgeA!.piece);
+        const firstSeg = piece.outline[0];
+        if (firstSeg && firstSeg.kind === "line") {
+          const mid = {
+            x: (firstSeg.a.x + firstSeg.b.x) / 2,
+            y: (firstSeg.a.y + firstSeg.b.y) / 2,
+          };
+          piece.outline = [
+            { kind: "line", a: firstSeg.a, b: mid, name: firstSeg.name },
+            { kind: "line", a: mid, b: firstSeg.b, name: firstSeg.name },
+            ...piece.outline.slice(1),
+          ];
+        }
+      },
+    });
+  }
+
+  // 12. segment 0.1mm — вырожденный сегмент
+  if (arcSeam) {
+    cases.push({
+      id: "topology:degenerate-segment",
+      what: `в контуре детали «${pieceA!.name ?? edgeA!.piece}» появился сегмент 0.1 мм`,
+      kind: "violation",
+      expect: "error",
+      expectCode: null,
+      apply: (target) => {
+        const piece = pieceOf(target, edgeA!.piece);
+        const firstSeg = piece.outline[0];
+        if (firstSeg && firstSeg.kind === "line") {
+          const dir = { x: firstSeg.b.x - firstSeg.a.x, y: firstSeg.b.y - firstSeg.a.y };
+          const len = Math.hypot(dir.x, dir.y);
+          if (len > 0.2) {
+            dir.x /= len;
+            dir.y /= len;
+            const microEnd = { x: firstSeg.a.x + dir.x * 0.1, y: firstSeg.a.y + dir.y * 0.1 };
+            piece.outline = [
+              { kind: "line", a: firstSeg.a, b: microEnd, name: firstSeg.name },
+              { kind: "line", a: microEnd, b: firstSeg.b, name: firstSeg.name },
+              ...piece.outline.slice(1),
+            ];
+          }
+        }
+      },
+    });
+  }
+
   cases.push({
     id: "graph:empty",
     what: "граф швов пуст — парность и надсечки проверять нечем",
@@ -451,14 +698,6 @@ export function buildMutationCases(state: MutationState): MutationCase[] {
   return cases;
 }
 
-/**
- * Разбор исхода мутации.
- *
- * `expect: "error"` — нарушение обязано дать ошибку с нужным кодом;
- * `expect: "flagged"` — контролёр обязан сказать, что проверять нечем
- * (предупреждение или сведение), и не выдать чистый отчёт;
- * `expect: "clean"` — ошибок быть не должно вовсе.
- */
 export function judgeMutation(
   expect: MutationExpectation,
   expectCode: string | null,
@@ -480,19 +719,11 @@ export function judgeMutation(
     if (marks.length > 0) return { verdict: "flagged", rightCode: false };
     return { verdict: "silent", rightCode: false };
   }
-  // expect === "flagged"
   if (hasCode(marks) || hasCode(errors)) return { verdict: "detected", rightCode: true };
   if (marks.length > 0 || errors.length > 0) return { verdict: "wrong-code", rightCode: false };
   return { verdict: "silent", rightCode: false };
 }
 
-/**
- * Порог обнаружения: минимальное возмущение, которое контролёр замечает.
- *
- * Ищет границу двоичным делением. Предполагается, что при `from` возмущение
- * не замечено, а при `to` — замечено; если это не так, возвращается `null`,
- * и стенд говорит об этом прямо, а не выдаёт выдуманное число.
- */
 export function measureThreshold(
   probe: (delta: number) => boolean,
   from: number,

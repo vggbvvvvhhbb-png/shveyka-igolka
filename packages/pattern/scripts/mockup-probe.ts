@@ -23,6 +23,7 @@ import { buildSupplierPattern } from "../src/supplier/build";
 import { freesewingMeasurementForms } from "../src/supplier/form";
 import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
 import { buildMockupKit } from "../src/mockup/kit";
+import { readRegistry } from "@shveyka/core/registry/registry";
 
 /** Решение владельца о дизайнах под макет. */
 type Selection = {
@@ -39,6 +40,10 @@ const REGISTRY_PATH = join(repoRoot(), "registry", "mockup-plan.json");
 
 /** Ширина ткани для раскроя, миллиметры. */
 const FABRIC_WIDTH_MM = 1400;
+
+/** Стандартный припуск на швы из реестра нормативов. */
+const SEAM_ALLOWANCE_MM = readRegistry<{ value: number }>("budgets.json").norms.defaultSeamAllowance
+  .value;
 
 /** Что записывается по одному дизайну. */
 type DesignRecord = {
@@ -85,10 +90,10 @@ function readSelection(): Selection {
 
 /** Спецификация изделия на форме поставщика. */
 function specFor(templateId: string, label: string) {
-  // Припуск 10 мм — стандарт для всех дизайнов. Дефекты припуска (ALLOWANCE_TOO_WIDE,
+  // Припуск из реестра нормативов — стандарт для всех дизайнов. Дефекты припуска (ALLOWANCE_TOO_WIDE,
   // ALLOWANCE_COLLAPSE) — это проблемы геометрии, которые нужно чинить в joinPaths /
   // построении контура, а не подгонять припуск. См. блок 4.
-  const seamAllowanceMm = 10;
+  const seamAllowanceMm = SEAM_ALLOWANCE_MM;
 
   return {
     garment: "custom" as const,
