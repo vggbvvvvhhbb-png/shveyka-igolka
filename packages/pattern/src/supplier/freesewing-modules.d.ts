@@ -55,6 +55,10 @@ declare module "@freesewing/sarah" {
   export const Sarah: unknown;
 }
 
+declare module "@freesewing/penelope" {
+  export const Penelope: unknown;
+}
+
 declare module "@freesewing/opal" {
   export const Opal: unknown;
 }

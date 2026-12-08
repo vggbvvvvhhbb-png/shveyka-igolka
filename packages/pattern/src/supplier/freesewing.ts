@@ -219,6 +219,12 @@ export const FREESEWING_TEMPLATES: FreesewingTemplate[] = [
     load: async () => (await import("@freesewing/sarah")).Sarah as unknown as FsDesign,
   },
   {
+    id: "penelope",
+    label: "Юбка-карандаш (Penelope)",
+    garmentClass: "skirt",
+    load: async () => (await import("@freesewing/penelope")).Penelope as unknown as FsDesign,
+  },
+  {
     id: "opal",
     label: "Комбинезон (Opal)",
     garmentClass: "overalls",

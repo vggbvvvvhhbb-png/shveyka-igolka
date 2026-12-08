@@ -27,6 +27,9 @@ catalogs:
     '@freesewing/opal':
       specifier: 4.10.2
       version: 4.10.2
+    '@freesewing/penelope':
+      specifier: 4.10.2
+      version: 4.10.2
     '@freesewing/plugin-path-utils':
       specifier: 4.10.2
       version: 4.10.2
@@ -378,6 +381,9 @@ importers:
         specifier: 'catalog:'
         version: 4.10.2(@freesewing/bent@4.10.2(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/brian@4.10.2(@freesewing/core@4.10.2)(@freesewing/library@4.10.2(@freesewing/core@4.10.2))(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2)))(@freesewing/core@4.10.2)(@freesewing/plugin-bust@4.10.2(@freesewing/core@4.10.2))
       '@freesewing/opal':
+        specifier: 'catalog:'
+        version: 4.10.2(@freesewing/core@4.10.2)
+      '@freesewing/penelope':
         specifier: 'catalog:'
         version: 4.10.2(@freesewing/core@4.10.2)
       '@freesewing/plugin-path-utils':
@@ -1313,6 +1319,12 @@ packages:
 
   '@freesewing/opal@4.10.2':
     resolution: {integrity: sha512-ONit95+5rVt12tUCbI/M+0RbzSsjS0I4UuadafYvRjooO3De7XjOBcA8RTY3R6zenUYwl7Y+W3xU6//djRKtaQ==}
+    engines: {node: '>= 20'}
+    peerDependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/penelope@4.10.2':
+    resolution: {integrity: sha512-mYocTkS6DEAC9YQNlyekGbnYiTPo2bWF0aDxjcK5N2pSmAZpDZKL/o8MVx2JjorH1UaH9fxDRVa75E58pXnMDg==}
     engines: {node: '>= 20'}
     peerDependencies:
       '@freesewing/core': 4.10.2
@@ -4175,6 +4187,10 @@ snapshots:
       '@freesewing/core': 4.10.2
 
   '@freesewing/opal@4.10.2(@freesewing/core@4.10.2)':
+    dependencies:
+      '@freesewing/core': 4.10.2
+
+  '@freesewing/penelope@4.10.2(@freesewing/core@4.10.2)':
     dependencies:
       '@freesewing/core': 4.10.2
 
