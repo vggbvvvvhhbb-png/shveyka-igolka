@@ -5,7 +5,12 @@ import { buildCircleSkirt, CIRCLE_SKIRT_EASE } from "../recipes/circle-skirt";
 import { buildGoredSkirt, GORED_SKIRT_EASE } from "../recipes/gored-skirt";
 import { buildIcsSlip, SLIP_EASE } from "../recipes/slip-ics";
 import { segmentLength } from "../geometry/path";
-import { MUTATION_CATALOG, GATE_DEMOTE_BELOW_DR, GATE_MIN_INJECTIONS } from "../norms";
+import {
+  MUTATION_CATALOG,
+  GATE_DEMOTE_BELOW_DR,
+  GATE_MIN_INJECTIONS,
+  DEFAULT_SEAM_ALLOWANCE_MM,
+} from "../norms";
 import { runQc } from "./index";
 
 /**
@@ -69,7 +74,7 @@ const circleSpec: DesignSpec = {
   closure: "none",
   lengthMm: 600,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
 /** Комбинация ICS 1926: вытачка собирается, деталь с нагрудной вытачкой. */
@@ -83,7 +88,7 @@ const slipSpec: DesignSpec = {
   closure: "none",
   lengthMm: 1000,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
 /** Шестиклинная юбка: клинья с поясом. */
@@ -97,7 +102,7 @@ const goredSpec: DesignSpec = {
   closure: "none",
   lengthMm: 700,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
 /** Три якоря: по одному на каждую проверенную ветку построения. */
@@ -124,7 +129,7 @@ export const ANCHORS: Anchor[] = [
 
 /** Строит детали якоря. */
 export function buildAnchor(anchor: Anchor): PatternPiece[] {
-  const options = { modernEase: {}, seamAllowanceMm: 10 };
+  const options = { modernEase: {}, seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM };
   if (anchor.id === "circle-skirt") {
     return buildCircleSkirt("circle", anchor.measurements, anchor.spec, {
       ...options,

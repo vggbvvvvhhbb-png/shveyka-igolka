@@ -60,6 +60,15 @@ export const PLEAT_FABRIC_MULTIPLIER = budgets.norms.pleat.value.fabricMultiplie
 /** Допуск расхождения суммы деталей по талии с меркой, мм (A6). */
 export const WAIST_SUM_TOLERANCE_MM = budgets.norms.waistSum.value;
 
+/**
+ * Стандартный припуск на швы, мм.
+ *
+ * Единый припуск по умолчанию: и пробники, и мутационный стенд, и сборка
+ * на форме поставщика берут его отсюда. Число в коде — это норма, которой
+ * позже могут не заметить.
+ */
+export const DEFAULT_SEAM_ALLOWANCE_MM = budgets.norms.defaultSeamAllowance.value;
+
 /** Допуск равенства шаговых швов брюк, мм (Pivnick 1949, стр. 268). */
 export const TROUSERS_INSEAM_TOLERANCE_MM = budgets.norms.trousers.value.inseamMm;
 
@@ -86,6 +95,17 @@ export const ALLOWANCE_MITER_TOLERANCE_MM = budgets.norms.allowanceMiter.value.t
 
 /** Наименьший поворот, который считается настоящим вогнутым углом, градусы (гейт 18). */
 export const MIN_CONCAVE_TURN_DEG = budgets.norms.allowanceMiter.value.minConcaveTurnDeg;
+
+/**
+ * Пороги расхождения против второго мнения, мм.
+ *
+ * Сравниваем не формулы, а числа: наша геометрия против их расчёта. Расхождение
+ * до `okMm` — совпадение, до `warnMm` — заметное, дальше — расхождение.
+ */
+export const SECOND_OPINION_DIFF_OK_MM = budgets.norms.secondOpinionDiff.value.okMm;
+
+/** Порог, за которым расхождение против второго мнения считается серьёзным, мм. */
+export const SECOND_OPINION_DIFF_WARN_MM = budgets.norms.secondOpinionDiff.value.warnMm;
 
 /**
  * Параметры каталога мутаций для прогона gate-efficacy (§8.6).

@@ -6,6 +6,17 @@ import globals from "globals";
 /**
  * Правило: запрет числовых литералов в контексте норм (допуски, припуски, пороги)
  * в файлах qc/** и scripts/**. Нормы должны импортироваться из registry/budgets.json.
+ *
+ * Ловится не «любое число рядом со словом», а **объявление нормы**: числовой
+ * литерал, которому присвоено имя (константа) или который стоит в поле с
+ * именем-нормой. Так правило отличает норму от:
+ * - форматирования вывода (`.toFixed(2)`) — это разрядность, а не норма;
+ * - тестовых данных (пропускаются целиком);
+ * - индексов и счётчиков, у которых в имени нет слова-нормы.
+ *
+ * Прежняя проверка смотрела текст строки и поэтому ругалась на любое число
+ * рядом со словом «мм». Она же молчала на Windows: путь приходил с обратными
+ * слэшами, а искали прямые. Локально было зелёно, в CI — красное.
  */
 const noNormLiteralsRule = {
   meta: {
@@ -16,65 +27,67 @@ const noNormLiteralsRule = {
     },
     schema: [],
     messages: {
-      normLiteral: "Числовой литерал '{{value}}' в контексте нормы ({{context}}). Используйте импорт из registry/budgets.json.",
+      normLiteral:
+        "Норма '{{name}}' задана числом в коде ({{value}}). " +
+        "Возьмите значение из registry/budgets.json.",
     },
   },
   create(context) {
-    const filename = context.getFilename();
+    // Путь приводим к прямому слэшу: на Windows путь приходит с обратными
+    // слэшами, и правило молчало бы — а на Linux (CI) срабатывало. Из-за
+    // этого локальная проверка была зелёной при красном CI.
+    const filename = context.getFilename().replace(/\\/g, "/");
     const isQcOrScript = filename.includes("/qc/") || filename.includes("/scripts/");
     if (!isQcOrScript) return {};
 
-    // Паттерны контекста норм
-    const normContexts = [
-      "mm",
-      "ease",
-      "tolerance",
-      "allowance",
-      "threshold",
-      "max",
-      "min",
-      "gap",
-      "overlap",
-      "clearance",
-      "seamAllowance",
-      "dart",
-      "notch",
-      "buffer",
-      "margin",
-      "padding",
-    ];
+    // Тестовые данные — не нормы: в них числа означают то, что проверяют.
+    if (/\.test\.[cm]?[jt]sx?$/.test(filename)) return {};
+
+    // Слова, по которым видно, что имя — это **выбранная норма**: допуск,
+    // припуск, порог, запас. Размеры деталей (length, width, height) и
+    // счётчики сюда не входят: это данные изделия, а не норма.
+    const normName =
+      /(tolerance|allowance|ease|threshold|overlap|clearance|buffer|margin|padding|multiplier|percent|diff)/i;
+
+    /** Имя, под которым число попадает в код. */
+    function nameOf(node) {
+      if (!node) return null;
+      if (node.type === "Identifier") return node.name;
+      if (node.type === "Literal" && typeof node.value === "string") return node.value;
+      if (node.type === "MemberExpression" && !node.computed) {
+        return node.property.type === "Identifier" ? node.property.name : null;
+      }
+      if (node.type === "TemplateLiteral") return null;
+      return null;
+    }
+
+    /** Есть ли в имени-норме слово-маркер. */
+    function looksLikeNorm(name) {
+      return typeof name === "string" && normName.test(name);
+    }
 
     return {
-      Literal(node) {
-        if (typeof node.value !== "number") return;
-        if (node.value === 0 || node.value === 1 || node.value === -1) return; // допустимые константы
-
-        const sourceCode = context.getSourceCode();
-        const line = sourceCode.getLines()[node.loc.start.line - 1] || "";
-        const text = line.trim();
-
-        // Пропускаем комментарии
-        if (text.startsWith("//") || text.startsWith("/*")) return;
-        // Пропускае строки с импортом из budgets.json
-        if (text.includes("budgets.json") || text.includes("readRegistry")) return;
-        // Пропускаем тестовые данные (expect, toBe, toEqual и т.д.)
-        if (text.includes("expect(") || text.includes("toBe(") || text.includes("toEqual(")) return;
-
-        // Проверяем контекст нормы
-        const hasNormContext = normContexts.some((ctx) =>
-          text.toLowerCase().includes(ctx.toLowerCase())
-        );
-
-        if (hasNormContext) {
-          context.report({
-            node,
-            messageId: "normLiteral",
-            data: {
-              value: String(node.value),
-              context: normContexts.find((ctx) => text.toLowerCase().includes(ctx.toLowerCase())) || "unknown",
-            },
-          });
-        }
+      // `const TOLERANCE_MM = 0.05;` — объявленная норма.
+      VariableDeclarator(node) {
+        if (node.init?.type !== "Literal" || typeof node.init.value !== "number") return;
+        const name = nameOf(node.id);
+        if (!looksLikeNorm(name)) return;
+        context.report({
+          node: node.init,
+          messageId: "normLiteral",
+          data: { name, value: String(node.init.value) },
+        });
+      },
+      // `{ seamAllowanceMm: 10 }` — норма в поле объекта.
+      Property(node) {
+        if (node.value?.type !== "Literal" || typeof node.value.value !== "number") return;
+        const name = nameOf(node.key);
+        if (!looksLikeNorm(name)) return;
+        context.report({
+          node: node.value,
+          messageId: "normLiteral",
+          data: { name, value: String(node.value.value) },
+        });
       },
     };
   },

@@ -1,5 +1,6 @@
 import type { PatternPiece } from "@shveyka/core/pattern/contracts";
 import { baseEdgeName, cutTotal, segmentLength } from "@shveyka/pattern";
+import { SECOND_OPINION_DIFF_OK_MM, SECOND_OPINION_DIFF_WARN_MM } from "@shveyka/pattern/norms";
 
 /**
  * Численное сравнение: наша геометрия против их расчёта.
@@ -14,10 +15,10 @@ import { baseEdgeName, cutTotal, segmentLength } from "@shveyka/pattern";
  */
 
 /** Порог, до которого расхождение не считается расхождением, миллиметры. */
-export const DIFF_OK_MM = 2;
+export const DIFF_OK_MM = SECOND_OPINION_DIFF_OK_MM;
 
 /** Порог, за которым расхождение считается серьёзным, миллиметры. */
-export const DIFF_WARN_MM = 5;
+export const DIFF_WARN_MM = SECOND_OPINION_DIFF_WARN_MM;
 
 /** Как метрика собирается из деталей. */
 export type MetricMode =
