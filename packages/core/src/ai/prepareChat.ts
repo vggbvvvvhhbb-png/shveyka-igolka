@@ -1,6 +1,12 @@
 import { mergeContext, parsePageRef, type PageRef } from "./pageContext";
 import { isAnswerMode, maxTokensFor, modeInstruction, type AnswerMode } from "./modes";
-import { buildFallbackBlock, suggestNearest, type PoolEntry } from "./fallback";
+import {
+  buildFallbackBlock,
+  suggestNearest,
+  CLASS_SUBSTITUTION_RULE,
+  type PoolEntry,
+} from "./fallback";
+import { detectGarmentClass } from "../pattern/garmentClass";
 import { flattenContext, measurementsOf, type ContextEntry } from "./contextEntries";
 import type { AssistantContext } from "./contextSchema";
 import type { BodyMeasurements } from "./measurements";
@@ -62,8 +68,14 @@ export async function prepareChat(
   const pinned = ref ? await deps.entry(ref) : null;
 
   const context = mergeContext(pinned, flattenContext(found), CONTEXT_LIMIT);
+
+  // Класс изделия по вопросу: если человек назвал конкретное изделие, мягкий
+  // отказ не имеет права предложить ему изделие другого класса.
+  const requestedClass = detectGarmentClass(input.question);
   const block =
-    context.length === 0 ? buildFallbackBlock(suggestNearest(input.question, deps.pool)) : "";
+    context.length === 0
+      ? buildFallbackBlock(suggestNearest(input.question, deps.pool), { requestedClass })
+      : "";
 
   return {
     context,
@@ -71,6 +83,6 @@ export async function prepareChat(
     measurements,
     mode,
     maxTokens: maxTokensFor(mode),
-    rules: [modeInstruction(mode), block].filter(Boolean).join("\n\n"),
+    rules: [modeInstruction(mode), block, CLASS_SUBSTITUTION_RULE].filter(Boolean).join("\n\n"),
   };
 }

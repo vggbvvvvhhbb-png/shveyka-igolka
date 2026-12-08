@@ -1,0 +1,55 @@
+{
+  "version": "1.2.0",
+  "updatedAt": "2026-12-09",
+  "note": "Обязательные конструктивные элементы по классам изделий. Гейт «класс не подменён» сверяет с ними то, что реально построено. Словарь элементов — в packages/pattern/src/qc/class-requirements.ts: элемент либо найден в выкройке, либо его нет.",
+  "classes": {
+    "pencil-skirt": {
+      "label": "Юбка-карандаш",
+      "requiredElements": ["waistband", "waist-darts-or-taper"],
+      "rules": {
+        "darts-or-taper-min": {
+          "count": 1,
+          "description": "Минимум одна вытачка или сужение по талии: без этого юбка-карандаш — прямоугольник."
+        }
+      }
+    },
+    "gored-skirt": {
+      "label": "Юбка клиньевая",
+      "requiredElements": [],
+      "rules": {
+        "panels-min": {
+          "count": 4,
+          "description": "Минимум четыре клины: юбка из двух полотнищ — это не клиньевая юбка."
+        },
+        "smooth-top-corners": {
+          "description": "Верхние углы клиньев сглажены: острый угол в талии не сшивается."
+        }
+      }
+    },
+    "a-line-dress": {
+      "label": "Платье А-силуэта",
+      "requiredElements": [],
+      "rules": {
+        "flare-ratio-min": {
+          "value": 1.2,
+          "description": "Подол шире линии талии: без расклеша это прямое платье, а не А-силуэт."
+        }
+      }
+    },
+    "fitted-jacket": {
+      "label": "Приталенный жакет",
+      "requiredElements": ["sleeve", "collar-or-lapel", "bust-dart-or-princess"],
+      "rules": {}
+    },
+    "shirt-dress": {
+      "label": "Платье-рубашка",
+      "requiredElements": ["sleeve", "collar-or-lapel", "closure"],
+      "rules": {
+        "panels-min": {
+          "count": 2,
+          "description": "Минимум полочка и спинка: платье-рубашка шьётся из двух основных деталей."
+        }
+      }
+    }
+  }
+}

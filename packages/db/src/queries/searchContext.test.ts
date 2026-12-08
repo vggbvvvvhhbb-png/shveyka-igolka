@@ -310,4 +310,22 @@ describe("searchContext with pglite", () => {
     const ctx = await searchContext(db, "какую ткань взять для платья");
     expect(ctx.fabrics.map((f) => f.slug)).not.toContain("suiting-stretch");
   });
+
+  it("не подменяет класс: на «юбку-карандаш» не отдаёт юбку на резинке", async () => {
+    // Юбка-карандаш и юбка на резинке — разные изделия. Раньше проект
+    // «Юбка на резинке» попадал в контекст по одному слову «юбка», и человек
+    // получал инструкцию кроить прямоугольник вместо юбки-карандаш.
+    const ctx = await searchContext(db, "юбка-карандаш");
+    expect(ctx.projects.map((p) => p.slug)).not.toContain("skirt-elastic-waist");
+  });
+
+  it("на «юбку на резинке» отдаёт именно юбку на резинке", async () => {
+    const ctx = await searchContext(db, "юбка на резинке");
+    expect(ctx.projects.map((p) => p.slug)).toContain("skirt-elastic-waist");
+  });
+
+  it("запись того же класса остаётся в контексте", async () => {
+    const ctx = await searchContext(db, "наволочка");
+    expect(ctx.projects.map((p) => p.slug)).toContain("pillowcase-simple");
+  });
 });

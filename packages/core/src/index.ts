@@ -52,6 +52,7 @@ export * from "./pattern/measurement-form";
 export * from "./pattern/pieces";
 export * from "./pattern/format";
 export * from "./pattern/archetypes";
+export * from "./pattern/garmentClass";
 export * from "./pattern/program";
 export * from "./pattern/grading";
 export * from "./pattern/brainstorm";

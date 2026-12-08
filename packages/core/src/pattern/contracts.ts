@@ -354,6 +354,31 @@ export const DesignSpecSchema = z.object({
   garment: SpecGarmentSchema,
   /** Название изделия по замыслу — для `garment: "custom"`. */
   customLabel: z.string().max(80).optional(),
+  /**
+   * Класс изделия, который человек назвал.
+   *
+   * Класс — это не украшение: по нему контролёр проверяет, что построенное
+   * изделие действительно того класса, о котором человек попросил. Без этого
+   * поля гейт «класс не подменён» не знает, что проверять, и молчит.
+   *
+   * Не задан — класс не назван (или изделие каталожное): тогда гейт не
+   * применяется.
+   */
+  garmentClass: z
+    .enum([
+      "pencil-skirt",
+      "gored-skirt",
+      "a-line-dress",
+      "fitted-jacket",
+      "elastic-skirt",
+      "straight-dress",
+      "shirt-dress",
+      "blouse",
+      "pillowcase",
+      "curtains",
+      "bedding",
+    ])
+    .optional(),
   silhouette: SilhouetteSchema,
   waistFinish: WaistFinishSchema,
   dartPlacement: DartPlacementSchema,

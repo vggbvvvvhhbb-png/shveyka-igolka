@@ -80,7 +80,18 @@ describe("prepareChat", () => {
 
     expect(prepared.mode).toBeNull();
     expect(prepared.maxTokens).toBe(3000);
-    expect(prepared.rules).toBe("");
+    // Правило «класс не подменяется» действует всегда: это инвариант
+    // ответа, а не следствие режима.
+    expect(prepared.rules).toContain("другого класса");
+    expect(prepared.rules).not.toContain("Ближайшие записи каталога");
+  });
+
+  it("на вопрос о незнакомом классе в правилах нет чужой записи", async () => {
+    const prepared = await prepareChat(deps, { question: "юбка-карандаш", ctx: undefined });
+
+    expect(prepared.context).toEqual([]);
+    expect(prepared.rules).toContain("В базе такого изделия нет");
+    expect(prepared.rules).not.toContain("Юбка на резинке");
   });
 
   it("контекст ограничен шестью записями", async () => {

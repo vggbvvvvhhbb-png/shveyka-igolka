@@ -3,6 +3,7 @@ import {
   buildCatalogGraph,
   computeCatalogVersion,
   field,
+  garmentClassOfCatalogType,
   str,
   strList,
   toFabricNode,
@@ -86,9 +87,19 @@ export function poolOf(c: Catalog): PoolEntry[] {
       aliases: strList(r, "aliases"),
     }));
 
-  return [
-    ...mk("fabric", c.rows.fabric),
-    ...mk("seam", c.rows.seam),
-    ...mk("project", c.rows.project),
-  ];
+  // У проекта есть класс изделия — тип изделия из каталога. Он нужен, чтобы
+  // мягкий отказ не подставлял человеку чужое изделие: на «юбку-карандаш» в
+  // базе нет класса «юбка-карандаш», и «Юбка на резинке» ею не является.
+  const projects: PoolEntry[] = c.rows.project.map((r) => {
+    const garmentClass = garmentClassOfCatalogType(str(r, "garment_type"));
+    return {
+      kind: "project",
+      slug: slugOf(r),
+      name: str(r, "name"),
+      aliases: strList(r, "aliases"),
+      ...(garmentClass ? { garmentClass } : {}),
+    };
+  });
+
+  return [...mk("fabric", c.rows.fabric), ...mk("seam", c.rows.seam), ...projects];
 }

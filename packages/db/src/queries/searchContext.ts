@@ -10,7 +10,10 @@ import type { ContextEntry, PageKind } from "@shveyka/core";
 import {
   AssistantContextSchema,
   buildSizeHint,
+  detectGarmentClass,
+  garmentClassOfCatalogType,
   hasMeasurements,
+  isClassCompatible,
   matchesSearchTerm,
   normalizeSearchText,
   rankByTier,
@@ -227,8 +230,21 @@ export async function searchContext(
     .slice(0, MAX_PER_KIND);
 
   const allProjects = await listProjects(db);
+  // Класс изделия по вопросу: человек спросил «юбку-карандаш», а в базе
+  // лежит «Юбка на резинке». Это разные изделия, и отвечать на вопрос о
+  // карандаше инструкцией кроить прямоугольник на резинке — подмена класса.
+  // Поэтому проект другого класса в контекст не попадает: ассистент скажет
+  // честно, что такого изделия в базе нет.
+  const requestedClass = detectGarmentClass(query);
   const projectRows = allProjects
     .filter((p) => matchesAny(p.name, keywords))
+    .filter((p) => {
+      if (!requestedClass) return true;
+      return isClassCompatible(requestedClass, {
+        name: p.name,
+        garmentClass: garmentClassOfCatalogType(p.garment_type) ?? undefined,
+      });
+    })
     .slice(0, MAX_PER_KIND);
 
   const context = {

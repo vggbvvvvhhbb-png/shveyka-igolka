@@ -163,6 +163,32 @@ export const DraftingPlanSchema = z.object({
   crease: CreaseSpecSchema.optional(),
   /** Схема-основа, если план опирается на неё. */
   blueprintId: z.string().min(1).max(60).optional(),
+  /**
+   * Класс изделия, который построил этот план.
+   *
+   * Модель называет класс, чтобы его можно было сверить с тем, что просил
+   * человек. Расхождение — это подмена класса, и конвейер отказывает до
+   * построения, а не строит чужое изделие.
+   *
+   * Поле необязательное: план без класса остаётся валидным, но тогда класс
+   * определяется по построенным деталям, и проверка «обязательные элементы»
+   * работает с фактом.
+   */
+  garmentClass: z
+    .enum([
+      "pencil-skirt",
+      "gored-skirt",
+      "a-line-dress",
+      "fitted-jacket",
+      "elastic-skirt",
+      "straight-dress",
+      "shirt-dress",
+      "blouse",
+      "pillowcase",
+      "curtains",
+      "bedding",
+    ])
+    .optional(),
   /** Детали изделия. */
   parts: z.array(PartPlanSchema).min(1).max(24),
   /** Заметка для человека: что модель поняла и что взяла из источников. */

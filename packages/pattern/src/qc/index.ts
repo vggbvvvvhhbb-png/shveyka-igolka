@@ -28,6 +28,7 @@ import { checkAllowanceTooWide } from "./allowance";
 import { checkProportionStatuses } from "./proportions";
 import { checkTrouserSeams } from "./trousers";
 import { checkCompleteness } from "./completeness";
+import { checkClassRequirements } from "./class-requirements";
 
 /**
  * Гейт provenance живёт рядом с контролёром, но проверяет не геометрию, а
@@ -859,6 +860,8 @@ export function runQc(
     if (expectedWaistMm !== undefined && !WAIST_IS_NOT_GIRTH.has(spec.garment)) {
       issues.push(...checkWaistSum(pieces, expectedWaistMm));
     }
+    // C3: Гейт «класс не подменён» — проверка обязательных элементов класса
+    issues.push(...checkClassRequirements(pieces, spec));
   }
 
   const passed = !issues.some((issue) => issue.level === "error");
