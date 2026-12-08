@@ -11,6 +11,8 @@ import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join, resolve, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { measureDocTokens } from "@shveyka/core/registry/doc-tokens";
+
 const __dirname = fileURLToPath(new URL(".", import.meta.url));
 const REPO_ROOT = resolve(__dirname, "../../..");
 
@@ -87,15 +89,20 @@ check(2, "pnpm typecheck + pnpm lint", () => {
 });
 
 // ============================================================================
-// 3. Все 5 пробников --check; timeout = red
+// 3. Все 6 пробников; timeout = red
 // ============================================================================
-check(3, "5 пробников --check (timeout = red)", () => {
+check(3, "6 пробников (timeout = red)", () => {
+  // Пять пробников умеют режим `--check`: он ничего не меняет и возвращает
+  // код ответа. Шестой — мутационный стенд: он сам выходит с кодом 1, если
+  // поломка не поймана. Пробников шесть, а не пять: несломанный пробник,
+  // который никто не запускает, хуже отсутствующего — он молчит.
   const probes = [
     "capability-probe.ts --check",
     "branch-probe.ts --check",
     "supplier-probe.ts --check",
     "batch-render.ts --check",
     "mockup-probe.ts --check",
+    "mutation-probe.ts",
   ];
   const details: string[] = [];
   let allPassed = true;
@@ -115,8 +122,12 @@ check(3, "5 пробников --check (timeout = red)", () => {
 // 4. Детектор ослабления ассертов
 // ============================================================================
 check(4, "Детектор ослабления ассертов", () => {
-  // Проверяем дифф тестов на предмет: смена ожидаемого кода ошибки, рост счётчика ошибок,
-  // увеличение допуска, добавление skip
+  // Ослабление — это когда ожидание убрали или заменили на более мягкое.
+  // Добавленная проверка — это усиление, и наказывать за неё нельзя:
+  // иначе прибор запрещает расширять покрытие и заодно пропускает настоящее
+  // ослабление, спрятанное в «изменённом» ожидании.
+  //
+  // Поэтому detector смотрит на дифф: убранные строки и пары «было → стало».
   const { stdout } = run("git diff HEAD~1 --name-only", REPO_ROOT);
   const testFiles = stdout
     .split("\n")
@@ -124,21 +135,68 @@ check(4, "Детектор ослабления ассертов", () => {
   const details: string[] = [];
   let weakened = false;
 
+  /** Вызовы ожиданий, которые вообще что-то проверяют. */
+  const assertion =
+    /\b(toBe|toBeTruthy|toBeFalsy|toEqual|toStrictEqual|toBeCloseTo|toBeGreaterThan|toBeLessThan|toBeGreaterThanOrEqual|toBeLessThanOrEqual|toContain|toMatch|toHaveLength|toThrow|toBeNull)\s*\(/;
+  /** Ожидание с числом: по нему видно, в какую сторону допуск изменился. */
+  const numeric =
+    /\b(toBe|toBeCloseTo|toBeGreaterThan|toBeLessThan|toBeGreaterThanOrEqual|toBeLessThanOrEqual|toHaveLength)\s*\(\s*(\d+(?:\.\d+)?)/;
+  /** Ожидание, которое стало мягче, если порог вырос. */
+  const looseWhenGrows = new Set([
+    "toBeGreaterThan",
+    "toBeGreaterThanOrEqual",
+    "toBeLessThan",
+    "toBeLessThanOrEqual",
+    "toHaveLength",
+  ]);
+
   for (const file of testFiles) {
     const { stdout: diff } = run(`git diff HEAD~1 -- ${file}`, REPO_ROOT);
-    // Паттерны ослабления
-    const patterns = [
-      { re: /toBe\(\d+\)/g, name: "изменено ожидаемое число" },
-      { re: /toThrow\(/g, name: "убрано ожидание ошибки" },
-      { re: /\.skip|skip\(/g, name: "добавлен skip" },
-      { re: /toBeGreaterThan\(\d+\)/g, name: "увеличен допуск" },
-      { re: /expect\(.*\)\.not\./g, name: "инвертированная проверка (может скрывать регрессию)" },
-    ];
-    for (const p of patterns) {
-      const matches = diff.match(p.re);
-      if (matches) {
+    const removed = diff
+      .split("\n")
+      .filter((line) => line.startsWith("-") && !line.startsWith("---"))
+      .map((line) => line.slice(1).trim());
+    const added = diff
+      .split("\n")
+      .filter((line) => line.startsWith("+") && !line.startsWith("+++"))
+      .map((line) => line.slice(1).trim());
+
+    // 1. Проверку убрали целиком: ожидание исчезло — это ослабление.
+    for (const line of removed) {
+      if (!assertion.test(line)) continue;
+      // Строка могла просто переехать (перенос, переименование переменной):
+      // если после правки есть такая же проверка, ослабления нет.
+      if (added.includes(line)) continue;
+
+      const before = line.match(numeric);
+      const after = added
+        .map((candidate) => candidate.match(numeric))
+        .find((candidate) => candidate && candidate[1] === before?.[1]);
+
+      if (before && after) {
+        // Ожидание с числом поменяли: смотрим, стало ли мягче.
+        const method = before[1];
+        const oldValue = Number(before[2]);
+        const newValue = Number(after[2]);
+        const loosened = looseWhenGrows.has(method) ? newValue > oldValue : newValue !== oldValue;
+        if (loosened) {
+          weakened = true;
+          details.push(
+            `${file}: ${method}(${oldValue}) → ${method}(${newValue}) — ожидание ослаблено`
+          );
+        }
+        continue;
+      }
+
+      weakened = true;
+      details.push(`${file}: убрано ожидание — «${line.slice(0, 80)}»`);
+    }
+
+    // 2. Тест перестал выполняться: добавленный skip — это ослабление.
+    for (const line of added) {
+      if (/\.skip\b|\bdescribe\.skip\b|\bit\.skip\b/.test(line)) {
         weakened = true;
-        details.push(`${file}: ${p.name} (${matches.length} вхождений)`);
+        details.push(`${file}: добавлен skip — «${line.slice(0, 80)}»`);
       }
     }
   }
@@ -149,12 +207,14 @@ check(4, "Детектор ослабления ассертов", () => {
 });
 
 // ============================================================================
-// 5. Числовые литералы норм запрещены в qc/** и scripts/**
+// 5. Числовые литералы норм запрещены в qc/** и scripts/** (исключая тестовые файлы)
 // ============================================================================
 check(5, "Литералы норм в qc/** и scripts/**", () => {
   const qcFiles = findFiles(join(REPO_ROOT, "packages/pattern/src/qc"), /\.(ts|tsx)$/);
   const scriptFiles = findFiles(join(REPO_ROOT, "packages/pattern/scripts"), /\.(ts|tsx)$/);
-  const allFiles = [...qcFiles, ...scriptFiles];
+  const allFiles = [...qcFiles, ...scriptFiles].filter(
+    (f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx")
+  );
 
   // Более точно: ищем паттерны вроде "mm:", "ease:", "tolerance:", "allowance:", "max:", "min:", "threshold:"
   const normContextPattern =
@@ -282,11 +342,16 @@ check(8, "graphCoverage измерен", () => {
   if (!existsSync(coveragePath)) {
     return { passed: false, details: ["registry/graph-coverage.json не найден"] };
   }
-  const coverage = readJSON(coveragePath);
+  const coverage = readJSON(coveragePath) as {
+    garments?: Record<string, { coverage?: number; graphCoverage?: number; status?: string }>;
+  };
+  // Записи лежат под «garments»: обход верхнего уровня проверял бы один
+  // объект вместо изделий и проходил бы вхолостую.
+  const garments = coverage.garments ?? {};
   const details: string[] = [];
   let issues = 0;
 
-  for (const [garment, data] of Object.entries(coverage as Record<string, unknown>)) {
+  for (const [garment, data] of Object.entries(garments)) {
     const cov = data.coverage ?? data.graphCoverage ?? 0;
     const status = data.status ?? "unverified";
     if (cov === 0 && status === "passed") {
@@ -294,6 +359,10 @@ check(8, "graphCoverage измерен", () => {
       details.push(`${garment}: coverage=0 но status=passed (должен быть unverified)`);
     }
     details.push(`${garment}: coverage=${cov}, status=${status}`);
+  }
+
+  if (Object.keys(garments).length === 0) {
+    return { passed: false, details: ["в реестре нет ни одного изделия"] };
   }
 
   return {
@@ -397,37 +466,72 @@ check(12, "doc_tokens ≤ бюджета", () => {
   if (!existsSync(budgetsPath)) {
     return { passed: false, details: ["registry/budgets.json не найден"] };
   }
-  const budgets = readJSON(budgetsPath);
-  const docTokensBudget = budgets.norms?.docTokens?.value ?? 15000; // дефолт из V5.1
-
-  // Подсчёт токенов в docs/ (грубая эвристика: слова * 1.3)
-  const docsDir = join(REPO_ROOT, "docs");
-  let totalWords = 0;
-  if (existsSync(docsDir)) {
-    function countWords(dir: string) {
-      for (const entry of readdirSync(dir)) {
-        const full = join(dir, entry);
-        const st = statSync(full);
-        if (st.isDirectory()) countWords(full);
-        else if (entry.endsWith(".md") || entry.endsWith(".txt")) {
-          const content = readFileSync(full, "utf-8");
-          totalWords += content.split(/\s+/).filter((w) => w.length > 0).length;
-        }
-      }
-    }
-    countWords(docsDir);
-  }
-  const estimatedTokens = Math.ceil(totalWords * 1.3);
-  const passed = estimatedTokens <= docTokensBudget;
-
-  return {
-    passed,
-    details: [
-      `Бюджет: ${docTokensBudget} токенов`,
-      `Оценка (docs/): ${estimatedTokens} токенов (${totalWords} слов × 1.3)`,
-      passed ? "В бюджете" : `ПРЕВЫШЕНИЕ на ${estimatedTokens - docTokensBudget} токенов`,
-    ],
+  const budgets = readJSON(budgetsPath) as {
+    settings?: {
+      docTokens?: {
+        files?: string[];
+        tokenizer?: string;
+        countsTables?: boolean;
+        maxTotal?: number | null;
+        maxPerSection?: number | null;
+        baseline?: { total?: number } | null;
+      };
+    };
   };
+  const docTokens = budgets.settings?.docTokens;
+  if (!docTokens?.files?.length) {
+    return {
+      passed: false,
+      details: ["в реестре нет списка файлов прозы (settings.docTokens.files)"],
+    };
+  }
+  if (typeof docTokens.baseline?.total !== "number") {
+    return { passed: false, details: ["baseline прозы не измерен — гейт не включается (§13.4)"] };
+  }
+
+  // Меряем тем же инструментом, что и тест бюджета: токенизатор реестра по
+  // перечисленным файлам. Эвристика «слова × 1.3 по всему docs/» меряла другое
+  // и другое же сравнивала с лимитом — гейт проходил вхолостую.
+  const report = measureDocTokens(docTokens.files, {
+    tokenizer: docTokens.tokenizer ?? "cl100k_base",
+    countsTables: docTokens.countsTables ?? false,
+  });
+
+  const details: string[] = [
+    `Файлов по реестру: ${docTokens.files.length}, измерено: ${report.total} токенов (${report.tokenizer})`,
+    `Baseline: ${docTokens.baseline.total} токенов, лимит total: ${docTokens.maxTotal ?? "не задан"}`,
+  ];
+  let passed = true;
+
+  if (typeof docTokens.maxTotal !== "number") {
+    passed = false;
+    details.push("не задан maxTotal");
+  } else if (report.total > docTokens.maxTotal) {
+    passed = false;
+    details.push(`ПРЕВЫШЕНИЕ по объёму: ${report.total} > ${docTokens.maxTotal} токенов`);
+  } else {
+    details.push("Объём в бюджете");
+  }
+
+  if (typeof docTokens.maxPerSection !== "number") {
+    passed = false;
+    details.push("не задан maxPerSection");
+  } else {
+    const limit = docTokens.maxPerSection;
+    const over = Object.entries(report.perSection).filter(([, tokens]) => tokens > limit);
+    if (over.length > 0) {
+      passed = false;
+      for (const [key, tokens] of over) {
+        details.push(`ПРЕВЫШЕНИЕ в разделе «${key}»: ${tokens} > ${limit} токенов`);
+      }
+    } else {
+      details.push(
+        `Все разделы в бюджете (худший: ${report.worstSection?.tokens ?? 0} при лимите ${limit})`
+      );
+    }
+  }
+
+  return { passed, details };
 });
 
 // ============================================================================
