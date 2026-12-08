@@ -515,7 +515,7 @@ function pieceName(supplierPartName: string): string {
 }
 
 /** Именованное ребро детали: его сегменты и длины. */
-type NamedEdge = {
+export type NamedEdge = {
   /** Имя ребра в нашем словаре. */
   name: string;
   /** Сегменты ребра — по порядку обхода. */
@@ -534,7 +534,7 @@ type NamedEdge = {
  * к ребру целиком, поэтому доли считаются от начала ребра, а не от начала
  * сегмента.
  */
-function collectNamedEdges(segments: Segment[]): NamedEdge[] {
+export function collectNamedEdges(segments: Segment[]): NamedEdge[] {
   const map = new Map<string, NamedEdge>();
   for (const segment of segments) {
     if (!segment.name) continue;
@@ -1687,3 +1687,6 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
 
   return adapter;
 }
+
+// Реэкспорт segmentLength из geometry/path для внешнего использования
+export { segmentLength } from "../geometry/path";
