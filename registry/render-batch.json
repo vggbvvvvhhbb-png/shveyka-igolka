@@ -16,12 +16,10 @@
       "pieces": 2,
       "canvasPaths": 12,
       "pdfPages": 12,
-      "pdfBytes": 258061,
+      "pdfBytes": 258062,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": [
-        "GRAIN"
-      ],
+      "qcWarnings": [],
       "downloadable": true
     },
     "own:circle-skirt": {
@@ -31,7 +29,7 @@
       "pieces": 1,
       "canvasPaths": 5,
       "pdfPages": 19,
-      "pdfBytes": 157939,
+      "pdfBytes": 157940,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -57,7 +55,7 @@
       "pieces": 1,
       "canvasPaths": 4,
       "pdfPages": 39,
-      "pdfBytes": 336034,
+      "pdfBytes": 336035,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -70,7 +68,7 @@
       "pieces": 6,
       "canvasPaths": 24,
       "pdfPages": 25,
-      "pdfBytes": 741467,
+      "pdfBytes": 741466,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],

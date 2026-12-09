@@ -739,6 +739,11 @@ function buildFrontPiece(d: FrontDraft, options: RecipeOptions, armholeScale = 1
       },
     },
     grain: { from: d.waistCf, to: d.neckCf },
+    // Долевая лифа идёт вдоль центра переда: кроить надо по центру, иначе
+    // полочка растянется. Эталон — ребро центра, а не талия: у лифа линия
+    // талии идёт наискось, и проверка «перпендикулярно талии» ругалась бы на
+    // правильную выкройку.
+    grainReference: { edge: "front", perpendicular: false },
     notches: [
       { edge: "shoulder", t: 0.5, pair: "shoulder" },
       { edge: "side", t: 0.5, pair: "side" },
@@ -800,6 +805,10 @@ function buildBackPiece(d: BackDraft, options: RecipeOptions, armholeScale = 1):
       },
     },
     grain: { from: d.cbWaist, to: d.cbNeck },
+    // Эталон долевой — центр спи: долевая спинки идёт вдоль него, а линия
+    // талии у спинки наискось (она поднимается к центру), и проверка
+    // «перпендикулярно талии» ругалась бы на правильную выкройку.
+    grainReference: { edge: "back", perpendicular: false },
     notches: [
       { edge: "shoulder-dart", t: 0.5, pair: "shoulder" },
       { edge: "side", t: 0.5, pair: "side" },

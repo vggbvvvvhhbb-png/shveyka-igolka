@@ -356,15 +356,22 @@ export function checkGrain(pieces: PatternPiece[]): QcIssue[] {
  * По умолчанию эталон — ребро «талия», и долевая должна идти перпендикулярно
  * ему. Деталь может объявить другое ребро (`grainReference`): пояс и тесьма
  * кроятся вдоль нити, и для них эталон параллельный.
+ *
+ * Имя ребра ищется по базовому имени с уточнением: «талия» спинки лифа
+ * называется «waist-back», а полочки — «waist». Раньше эталон искался только
+ * по точному имени, и детали с уточнённым именем выпадали из проверки
+ * целиком: контролёр писал «не с чем сравнить» и не проверял ничего.
  */
 function grainReferenceEdge(
   piece: PatternPiece
 ): { segment: Segment; t: number; perpendicular: boolean } | null {
   const wanted = piece.grainReference?.edge ?? "waist";
   const perpendicular = piece.grainReference?.perpendicular ?? true;
-  const candidates = piece.outline.filter(
-    (segment) => segment.name && baseEdgeName(segment.name) === wanted
-  );
+  const candidates = piece.outline.filter((segment) => {
+    if (!segment.name) return false;
+    const base = baseEdgeName(segment.name);
+    return base === wanted || base.startsWith(`${wanted}-`);
+  });
   if (candidates.length === 0) return null;
   // Касательная берётся у того куска ребра, откуда проведена долевая.
   let best: { segment: Segment; t: number; distance: number } | null = null;
