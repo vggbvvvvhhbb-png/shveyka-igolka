@@ -61,6 +61,52 @@ function findFiles(dir: string, pattern: RegExp): string[] {
   return out;
 }
 
+/**
+ * Все каталоги `qc/**` и `scripts/**` репозитория.
+ *
+ * Список собирается по дереву, а не зашит в скрипт: новый каталог скриптов
+ * должен попадать под проверку сам, иначе правило снова спрячется там, куда
+ * никто не посмотрел. Пропускаются служебные каталоги: там не наш код.
+ */
+function normScopedDirs(): string[] {
+  const skip = new Set([
+    "node_modules",
+    ".git",
+    ".next",
+    "dist",
+    "out",
+    "coverage",
+    ".temp",
+    "migrations",
+  ]);
+  const found: string[] = [];
+  for (const root of ["packages", "apps"]) {
+    const base = join(REPO_ROOT, root);
+    if (!existsSync(base)) continue;
+    const stack = [base];
+    while (stack.length > 0) {
+      const dir = stack.pop() as string;
+      for (const entry of readdirSync(dir)) {
+        if (skip.has(entry)) continue;
+        const full = join(dir, entry);
+        let st;
+        try {
+          st = statSync(full);
+        } catch {
+          continue;
+        }
+        if (!st.isDirectory()) continue;
+        if (entry === "qc" || entry === "scripts") {
+          found.push(relative(REPO_ROOT, full).replace(/\\/g, "/"));
+          continue;
+        }
+        stack.push(full);
+      }
+    }
+  }
+  return found.sort();
+}
+
 // ============================================================================
 // 1. pnpm build во всех пакетах
 // ============================================================================
@@ -207,39 +253,53 @@ check(4, "Детектор ослабления ассертов", () => {
 });
 
 // ============================================================================
-// 5. Числовые литералы норм запрещены в qc/** и scripts/** (исключая тестовые файлы)
+// 5. Числовые литералы норм запрещены в qc/** и scripts/**
 // ============================================================================
 check(5, "Литералы норм в qc/** и scripts/**", () => {
-  const qcFiles = findFiles(join(REPO_ROOT, "packages/pattern/src/qc"), /\.(ts|tsx)$/);
-  const scriptFiles = findFiles(join(REPO_ROOT, "packages/pattern/scripts"), /\.(ts|tsx)$/);
-  const allFiles = [...qcFiles, ...scriptFiles].filter(
-    (f) => !f.endsWith(".test.ts") && !f.endsWith(".test.tsx")
-  );
+  // Проверяет не этот скрипт, а правило линтера custom-norms/no-norm-literals:
+  // оно разбирает код, а не текст строки, и отличает норму от размера детали.
+  // Прежняя проверка в этом же скрипте искала регуляркой «mm: 600» — и
+  // принимала за норму длину эталонной формы (lengthMm: 600). Сорок четыре
+  // ложных срабатывания — прибор, который шумит и потому не виден.
+  //
+  // Область — все каталоги qc/** и scripts/** репозитория, а не один пакет:
+  // правило работает по пути файла, и проверка должна видеть ровно то же,
+  // что и правило.
+  const dirs = normScopedDirs();
+  if (dirs.length === 0) {
+    return { passed: false, details: ["Не найдено ни одного каталога qc/** или scripts/**"] };
+  }
 
-  // Более точно: ищем паттерны вроде "mm:", "ease:", "tolerance:", "allowance:", "max:", "min:", "threshold:"
-  const normContextPattern =
-    /(?:mm|ease|tolerance|allowance|threshold|max|min|gap|overlap|clearance)\s*[:=]\s*\d+/gi;
+  const { stdout } = run(`pnpm exec eslint ${dirs.join(" ")} --format json`, REPO_ROOT);
+
+  const start = stdout.indexOf("[");
+  const end = stdout.lastIndexOf("]");
+  if (start < 0 || end < start) {
+    return {
+      passed: false,
+      details: ["ESLint не отдал JSON: проверить литералы норм нечем"],
+    };
+  }
+
+  type EslintMessage = { ruleId?: string | null; message?: string; line?: number };
+  type EslintResult = { filePath?: string; messages?: EslintMessage[] };
+
+  let results: EslintResult[] = [];
+  try {
+    results = JSON.parse(stdout.slice(start, end + 1)) as EslintResult[];
+  } catch {
+    return { passed: false, details: ["Ответ ESLint не разобрался как JSON"] };
+  }
 
   const details: string[] = [];
   let violations = 0;
-
-  for (const file of allFiles) {
-    const content = readFileSync(file, "utf-8");
-    const lines = content.split("\n");
-    for (let i = 0; i < lines.length; i++) {
-      const line = lines[i];
-      // Ищем числовые литералы в контексте норм
-      const matches = line.match(normContextPattern);
-      if (matches) {
-        for (const m of matches) {
-          // Исключаем импорт из budgets.json
-          if (line.includes("budgets.json") || line.includes("readRegistry")) continue;
-          // Исключаем комментарии
-          if (line.trimStart().startsWith("//")) continue;
-          violations++;
-          details.push(`${relative(REPO_ROOT, file)}:${i + 1}: ${m}`);
-        }
-      }
+  for (const result of results) {
+    for (const message of result.messages ?? []) {
+      if (message.ruleId !== "custom-norms/no-norm-literals") continue;
+      violations++;
+      details.push(
+        `${relative(REPO_ROOT, result.filePath ?? "?").replace(/\\/g, "/")}:${message.line ?? 0}: ${message.message ?? ""}`
+      );
     }
   }
 
@@ -247,7 +307,9 @@ check(5, "Литералы норм в qc/** и scripts/**", () => {
     passed: violations === 0,
     details:
       violations === 0
-        ? ["Литералов норм не найдено"]
+        ? [
+            `Литералов норм не найдено в ${dirs.length} каталогах (правило custom-norms/no-norm-literals)`,
+          ]
         : [`Найдено ${violations} нарушений`, ...details.slice(0, 20)],
   };
 });
