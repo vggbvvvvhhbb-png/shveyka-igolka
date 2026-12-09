@@ -1,21 +1,15 @@
 import type { DesignSpec, PatternSet, RecipeOptions } from "@shveyka/core/pattern/contracts";
 import { missingMeasurements } from "@shveyka/core/pattern/measurements";
 import { ownBaseProvenance } from "@shveyka/core/pattern/provenance";
+import { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError } from "./build-common";
 import { recipeFor } from "./recipes";
 
-/** Припуск по умолчанию, миллиметры (⅜″ по Zeisler). */
-export const DEFAULT_SEAM_ALLOWANCE_MM = 10;
-
-/** Не хватает мерок: ошибка данных, а не падение в середине расчёта. */
-export class MissingMeasurementsError extends Error {
-  readonly missing: string[];
-
-  constructor(missing: string[]) {
-    super(`Не хватает мерок: ${missing.join(", ")}. Заполните их в форме — и выкройка построится.`);
-    this.name = "MissingMeasurementsError";
-    this.missing = missing;
-  }
-}
+/**
+ * Припуск по умолчанию и ошибка «не хватает мерок» — из `./build-common`:
+ * серверная сборка должна бросать тот же класс ошибки, иначе браузер не
+ * отличит «не хватает мерок» от сбоя.
+ */
+export { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError };
 
 export type BuildPatternInput = {
   spec: DesignSpec;
