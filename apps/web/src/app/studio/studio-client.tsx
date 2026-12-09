@@ -465,7 +465,7 @@ export function StudioClient() {
   );
 
   /** Рендеринг содержимого карточки «Чертёж». */
-  const patternContent = (() => {
+  function renderPatternContent() {
     if (!pattern) return null;
     if ("error" in pattern) return <p className="text-sm text-thread">{pattern.error}</p>;
     if (!("pieces" in pattern)) return null;
@@ -599,7 +599,9 @@ export function StudioClient() {
         </p>
       </div>
     );
-  })();
+  }
+
+  const patternContent = renderPatternContent();
 
   /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
   const selectEvent = useCallback(
