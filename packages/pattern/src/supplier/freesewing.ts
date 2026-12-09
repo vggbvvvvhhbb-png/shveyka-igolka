@@ -370,17 +370,26 @@ function opsToSegments(path: FsPath): Segment[] {
     }
     if (!current) continue;
     if (op.type === "line" && isValidPoint(op.to)) {
-      segments.push({ kind: "line", a: current, b: op.to });
+      // Вырожденное ребро (конец совпал с началом) в контур не тащим: оно не
+      // несёт геометрии, но ломает построение припуска — на вырожденной
+      // вершине линия припуска схлопывается и пересекает сама себя.
+      if (distance(current, op.to) > POINT_TOLERANCE_MM) {
+        segments.push({ kind: "line", a: current, b: op.to });
+      }
       current = op.to;
       continue;
     }
     if (op.type === "curve" && isValidPoint(op.to)) {
       // Если контрольные точки валидны — строим Безье, иначе аппроксимируем прямой.
       if (isValidPoint(op.cp1) && isValidPoint(op.cp2)) {
-        segments.push({ kind: "bezier", a: current, c1: op.cp1, c2: op.cp2, b: op.to });
+        if (distance(current, op.to) > POINT_TOLERANCE_MM) {
+          segments.push({ kind: "bezier", a: current, c1: op.cp1, c2: op.cp2, b: op.to });
+        }
       } else {
         // Контрольные точки невалидны (NaN) — аппроксимируем кривую прямой линией.
-        segments.push({ kind: "line", a: current, b: op.to });
+        if (distance(current, op.to) > POINT_TOLERANCE_MM) {
+          segments.push({ kind: "line", a: current, b: op.to });
+        }
       }
       current = op.to;
       continue;

@@ -8,6 +8,7 @@ import type {
   SizeLimits,
 } from "@shveyka/core/pattern/contracts";
 import { checkSeamGraph } from "@shveyka/core/supplier/seam-graph";
+import { checkContourHealth } from "@shveyka/core/pattern/contour";
 import {
   RIGHT_ANGLE_DEG,
   STRAIGHT_ANGLE_DEG,
@@ -843,6 +844,7 @@ export function runQc(
 
   const issues: QcIssue[] = [
     ...checkClosed(pieces),
+    ...checkContourHealth(pieces),
     ...checkDartLegs(pieces),
     ...checkAllowance(pieces),
     ...checkAllowanceTooWide(pieces),

@@ -1,4 +1,5 @@
 import type { PatternPiece, Point, SeamInterface, Segment } from "../pattern/contracts";
+import { segmentLength } from "../pattern/geometry";
 import { readRegistry } from "../registry/paths";
 
 /**
@@ -140,7 +141,12 @@ export function edgePoints(piece: PatternPiece, edge: string): Point[] {
 
 /** Длина ребра детали, миллиметры. */
 export function edgeLength(piece: PatternPiece, edge: string): number {
-  return polylineLength(edgePoints(piece, edge));
+  let total = 0;
+  for (const segment of piece.outline) {
+    if (segment.name !== edge) continue;
+    total += segmentLength(segment);
+  }
+  return total;
 }
 
 /** Есть ли у детали ребро с таким именем. */
@@ -148,13 +154,72 @@ export function hasEdge(piece: PatternPiece, edge: string): boolean {
   return piece.outline.some((segment) => segment.name === edge);
 }
 
-/** Точка на ребре по доле длины дуги (инвариант «надсечки по дуге»). */
+/**
+ * Точка на ребре по доле длины дуги (инвариант «надсечки по дуге»).
+ *
+ * Доля переводится в расстояние по **дуге**: длина ребра считается точно, по
+ * формуле Гаусса-Лёжандра, а не по ломаной. Ломаная короче дуги, и надсечка,
+ * поставленная по ломаной, вставала бы на миллиметр раньше срока.
+ */
 export function pointOnEdge(piece: PatternPiece, edge: string, t: number): Point | null {
-  const points = edgePoints(piece, edge);
-  if (points.length < 2) return null;
-  const total = polylineLength(points);
-  if (total <= 0) return points[0];
+  const segments = piece.outline.filter((segment) => segment.name === edge);
+  if (segments.length === 0) return null;
+  let total = 0;
+  for (const segment of segments) total += segmentLength(segment);
+  if (total <= 0) return segmentStartOf(segments[0]);
+
   const target = total * Math.min(Math.max(t, 0), 1);
+  let walked = 0;
+  for (const segment of segments) {
+    const length = segmentLength(segment);
+    if (walked + length >= target) {
+      return pointAtArc(segment, target - walked);
+    }
+    walked += length;
+  }
+  return pointAtArc(segments[segments.length - 1], segmentLength(segments[segments.length - 1]));
+}
+
+/** Начало сегмента. */
+function segmentStartOf(segment: Segment): Point {
+  if (segment.kind === "arc") {
+    return {
+      x: segment.center.x + segment.r * Math.cos(segment.from),
+      y: segment.center.y + segment.r * Math.sin(segment.from),
+    };
+  }
+  return segment.a;
+}
+
+/**
+ * Точка на сегменте на расстоянии `distance` от его начала по дуге.
+ *
+ * Для кривой Безье точка ищется по ломаной: погрешность шага в 1/24 длины
+ * кривой — доли миллиметра, на два порядка меньше допуска надсечки.
+ */
+function pointAtArc(segment: Segment, distance: number): Point {
+  if (segment.kind === "line") {
+    const length = segmentLength(segment);
+    const ratio = length === 0 ? 0 : Math.min(Math.max(distance / length, 0), 1);
+    return {
+      x: segment.a.x + (segment.b.x - segment.a.x) * ratio,
+      y: segment.a.y + (segment.b.y - segment.a.y) * ratio,
+    };
+  }
+  if (segment.kind === "arc") {
+    const length = segmentLength(segment);
+    const ratio = length === 0 ? 0 : Math.min(Math.max(distance / length, 0), 1);
+    const sweep = segment.to - segment.from;
+    const angle = segment.from + (sweep === 0 ? Math.PI * 2 : sweep) * ratio;
+    return {
+      x: segment.center.x + segment.r * Math.cos(angle),
+      y: segment.center.y + segment.r * Math.sin(angle),
+    };
+  }
+  const points = segmentPoints(segment);
+  const total = polylineLength(points);
+  if (total <= 0) return segment.a;
+  const target = total * Math.min(Math.max(distance / segmentLength(segment), 0), 1);
   let walked = 0;
   for (let i = 1; i < points.length; i += 1) {
     const step = pointDistance(points[i - 1], points[i]);

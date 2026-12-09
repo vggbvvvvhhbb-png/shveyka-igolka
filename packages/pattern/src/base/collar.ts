@@ -17,6 +17,7 @@
  */
 
 import type { Segment } from "@shveyka/core/pattern/contracts";
+import { POINT_IDENTITY_TOLERANCE_MM } from "../norms";
 import { bezierPoints, distance, line, reverseSegments, type P } from "./curves";
 import type { DraftPiece } from "./torso";
 import { COLLAR_TABLE } from "./tables";
@@ -150,6 +151,19 @@ function offsetToMaterialSide(path: P[], widths: number[]): P[] {
       let sweep = Math.atan2(after.y, after.x) - start;
       while (sweep > Math.PI) sweep -= Math.PI * 2;
       while (sweep <= -Math.PI) sweep += Math.PI * 2;
+      // Почти прямой стык: хорда дуги короче допуска отождествления точек, и
+      // две вершины дуги — это одна и та же точка. Без этого между ними
+      // появлялось бы вырожденное ребро, на такой вершине линия припуска
+      // схлопывается и пересекает сама себя. Поэтому на таком стыке берём
+      // одну точку стыка, а не две.
+      if (2 * width * Math.sin(Math.abs(sweep) / 2) < POINT_IDENTITY_TOLERANCE_MM) {
+        const angle = start + sweep / 2;
+        result.push({
+          x: path[i].x + width * Math.cos(angle),
+          y: path[i].y + width * Math.sin(angle),
+        });
+        continue;
+      }
       const steps = Math.max(1, Math.ceil(Math.abs(sweep) / 0.2));
       for (let step = 0; step <= steps; step += 1) {
         const angle = start + (sweep * step) / steps;

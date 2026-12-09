@@ -31,7 +31,7 @@
       "pieces": 1,
       "canvasPaths": 5,
       "pdfPages": 19,
-      "pdfBytes": 157939,
+      "pdfBytes": 157940,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -57,7 +57,7 @@
       "pieces": 1,
       "canvasPaths": 4,
       "pdfPages": 39,
-      "pdfBytes": 336035,
+      "pdfBytes": 336034,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -70,7 +70,7 @@
       "pieces": 6,
       "canvasPaths": 24,
       "pdfPages": 25,
-      "pdfBytes": 741463,
+      "pdfBytes": 741467,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -129,7 +129,7 @@
       "pieces": 10,
       "canvasPaths": 39,
       "pdfPages": 40,
-      "pdfBytes": 16292301,
+      "pdfBytes": 15798478,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -144,7 +144,7 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 36,
-      "pdfBytes": 1653079,
+      "pdfBytes": 1653077,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -172,7 +172,7 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 24,
-      "pdfBytes": 915498,
+      "pdfBytes": 915499,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -206,7 +206,7 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 76,
-      "pdfBytes": 1502992,
+      "pdfBytes": 1502995,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [
         "SEAM_MISMATCH",
@@ -224,7 +224,7 @@
       "pieces": 9,
       "canvasPaths": 30,
       "pdfPages": 34,
-      "pdfBytes": 1700864,
+      "pdfBytes": 1700868,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -253,7 +253,7 @@
       "pieces": 17,
       "canvasPaths": 54,
       "pdfPages": 36,
-      "pdfBytes": 5917990,
+      "pdfBytes": 5917992,
       "attribution": "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -266,7 +266,7 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 18,
-      "pdfBytes": 635888,
+      "pdfBytes": 635887,
       "attribution": "Основа: FreeSewing Корпусной блок (Bent) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -296,7 +296,7 @@
       "pieces": 7,
       "canvasPaths": 29,
       "pdfPages": 24,
-      "pdfBytes": 1058442,
+      "pdfBytes": 1058447,
       "attribution": "Основа: FreeSewing Велосипедные брюки (Cornelius) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -324,7 +324,7 @@
       "pieces": 3,
       "canvasPaths": 12,
       "pdfPages": 13,
-      "pdfBytes": 921066,
+      "pdfBytes": 427410,
       "attribution": "Основа: FreeSewing Приталенный топ (Toni) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -420,13 +420,12 @@
       "pieces": 12,
       "canvasPaths": 36,
       "pdfPages": 31,
-      "pdfBytes": 2410465,
+      "pdfBytes": 2343634,
       "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
       "qcErrors": [
         "SEAM_GRAPH_INCOMPLETE"
       ],
       "qcWarnings": [
-        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
       "downloadable": false,
