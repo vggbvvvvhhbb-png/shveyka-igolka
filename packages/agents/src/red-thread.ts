@@ -23,8 +23,9 @@ import {
   type DraftingProgram,
 } from "@shveyka/core/pattern/program";
 import { buildBookQueries, type BookCitation } from "@shveyka/core/pattern/bookSearch";
+import { MEASUREMENT_LABELS, type MeasurementKey } from "@shveyka/core/pattern/measurements";
 import { ownBaseProvenance, type Provenance } from "@shveyka/core/pattern/provenance";
-import { runProgram } from "@shveyka/pattern";
+import { MissingMeasurementsError, runProgram } from "@shveyka/pattern";
 import { CONTROLLER_AGENT, CONSTRUCTOR_AGENT } from "./orchestrator";
 import { buildRedThreadMessages, buildRedThreadRepairMessages } from "./red-thread-prompt";
 import { searchBooksInLibrary, TEACHER_AGENT, type BookSearcher } from "./teacher";
@@ -242,6 +243,28 @@ function issueList(issues: CompileIssue[]): string[] {
     const where = issue.param ? `${issue.partId}.${issue.param}` : issue.partId;
     return `${where}: ${issue.message}`;
   });
+}
+
+/**
+ * Ответ человеку, когда детали не собрались.
+ *
+ * Не хватает мерок — это данные, а не сбой: человеку нужно сказать, каких
+ * мерок не хватает, и назвать их по-человечески (в форме это «Длина от талии
+ * до колена», а не `trouserKneeLength`). Остальные причины — вопрос к замыслу,
+ * а не к коду: подробности остаются в журнале сервера.
+ */
+function describeBuildFailure(err: unknown): string {
+  if (err instanceof MissingMeasurementsError) {
+    const names = err.missing.map((key) => {
+      const label = MEASUREMENT_LABELS[key as MeasurementKey];
+      return label ?? key;
+    });
+    return `Не хватает мерок: ${names.join(", ")}. Заполните их в форме — и выкройка построится.`;
+  }
+  return (
+    "Не удалось построить детали по этому плану. " +
+    "Опишите изделие подробнее: какие детали нужны и какой силуэт."
+  );
 }
 
 /**
@@ -565,8 +588,14 @@ export async function runRedThread(
     pieces = built.pieces;
     qc = built.qc;
   } catch (err) {
-    const reason = err instanceof Error ? err.message : "Детали не собрались.";
-    const failure = `Не удалось построить детали: ${reason}`;
+    // Подробности — в журнал сервера. Человеку отдавать текст исключения
+    // нельзя: «Не удалось построить детали: TypeError…» — это техническая
+    // ошибка вместо ответа. Наружу идёт просьба уточнить замысел, а в
+    // журнале остаётся причина, по которой чинить.
+    console.warn("[red-thread] детали не собрались", {
+      reason: err instanceof Error ? err.message : "причина неизвестна",
+    });
+    const failure = describeBuildFailure(err);
     emit({ t: "error", message: failure });
     return { pattern: null, plan, program, trace, failure };
   }
