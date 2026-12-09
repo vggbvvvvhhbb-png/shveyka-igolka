@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Notch, PatternPiece, SeamInterface } from "../pattern/contracts";
+import { checkContourHealth } from "../pattern/contour";
 import { checkSeamGraph, edgeLength } from "./seam-graph";
 import {
   buildMutationCases,
@@ -98,7 +99,19 @@ describe("мутационный стенд", () => {
     for (const item of cases) {
       const mutated = cloneState(baseline);
       item.apply(mutated);
-      const findings = checkSeamGraph(mutated.pieces, mutated.seams, ["a:b"]);
+      // Контролёр проверяет выкройку в двух частях: граф швов и здоровье
+      // контура. Обе должны быть видны стенду — иначе объявленный код
+      // замечания нечем подтвердить.
+      const findings = [
+        ...checkSeamGraph(mutated.pieces, mutated.seams, ["a:b"]).map((finding) => ({
+          kind: finding.kind,
+          code: finding.code,
+        })),
+        ...checkContourHealth(mutated.pieces).map((issue) => ({
+          kind: issue.level === "error" ? "fail" : "note",
+          code: issue.code,
+        })),
+      ];
       const codes = findings.map((finding) => finding.code);
       if (item.expectCode) {
         expect(codes, `случай ${item.id}`).toContain(item.expectCode);

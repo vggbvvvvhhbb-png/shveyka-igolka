@@ -23,6 +23,7 @@ import {
   judgeMutation,
   measureThreshold,
   scalePieceInState,
+  type MutationCase,
   type MutationIssue,
   type MutationKind,
   type MutationResult,
@@ -134,10 +135,14 @@ async function run(templateId: string): Promise<number> {
   /**
    * Что контролёр сказал *из-за мутации*.
    *
-   * Сравнение идёт с исходным состоянием, а не с пустым отчётом: заметка,
-   * которая была и до мутации, не может считаться поимкой. Иначе случай
-   * «шов вычеркнут из графа» выглядел бы пойманным по той причине, что
+   * Для нарушения сравнение идёт с исходным состоянием, а не с пустым отчётом:
+   * заметка, которая была и до мутации, не может считаться поимкой. Иначе
+   * случай «шов вычеркнут из графа» выглядел бы пойманным по той причине, что
    * несвязанные детали были несвязанными и раньше.
+   *
+   * А для классов «проверять нечем» и «состав графа» ответ контролёра — это и
+   * есть само замечание: сказать «проверять нечем» нужно и тогда, когда
+   * контролёр сказал это до мутации. Поэтому здесь смотрим на отчёт целиком.
    */
   const baselineKeys = new Set(baseIssues.map(issueKey));
   const causedBy = (issues: MutationIssue[]): MutationIssue[] =>
@@ -145,7 +150,15 @@ async function run(templateId: string): Promise<number> {
 
   const cases = buildMutationCases(baseline);
   const results: MutationResult[] = [];
+  const skipped: MutationCase[] = [];
   for (const item of cases) {
+    if (item.applicable === false) {
+      skipped.push(item);
+      console.log(
+        `\n  [неприменимо] ${item.id}\n      что: ${item.what}\n      почему: ${item.notApplicableReason ?? "к этой форме не относится"}`
+      );
+      continue;
+    }
     const state = cloneState(baseline);
     try {
       item.apply(state);
@@ -157,7 +170,8 @@ async function run(templateId: string): Promise<number> {
       results.push({ case: item, verdict: "silent", rightCode: false, observed: [] });
       continue;
     }
-    const observed = causedBy(controller(state));
+    const report = controller(state);
+    const observed = item.kind === "violation" ? causedBy(report) : report;
     const { verdict, rightCode } = judgeMutation(item.expect, item.expectCode, observed);
     results.push({ case: item, verdict, rightCode, observed });
     console.log(`\n  [${KIND_LABEL[item.kind]}] ${item.id}`);
