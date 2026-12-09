@@ -16,7 +16,7 @@
       "pieces": 2,
       "canvasPaths": 12,
       "pdfPages": 12,
-      "pdfBytes": 258062,
+      "pdfBytes": 258061,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -31,7 +31,7 @@
       "pieces": 1,
       "canvasPaths": 5,
       "pdfPages": 19,
-      "pdfBytes": 157940,
+      "pdfBytes": 157939,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -129,7 +129,7 @@
       "pieces": 10,
       "canvasPaths": 39,
       "pdfPages": 40,
-      "pdfBytes": 15798478,
+      "pdfBytes": 15798479,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -187,7 +187,7 @@
       "pieces": 2,
       "canvasPaths": 9,
       "pdfPages": 13,
-      "pdfBytes": 288019,
+      "pdfBytes": 288018,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [
         "SEAM_MISMATCH",
@@ -206,7 +206,7 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 76,
-      "pdfBytes": 1502995,
+      "pdfBytes": 1502993,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [
         "SEAM_MISMATCH",
@@ -224,7 +224,7 @@
       "pieces": 9,
       "canvasPaths": 30,
       "pdfPages": 34,
-      "pdfBytes": 1700868,
+      "pdfBytes": 1700866,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -266,7 +266,7 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 18,
-      "pdfBytes": 635887,
+      "pdfBytes": 635888,
       "attribution": "Основа: FreeSewing Корпусной блок (Bent) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -309,7 +309,7 @@
       "pieces": 4,
       "canvasPaths": 15,
       "pdfPages": 18,
-      "pdfBytes": 372578,
+      "pdfBytes": 372574,
       "attribution": "Основа: FreeSewing Рубашка с реглином (Shelly) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -420,7 +420,7 @@
       "pieces": 12,
       "canvasPaths": 36,
       "pdfPages": 31,
-      "pdfBytes": 2343634,
+      "pdfBytes": 2343636,
       "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
       "qcErrors": [
         "SEAM_GRAPH_INCOMPLETE"

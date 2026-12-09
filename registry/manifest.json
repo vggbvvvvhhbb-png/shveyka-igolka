@@ -3,7 +3,7 @@
   "kernelVersion": "kernel-v0",
   "grammarVersion": "0.1.0",
   "measureMapVersion": "0.1.0",
-  "budgetsVersion": "1.1.0",
+  "budgetsVersion": "1.2.0",
   "describesBranch": "main",
   "updatedAt": "2026-12-05",
   "note": "Машиночитаемая истина репозитория (§13.1). Промт описывает только main (§1.2): каждый путь помечен exists или planned. Правка — только через docs/solutions/ с новой версией.",

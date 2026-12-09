@@ -21,10 +21,16 @@ describe("прогон gate-efficacy", () => {
   });
 
   it("чистый якорь не даёт замечаний о швах и долевой", () => {
-    const anchor = ANCHORS[0];
-    const pieces = buildAnchor(anchor);
-    expect(walkSeams(pieces)).toEqual([]);
-    expect(checkGrain(pieces)).toEqual([]);
+    // Прибор меряет DR и FPR, поэтому у него должен быть заведомо хороший
+    // якорь: на нём гейт молчит, и пойманная мутация — заслуга контролёра.
+    // Такой якорь ищем сами, а не берём первым по списку: состав якорей
+    // меняется по мере расширения каталога, и зашитый на одно изделие тест
+    // ломался бы на любой правке.
+    const clean = ANCHORS.filter((anchor) => {
+      const pieces = buildAnchor(anchor);
+      return walkSeams(pieces).length === 0 && checkGrain(pieces).length === 0;
+    });
+    expect(clean.length, "нужен хотя бы один якорь без замечаний").toBeGreaterThan(0);
   });
 
   it("повёрнутая долевая ловится проверкой долевой", () => {
@@ -50,7 +56,14 @@ describe("прогон gate-efficacy", () => {
 
   it("по измеренным гейтам есть числа DR и FPR, по неизмеренным — честная пустота", () => {
     const report = runEfficacy();
-    expect(report.anchors.length).toBe(3);
+    // Прогон обязан охватить все якоря: молча пропущенный якорь — тихая
+    // потеря покрытия, и заметить её больше негде.
+    expect(report.anchors.length).toBe(ANCHORS.length);
+    expect(report.skipped ?? []).toEqual([]);
+    // Число якорей не должно падать ниже прежней методики (три якоря).
+    // Расти оно может: новый якорь улучшает замер, и прибор не должен
+    // наказывать за улучшение.
+    expect(report.anchors.length).toBeGreaterThanOrEqual(3);
     expect(report.mutations.length).toBeGreaterThanOrEqual(10);
     for (const gate of report.gates) {
       if (gate.status === "not-measured") {

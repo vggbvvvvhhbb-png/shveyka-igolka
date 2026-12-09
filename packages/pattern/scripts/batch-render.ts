@@ -25,116 +25,20 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-import type { DesignSpec, PatternPiece, QcReport } from "@shveyka/core/pattern/contracts";
+import type { PatternPiece, QcReport } from "@shveyka/core/pattern/contracts";
 import type { Provenance } from "@shveyka/core/pattern/provenance";
 import { repoRoot } from "@shveyka/core/registry/registry";
 import { buildPatternSet } from "../src/build";
-import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
+import { allDesigns } from "../src/designs/catalogue";
 import { buildPatternPdf } from "../src/export/pdf";
 import { pieceSvgPaths } from "../src/export/svg";
-import { RECIPES } from "../src/recipes";
 import { buildSupplierPattern } from "../src/supplier/build";
-import { freesewingMeasurementForms } from "../src/supplier/form";
-import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
 import { withProvenanceGate } from "../src/qc/provenance";
 
 /** Сколько изделей должно проходить DoD. */
 const DOD_MIN_ITEMS = 20;
 
 const REGISTRY_PATH = join(repoRoot(), "registry", "render-batch.json");
-
-/**
- * Мерки нашей базы: опорное тело.
- *
- * Те же значения, что в студии по умолчанию: изделие должно собираться на
- * обычной фигуре, а не на подобранной под рецепт.
- */
-const BASE_MEASUREMENTS: Record<string, number> = {
-  height: 1700,
-  bust: 900,
-  waist: 700,
-  hip: 980,
-  backLength: 420,
-  backWidth: 380,
-  shoulderLength: 130,
-  armholeDepth: 210,
-  neckGirth: 360,
-  armGirth: 320,
-  underarmLength: 200,
-  underarmToDart: 400,
-  waistToKnee: 480,
-  waistToFloor: 1050,
-  trouserFrontLength: 1020,
-  trouserKneeLength: 620,
-  trouserBottomWidth: 380,
-  trouserCrotchDepth: 280,
-  // Мерки основы лифа по Pivnick — в дюймах, как в книге, переведены в мм.
-  pivnickFullWidth: 23 * 25.4,
-  pivnickAboveBustWidth: 22.5 * 25.4,
-  pivnickBustPointsDistance: 9 * 25.4,
-  pivnickBustDepth: 12 * 25.4,
-  pivnickFullLength: 19.25 * 25.4,
-  pivnickCenterLength: 16.25 * 25.4,
-  pivnickAcrossChest: 15 * 25.4,
-  pivnickShoulderSlope: 19.5 * 25.4,
-  pivnickShouldersWidth: 16 * 25.4,
-  pivnickShoulderWidth: 5.5 * 25.4,
-  pivnickFullSideLength: 18.5 * 25.4,
-  pivnickCenterSideLength: 8.5 * 25.4,
-  pivnickWaistFlat: 18.5 * 25.4,
-  pivnickFullWidthBack: 20.75 * 25.4,
-  pivnickAcrossBack: 16 * 25.4,
-  pivnickFullLengthBack: 18.75 * 25.4,
-  pivnickCenterLengthBack: 17.25 * 25.4,
-  pivnickShoulderSlopeBack: 18.75 * 25.4,
-  pivnickShouldersWidthBack: 16.5 * 25.4,
-  pivnickShoulderWidthBack: 5.5 * 25.4,
-};
-
-/** Спецификация по изделию: то, что студия собирает по умолчанию. */
-function specFor(garment: string): DesignSpec {
-  const base: DesignSpec = {
-    garment: garment as DesignSpec["garment"],
-    silhouette: "straight",
-    waistFinish: "none",
-    dartPlacement: "none",
-    sleeve: "none",
-    collar: "none",
-    closure: "none",
-    lengthMm: 700,
-    easeProfile: "classic",
-    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
-  };
-  switch (garment) {
-    case "circle-skirt":
-    case "half-circle-skirt":
-    case "quarter-circle-skirt":
-      return { ...base, garment: garment as DesignSpec["garment"], silhouette: "circle" };
-    case "gored-skirt":
-      return { ...base, garment: "gored-skirt", silhouette: "aline" };
-    case "trousers":
-    case "trousers-pivnick":
-      return {
-        ...base,
-        garment: garment as DesignSpec["garment"],
-        waistFinish: "band",
-        lengthMm: 1020,
-      };
-    case "drawers-child":
-    case "drawers-adult":
-      return { ...base, garment: garment as DesignSpec["garment"], lengthMm: 400 };
-    case "nightgown":
-    case "nightgown-blair":
-      return {
-        ...base,
-        garment: garment as DesignSpec["garment"],
-        silhouette: "aline",
-        lengthMm: 1250,
-      };
-    default:
-      return base;
-  }
-}
 
 /** Что записывается об одном изделии. */
 type BatchRecord = {
@@ -178,49 +82,21 @@ type BatchItem = {
 
 /** Собирает список изделий: наша база и формы поставщика. */
 function items(): BatchItem[] {
-  const list: BatchItem[] = [];
-
-  for (const [garment, recipe] of Object.entries(RECIPES)) {
-    list.push({
-      id: `own:${garment}`,
-      label: `Наша база: ${recipe.id}`,
-      source: "own-base",
-      build: async () => {
-        const built = buildPatternSet({ spec: specFor(garment), measurements: BASE_MEASUREMENTS });
-        return { pieces: built.pieces, qc: built.qc, provenance: built.provenance };
-      },
-    });
-  }
-
-  for (const form of freesewingMeasurementForms()) {
-    list.push({
-      id: `freesewing:${form.template.id}`,
-      label: `FreeSewing: ${form.template.label}`,
-      source: "freesewing",
-      build: async () => {
-        const built = await buildSupplierPattern({
-          spec: {
-            garment: "custom",
-            customLabel: form.template.label,
-            silhouette: "straight",
-            waistFinish: "none",
-            dartPlacement: "none",
-            sleeve: "set-in-1",
-            collar: "none",
-            closure: "none",
-            lengthMm: 600,
-            easeProfile: "classic",
-            seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
-            supplier: { supplierId: "freesewing", templateId: form.template.id },
-          },
-          measurements: REFERENCE_BODY,
-        });
-        return { pieces: built.pieces, qc: built.qc, provenance: built.provenance };
-      },
-    });
-  }
-
-  return list;
+  return allDesigns().map((design) => ({
+    id: design.id,
+    label: design.label,
+    source: design.source,
+    build: async () => {
+      const built =
+        design.source === "freesewing"
+          ? await buildSupplierPattern({
+              spec: design.spec,
+              measurements: design.measurements,
+            })
+          : buildPatternSet({ spec: design.spec, measurements: design.measurements });
+      return { pieces: built.pieces, qc: built.qc, provenance: built.provenance };
+    },
+  }));
 }
 
 /** Прогон: строим, рисуем в канвасе, печатаем в PDF. */

@@ -350,31 +350,27 @@ export function replaceEdgeWithChord(state: MutationState, pieceId: string, edge
 }
 
 /**
- * Укорочение ребра на `byMm` миллиметров.
+ * Изменение длины ребра детали на заданное число миллиметров.
  *
- * Ребро укорачивается пропорционально, от его начала, а следующий кусок
- * контура начинается там, где кончился укороченный: иначе рвётся замыкание
- * контура, и контролёр ловит не ту поломку, которую подложили.
+ * Ребро меняется пропорционально, от его начала, а следующий кусок контура
+ * начинается там, где кончился изменённый: иначе рвётся замыкание контура, и
+ * контролёр ловит не ту поломку, которую подложили.
+ *
+ * `deltaMm` положителен — ребро длиннее, отрицателен — короче.
  */
-export function shortenEdgeInState(
-  state: MutationState,
-  pieceId: string,
-  edge: string,
-  byMm: number
-): void {
-  const piece = pieceOf(state, pieceId);
+export function resizeEdgeInPiece(piece: PatternPiece, edge: string, deltaMm: number): void {
   const outline = piece.outline;
   const indexes = edgeSegments(piece, edge);
   if (indexes.length === 0) {
-    throw new Error(`Стенд: ребра «${edge}» нет в детали «${pieceId}».`);
+    throw new Error(`Стенд: ребра «${edge}» нет в детали «${piece.id}».`);
   }
   const first = indexes[0];
   const last = indexes[indexes.length - 1];
   const length = edgeLength(piece, edge);
-  if (length <= byMm) {
-    throw new Error(`Стенд: ребро «${edge}» короче, чем укорачиваемый кусок.`);
+  if (length + deltaMm <= 0) {
+    throw new Error(`Стенд: ребро «${edge}» короче, чем изменяемый кусок.`);
   }
-  const factor = (length - byMm) / length;
+  const factor = (length + deltaMm) / length;
   const anchor = segmentStartOf(outline[first]);
   const scale = (point: Point): Point => ({
     x: anchor.x + (point.x - anchor.x) * factor,
@@ -403,6 +399,23 @@ export function shortenEdgeInState(
   const movedEnd = segmentEndOf(scaled[last]);
   scaled[nextIndex] = next.kind === "arc" ? next : { ...next, a: movedEnd };
   piece.outline = scaled;
+}
+
+/**
+ * Укорочение ребра на `byMm` миллиметров.
+ *
+ * Ребро укорачивается пропорционально, от его начала, а следующий кусок
+ * контура начинается там, где кончился укороченный: иначе рвётся замыкание
+ * контура, и контролёр ловит не ту поломку, которую подложили.
+ */
+export function shortenEdgeInState(
+  state: MutationState,
+  pieceId: string,
+  edge: string,
+  byMm: number
+): void {
+  const piece = pieceOf(state, pieceId);
+  resizeEdgeInPiece(piece, edge, -byMm);
 }
 
 /**

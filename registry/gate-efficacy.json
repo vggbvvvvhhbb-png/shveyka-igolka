@@ -1,29 +1,138 @@
 {
-  "version": "1.0.0",
-  "measuredAt": "2026-12-08",
+  "version": "1.1.0",
+  "measuredAt": "2026-12-09",
   "method": {
-    "description": "Мутации из каталога §8.6 на трёх заведомо хороших якорях: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях.",
+    "description": "Мутации из каталога §8.6 на заведомо хороших якорях нашей базы: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях. Якорь, на котором нужный гейт срабатывает и без мутации, в знаменатель DR не входит.",
     "anchors": [
       {
-        "id": "circle-skirt",
-        "label": "юбка-солнце",
+        "id": "own:bodice-sloper",
+        "label": "Наша база: bodice-sloper",
         "pieces": 2
       },
       {
-        "id": "slip",
-        "label": "комбинация ICS 1926",
+        "id": "own:circle-skirt",
+        "label": "Наша база: circle-skirt",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt",
+        "label": "Наша база: half-circle-skirt",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt",
+        "label": "Наша база: quarter-circle-skirt",
+        "pieces": 1
+      },
+      {
+        "id": "own:gored-skirt",
+        "label": "Наша база: gored-skirt",
+        "pieces": 6
+      },
+      {
+        "id": "own:drawers-child",
+        "label": "Наша база: drawers-child",
+        "pieces": 1
+      },
+      {
+        "id": "own:drawers-adult",
+        "label": "Наша база: drawers-adult",
         "pieces": 3
       },
       {
-        "id": "gored-skirt",
-        "label": "шестиклинная юбка",
-        "pieces": 7
+        "id": "own:waist",
+        "label": "Наша база: waist-blair",
+        "pieces": 2
+      },
+      {
+        "id": "own:jacket",
+        "label": "Наша база: jacket-base",
+        "pieces": 10
+      },
+      {
+        "id": "own:nightgown",
+        "label": "Наша база: nightgown-base",
+        "pieces": 4
+      },
+      {
+        "id": "own:slip",
+        "label": "Наша база: slip-ics",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers",
+        "label": "Наша база: trousers-base",
+        "pieces": 3
+      },
+      {
+        "id": "own:jacket-blair",
+        "label": "Наша база: jacket-blair",
+        "pieces": 2
+      },
+      {
+        "id": "own:nightgown-blair",
+        "label": "Наша база: nightgown-blair",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers-pivnick",
+        "label": "Наша база: trousers-pivnick",
+        "pieces": 9
       }
     ],
     "mutations": [
       {
-        "id": "notch-shift-5mm",
-        "label": "надсечка сдвинута на 5 мм",
+        "id": "seam-shorten-3mm",
+        "label": "шов укорочен на 3 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "seam-lengthen-10mm",
+        "label": "шов удлинён на 10 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "piece-scale-1.05",
+        "label": "деталь увеличена на 5 %",
+        "gate": 1,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "piece-stretch-1.05",
+        "label": "деталь растянута по ширине на 5 %",
+        "gate": 1,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "notches-deleted",
+        "label": "надсечки детали удалены",
+        "gate": 5,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "notch-edge-renamed",
+        "label": "надсечка переведена на другое ребро",
+        "gate": 5,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "notch-pair-renamed",
+        "label": "пара надсечек переименована на одной детали",
+        "gate": 5,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "remove-piece",
+        "label": "деталь убрана из комплекта",
         "gate": 5,
         "measured": true,
         "detected": false
@@ -36,16 +145,30 @@
         "detected": true
       },
       {
-        "id": "seam-shorten-3mm",
-        "label": "шов укорочен на 3 мм",
-        "gate": 1,
+        "id": "grain-moved-15mm",
+        "label": "долевая сдвинута на 15 мм",
+        "gate": 14,
         "measured": true,
         "detected": true
       },
       {
-        "id": "remove-piece",
-        "label": "деталь убрана из комплекта",
-        "gate": 5,
+        "id": "grain-reversed",
+        "label": "долевая перевёрнута",
+        "gate": 14,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "grain-arrow-shortened",
+        "label": "стрелка долевой укорочена",
+        "gate": 14,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "mirror-piece",
+        "label": "деталь отражена по вертикали",
+        "gate": 1,
         "measured": true,
         "detected": false
       },
@@ -57,19 +180,102 @@
         "detected": false
       },
       {
-        "id": "mirror-piece",
-        "label": "деталь отражена по вертикали",
-        "gate": 1,
+        "id": "allowance-times-5",
+        "label": "припуск увеличен в пять раз",
+        "gate": 18,
         "measured": true,
         "detected": false
       },
       {
+        "id": "allowance-mm-60",
+        "label": "припуск задан в 60 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "allowance-edge-wide",
+        "label": "припуск по одному ребру задан в 60 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "contour-segment-removed",
+        "label": "из контура детали вычеркнут кусок",
+        "gate": 6,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "contour-endpoint-moved",
+        "label": "конец контура сдвинут",
+        "gate": 6,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "contour-segments-swapped",
+        "label": "куски контура переставлены местами",
+        "gate": 6,
+        "measured": true,
+        "detected": true
+      },
+      {
         "id": "curve-to-chord",
-        "label": "кривая заменена хордой",
+        "label": "все кривые заменены хордами",
         "gate": 17,
-        "measured": false,
-        "detected": false,
-        "note": "гейт 17 (горловина — кривая) в main не реализован: проверять нечем"
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "neckline-to-chord",
+        "label": "горловина заменена хордой",
+        "gate": 17,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-to-chord",
+        "label": "пройма заменена хордой",
+        "gate": 17,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "sleeve-cap-shortened",
+        "label": "окат укорочен на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-lengthened",
+        "label": "пройма удлинена на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "trousers-inseam-shortened",
+        "label": "шаговый шов переда укорочен",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-side-shortened",
+        "label": "боковой шов переда укорочен",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-crotch-shortened",
+        "label": "кройный шов переда укорочен",
+        "gate": 3,
+        "measured": true,
+        "detected": false
       },
       {
         "id": "dart-shift-5mm",
@@ -77,6 +283,21 @@
         "gate": null,
         "measured": true,
         "detected": false
+      },
+      {
+        "id": "dart-leg-moved",
+        "label": "нога вытачки сдвинута",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "notch-shift-5mm",
+        "label": "надсечка сдвинута на 5 мм",
+        "gate": 5,
+        "measured": false,
+        "detected": false,
+        "note": "своя база проверяет наличие надсечек, а не их положение: сдвиг надсечки остаётся незамеченным — это слепое пятно гейта 5"
       },
       {
         "id": "swap-upper-under",
@@ -112,41 +333,49 @@
       }
     ],
     "blindSpots": [
-      "notch-shift-5mm",
+      "seam-shorten-3mm",
+      "seam-lengthen-10mm",
       "remove-piece",
-      "double-allowance",
+      "grain-reversed",
       "mirror-piece",
+      "double-allowance",
+      "allowance-times-5",
+      "allowance-mm-60",
+      "allowance-edge-wide",
+      "trousers-inseam-shortened",
+      "trousers-side-shortened",
+      "trousers-crotch-shortened",
       "dart-shift-5mm"
     ],
-    "limitations": "Первый прогон: по 3 инъекции на класс при нормативе n ≥ 139 (§8.6). Все значения — provisional: решение об уровне гейта по такой выборке не принимается. Слепые пятна (blindSpots) — мутации, которые никто не поймал."
+    "limitations": "Выборка пока мала: норматив §8.6 требует n ≥ 139 инъекций на класс, столько ещё не набралось, поэтому все значения — provisional, и решение об уровне гейта по такой выборке не принимается. Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона."
   },
   "gates": {
     "1": {
-      "dr": 0.3333333333333333,
-      "fpr": 0,
-      "n": 6,
+      "dr": 0.23333333333333334,
+      "fpr": 0.2,
+      "n": 60,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 6 < 139: решение об уровне не принимается"
+      "note": "выборка 60 < 139: решение об уровне гейта не принимается"
     },
     "2": {
-      "dr": null,
+      "dr": 0.06666666666666667,
       "fpr": 0,
-      "n": 0,
+      "n": 30,
       "level": "error",
-      "status": "not-measured",
+      "status": "provisional",
       "demoted": false,
-      "note": "мутаций этого класса в прогоне не было"
+      "note": "выборка 30 < 139: решение об уровне гейта не принимается"
     },
     "3": {
-      "dr": null,
-      "fpr": 0,
-      "n": 0,
+      "dr": 0,
+      "fpr": 0.06666666666666667,
+      "n": 42,
       "level": "error",
-      "status": "not-measured",
+      "status": "provisional",
       "demoted": false,
-      "note": "мутаций этого класса в прогоне не было"
+      "note": "выборка 42 < 139: решение об уровне гейта не принимается"
     },
     "4": {
       "dr": null,
@@ -158,22 +387,22 @@
       "note": "гейт не реализован в main — измерять нечего"
     },
     "5": {
-      "dr": 0,
+      "dr": 0.4,
       "fpr": 0,
-      "n": 6,
+      "n": 60,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 6 < 139: решение об уровне не принимается"
+      "note": "выборка 60 < 139: решение об уровне гейта не принимается"
     },
     "6": {
-      "dr": null,
+      "dr": 0.9333333333333333,
       "fpr": 0,
-      "n": 0,
+      "n": 45,
       "level": "error",
-      "status": "not-measured",
+      "status": "provisional",
       "demoted": false,
-      "note": "мутаций этого класса в прогоне не было"
+      "note": "выборка 45 < 139: решение об уровне гейта не принимается"
     },
     "7": {
       "dr": null,
@@ -239,13 +468,13 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "14": {
-      "dr": 1,
-      "fpr": 0,
-      "n": 3,
+      "dr": 0.6730769230769231,
+      "fpr": 0.13333333333333333,
+      "n": 52,
       "level": "warn",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 3 < 139: решение об уровне не принимается"
+      "note": "выборка 52 < 139: решение об уровне гейта не принимается"
     },
     "15": {
       "dr": null,
@@ -266,22 +495,22 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "17": {
-      "dr": null,
-      "fpr": null,
-      "n": 0,
+      "dr": 0.17777777777777778,
+      "fpr": 0,
+      "n": 45,
       "level": "error",
-      "status": "not-measured",
+      "status": "provisional",
       "demoted": false,
-      "note": "мутационного класса для этого гейта в прогоне не было"
+      "note": "выборка 45 < 139: решение об уровне гейта не принимается"
     },
     "18": {
       "dr": 0,
       "fpr": 0,
-      "n": 3,
+      "n": 60,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 3 < 139: решение об уровне не принимается"
+      "note": "выборка 60 < 139: решение об уровне гейта не принимается"
     },
     "19": {
       "dr": null,
