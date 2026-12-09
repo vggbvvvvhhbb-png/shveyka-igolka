@@ -256,6 +256,25 @@ describe("красная нить: класс не подменяется", () =
     expect(user.content).toContain("Юбка-карандаш");
     expect(result.failure).toBeNull();
   });
+
+  it("объявление модели — не доказательство: подмену ловит контролёр по геометрии", async () => {
+    // Модель объявила тот же класс, что просили, — предварительная проверка
+    // прошла. Но построено полотнище с расклешем: ни пояса, ни сужения по
+    // талии у юбки-карандаш нет. Настоящая проверка — по построенным деталям,
+    // а не по слову модели.
+    const sameClass = { ...VALID_PLAN, garmentClass: "pencil-skirt" };
+    const result = await run(
+      { analyze: async () => answerWithPlan(sameClass) },
+      { intent: pencilIntent }
+    );
+
+    const substitution = result.pattern?.qc.issues.find(
+      (issue) => issue.code === "CLASS_SUBSTITUTION"
+    );
+    expect(substitution).toBeDefined();
+    expect(substitution?.level).toBe("error");
+    expect(substitution?.human).toContain("Юбка-карандаш");
+  });
 });
 
 describe("красная нить: честная неудача вместо технической ошибки", () => {
@@ -298,5 +317,145 @@ describe("красная нить: честная неудача вместо т
     expect(last.content).toContain("оборвался");
     expect(last.content).toContain("короче");
     expect(result.failure).toBeNull();
+  });
+});
+
+describe("красная нить: ни один сценарий не заканчивается технической ошибкой", () => {
+  /**
+   * Следы кода, которые человеку показывать нельзя.
+   *
+   * Ответ должен говорить, что делать, а не как именно сломался внутренний
+   * код: «TypeError» или «undefined» в сообщении — это техническая ошибка,
+   * которой человек ничего не исправит.
+   */
+  const technicalMarks = [
+    "undefined",
+    "null",
+    "typeerror",
+    "referenceerror",
+    "cannot read",
+    "is not a function",
+    "at object",
+    "node_modules",
+    "stack trace",
+    "exception",
+  ];
+
+  /**
+   * Ответ человеку: не пустой, без следов кода.
+   */
+  function expectHonestAnswer(failure: string | null): void {
+    expect(failure).not.toBeNull();
+    const text = (failure ?? "").toLowerCase();
+    expect(text.length).toBeGreaterThan(0);
+    for (const mark of technicalMarks) {
+      expect(text).not.toContain(mark);
+    }
+  }
+
+  /**
+   * План с деталью брюк: программа собирается, а мерок брюк в наборе нет —
+   * построение падает уже после компиляции.
+   */
+  const TROUSERS_PLAN = {
+    garmentLabel: "Брюки",
+    intent,
+    parts: [
+      {
+        id: "waistband",
+        role: "Пояс брюк",
+        archetype: "trousers-waistband",
+        params: {
+          waistMm: { kind: "measurement", of: "waist" },
+          widthMm: { kind: "preset", name: "trousers-band-width" },
+        },
+      },
+    ],
+  };
+
+  /** Сценарии, в которых выкройка не получается. */
+  const scenarios: Array<{
+    name: string;
+    deps: RedThreadDeps;
+    input?: Partial<RedThreadInput>;
+  }> = [
+    {
+      name: "модель ответила не по формату",
+      deps: { analyze: async () => "не знаю, как это сделать" },
+    },
+    {
+      name: "план не прошёл проверку схемы",
+      deps: { analyze: async () => answerWithPlan({ ...VALID_PLAN, parts: "не список" }) },
+    },
+    {
+      name: "доля вне диапазона",
+      deps: {
+        analyze: async () =>
+          answerWithPlan({
+            ...VALID_PLAN,
+            parts: [
+              {
+                ...VALID_PLAN.parts[0],
+                params: {
+                  ...VALID_PLAN.parts[0].params,
+                  flareMm: { kind: "ratio", of: "waist", value: 9 },
+                },
+              },
+            ],
+          }),
+      },
+    },
+    {
+      name: "класс изделия подменён",
+      deps: {
+        analyze: async () => answerWithPlan({ ...VALID_PLAN, garmentClass: "elastic-skirt" }),
+      },
+      input: { intent: "Хочу юбку-карандаш из плотной ткани" },
+    },
+    {
+      name: "мерка человека не задана",
+      deps: {
+        analyze: async () =>
+          answerWithPlan({
+            ...VALID_PLAN,
+            parts: [
+              {
+                ...VALID_PLAN.parts[0],
+                params: {
+                  ...VALID_PLAN.parts[0].params,
+                  lengthMm: { kind: "measurement", of: "waistToFloor" },
+                },
+              },
+            ],
+          }),
+      },
+    },
+    {
+      name: "параметры изделия не проходят проверку",
+      deps: { analyze: async () => answerWithPlan() },
+      input: { spec: { seamAllowanceMm: 100 } },
+    },
+    {
+      name: "детали не собрались",
+      deps: { analyze: async () => answerWithPlan(TROUSERS_PLAN) },
+    },
+  ];
+
+  for (const scenario of scenarios) {
+    it(`«${scenario.name}» заканчивается ответом человеку, а не ошибкой`, async () => {
+      const result = await run(scenario.deps, scenario.input);
+
+      expectHonestAnswer(result.failure);
+      expect(result.pattern).toBeNull();
+    });
+  }
+
+  it("не хватает мерок — называем их по-человечески, а не ключом", async () => {
+    const result = await run({ analyze: async () => answerWithPlan(TROUSERS_PLAN) });
+
+    expect(result.failure).toContain("Не хватает мерок");
+    // Человек читает подпись в форме, а не внутренний ключ.
+    expect(result.failure).toContain("Длина от талии до колена");
+    expect(result.failure).not.toContain("trouserKneeLength");
   });
 });
