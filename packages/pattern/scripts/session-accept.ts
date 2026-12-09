@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Приёмка сессии — 12 проверок.
+ * Приёмка сессии — 13 проверок.
  *
  * Возвращает RED со списком причин, если хотя бы одна проверка не пройдена.
  * Если вернул GREEN — скрипт написан неправильно, переписать.
@@ -597,6 +597,113 @@ check(12, "doc_tokens ≤ бюджета", () => {
 });
 
 // ============================================================================
+// 13. Число тестов не уменьшилось
+// ============================================================================
+check(13, "Число тестов не уменьшилось", () => {
+  // Прибор, который шумит, не виден. Раньше покрытие можно было уронить молча:
+  // тест убрали, CI остался зелёным, и никто этого не замечал. Зелёный CI без
+  // счёта тестов значит ровно одно — «тесты зелёные», а не «покрытие есть».
+  //
+  // База сравнения — то, что уже опубликовано (origin/main): счёт тестов
+  // должен только расти. Расти ему ничего не мешает: добавленный тест —
+  // усиление прибора, и наказывать за него нельзя.
+  const pattern = "^[[:space:]]*(it|test)(\\.[A-Za-z]+)?[[:space:]]*\\(";
+
+  /** Тестовые файлы рабочего дерева: пакеты и приложения, без служебных папок. */
+  function currentTestFiles(): string[] {
+    const out: string[] = [];
+    for (const root of ["packages", "apps"]) {
+      const base = join(REPO_ROOT, root);
+      if (!existsSync(base)) continue;
+      const stack = [base];
+      while (stack.length > 0) {
+        const dir = stack.pop() as string;
+        for (const entry of readdirSync(dir)) {
+          if (entry === "node_modules" || entry.startsWith(".")) continue;
+          const full = join(dir, entry);
+          if (statSync(full).isDirectory()) {
+            stack.push(full);
+            continue;
+          }
+          if (entry.endsWith(".test.ts") || entry.endsWith(".test.tsx")) {
+            out.push(relative(REPO_ROOT, full).replace(/\\/g, "/"));
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  /** Счёт объявлений тестов в файле рабочего дерева. */
+  function countInFile(file: string): number {
+    const source = readFileSync(join(REPO_ROOT, file), "utf-8");
+    const matches = source.match(/^\s*(?:it|test)(?:\.\w+)?\s*\(/gm);
+    return matches ? matches.length : 0;
+  }
+
+  /** Пакет по пути файла. */
+  function packageOf(file: string): string {
+    const parts = file.split("/");
+    return parts.length >= 2 ? `${parts[0]}/${parts[1]}` : "прочее";
+  }
+
+  // База: опубликованное состояние. Если origin/main недоступен (свежий клон) —
+  // сравниваем с HEAD, и говорим об этом прямо.
+  const { code: revCode } = run("git rev-parse --verify origin/main", REPO_ROOT);
+  const baselineRev = revCode === 0 ? "origin/main" : "HEAD";
+
+  /** Счёт по ревизии: пакет → число тестов. */
+  function baselineCounts(): Map<string, number> {
+    const out = new Map<string, number>();
+    const { stdout } = run(
+      `git grep -c -E "${pattern}" ${baselineRev} -- "*.test.ts" "*.test.tsx"`,
+      REPO_ROOT
+    );
+    for (const line of stdout.split("\n")) {
+      // Формат: <ревизия>:<путь>:<число>
+      const match = line.match(/^[^:]+:(.+):(\d+)$/);
+      if (!match) continue;
+      const pkg = packageOf(match[1]);
+      out.set(pkg, (out.get(pkg) ?? 0) + Number(match[2]));
+    }
+    return out;
+  }
+
+  const baseline = baselineCounts();
+  const current = new Map<string, number>();
+  for (const file of currentTestFiles()) {
+    const pkg = packageOf(file);
+    current.set(pkg, (current.get(pkg) ?? 0) + countInFile(file));
+  }
+
+  const packages = [...new Set([...baseline.keys(), ...current.keys()])].sort();
+  const details: string[] = [];
+  let shrunk = false;
+
+  for (const pkg of packages) {
+    const before = baseline.get(pkg) ?? 0;
+    const after = current.get(pkg) ?? 0;
+    if (after < before) {
+      shrunk = true;
+      details.push(`${pkg}: тестов было ${before}, стало ${after} — покрытие уменьшилось`);
+    } else if (after > before) {
+      details.push(`${pkg}: тестов было ${before}, стало ${after}`);
+    }
+  }
+
+  const totalBefore = [...baseline.values()].reduce((sum, n) => sum + n, 0);
+  const totalAfter = [...current.values()].reduce((sum, n) => sum + n, 0);
+  details.unshift(`База: ${baselineRev}. Всего тестов: было ${totalBefore}, стало ${totalAfter}.`);
+
+  return {
+    passed: !shrunk,
+    details: shrunk
+      ? details
+      : [`Покрытие не уменьшилось: ${totalAfter} тестов против ${totalBefore} в ${baselineRev}`],
+  };
+});
+
+// ============================================================================
 // Итог
 // ============================================================================
 console.log("\n═══════════════════════════════════════");
@@ -611,8 +718,8 @@ for (const r of results) {
   console.log(`${icon} #${r.id} ${r.name}`);
 }
 
-console.log(`\nПройдено: ${passed}/12`);
-console.log(`Провалено: ${failed}/12`);
+console.log(`\nПройдено: ${passed}/${results.length}`);
+console.log(`Провалено: ${failed}/${results.length}`);
 
 if (failed > 0) {
   console.log("\n❌ ПРИЁМКА: RED");
