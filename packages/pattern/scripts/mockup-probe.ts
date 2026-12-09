@@ -23,7 +23,7 @@ import { buildSupplierPattern } from "../src/supplier/build";
 import { freesewingMeasurementForms } from "../src/supplier/form";
 import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
 import { buildMockupKit } from "../src/mockup/kit";
-import { readRegistry } from "@shveyka/core/registry/registry";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 
 /** Решение владельца о дизайнах под макет. */
 type Selection = {
@@ -42,8 +42,7 @@ const REGISTRY_PATH = join(repoRoot(), "registry", "mockup-plan.json");
 const FABRIC_WIDTH_MM = 1400;
 
 /** Стандартный припуск на швы из реестра нормативов. */
-const SEAM_ALLOWANCE_MM = readRegistry<{ value: number }>("budgets.json").norms.defaultSeamAllowance
-  .value;
+const SEAM_ALLOWANCE_MM = DEFAULT_SEAM_ALLOWANCE_MM;
 
 /** Что записывается по одному дизайну. */
 type DesignRecord = {

@@ -30,6 +30,7 @@ import { repoRoot, readRegistry } from "@shveyka/core/registry/paths";
 import { maxGeometryShift } from "@shveyka/core/supplier/contract-kit";
 import type { SupplierProgram } from "@shveyka/core/supplier/contract";
 import { createFreesewingAdapter, FREESEWING_TEMPLATES } from "../src/supplier/freesewing";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 import { REFERENCE_BODY, SCAN_CANDIDATES } from "../src/supplier/fixtures/reference-body";
 
 /**
@@ -107,7 +108,7 @@ for (const template of FREESEWING_TEMPLATES) {
     supplierId: "freesewing",
     templateId: template.id,
     options: {},
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
   const mapped = adapter.mapMeasurements(REFERENCE_BODY, program);
   if (mapped.unmapped.length > 0) {

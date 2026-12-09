@@ -81,8 +81,8 @@ async function measure(): Promise<Record<string, BuildRecord>> {
         .filter((issue) => issue.level === "warn")
         .map((issue) => issue.code)
         .filter((code, index, list) => list.indexOf(code) === index),
-      attribution: result.provenance.attribution,
-      settingsDigest: result.provenance.settingsDigest,
+      attribution: result.provenance?.attribution ?? "происхождение не объявлено",
+      settingsDigest: result.provenance?.settingsDigest ?? "",
       warnings: result.warnings,
     };
   }

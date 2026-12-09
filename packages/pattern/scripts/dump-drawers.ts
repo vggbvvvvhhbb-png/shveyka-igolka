@@ -15,6 +15,7 @@ import { resolve, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildAdultDrawers, buildChildDrawers } from "../src/recipes/drawers-blair";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(here, "../../../.temp/pattern");
@@ -31,10 +32,10 @@ const spec: DesignSpec = {
   closure: "none",
   lengthMm: 600,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
-const options = { modernEase: {}, seamAllowanceMm: 10 };
+const options = { modernEase: {}, seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM };
 
 /** Точки контура детали в миллиметрах — по 60 точек на ребро. */
 function outlinePoints(piece: {

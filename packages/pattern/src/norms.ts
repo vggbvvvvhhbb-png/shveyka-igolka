@@ -25,6 +25,17 @@ export const SEAM_TOLERANCE_MM = budgets.norms.pairedSeams.value;
 /** Допуск незамкнутости контура детали, мм (гейт 6). */
 export const CLOSURE_TOLERANCE_MM = budgets.norms.closure.value;
 
+/**
+ * Допуск отождествления точки, мм.
+ *
+ * Именованная точка конструкции и конец ребра — это одна и та же точка, но
+ * приходят они из разных вычислений, и расхождение укладывается в общий
+ * бюджет допуска геометрической цепочки (§4.3, CL-2). Отдельной таблицы на
+ * отождествление точек в реестре нет, поэтому скрипт берёт этот бюджет, а не
+ * заводит своё число «на глаз» (инвариант 27).
+ */
+export const POINT_IDENTITY_TOLERANCE_MM = budgets.norms.clipperTotalError.value;
+
 /** Допуск отклонения долевой от перпендикуляра к талии, градусы (гейт 14). */
 export const GRAIN_ANGLE_TOLERANCE_DEG = budgets.norms.grain.value.angleToleranceDeg;
 

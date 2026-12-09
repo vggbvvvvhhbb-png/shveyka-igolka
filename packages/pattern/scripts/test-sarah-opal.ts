@@ -1,5 +1,6 @@
 import { buildSupplierPattern } from "../src/supplier/build";
 import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 
 async function test() {
   for (const templateId of ["sarah", "opal"]) {
@@ -17,7 +18,7 @@ async function test() {
           closure: "none",
           lengthMm: 600,
           easeProfile: "classic",
-          seamAllowanceMm: 10,
+          seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
           supplier: { supplierId: "freesewing", templateId },
         },
         measurements: REFERENCE_BODY,

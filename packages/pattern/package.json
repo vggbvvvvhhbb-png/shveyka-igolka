@@ -17,7 +17,7 @@
     "./export/*": "./src/export/*.ts"
   },
   "scripts": {
-    "lint": "eslint src/",
+    "lint": "eslint src/ scripts/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build:font": "node scripts/build-font.mjs"

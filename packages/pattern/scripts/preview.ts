@@ -16,6 +16,8 @@ import { resolve } from "node:path";
 import type { DesignSpec, PatternPiece, Segment } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../src/build";
 import { bezierPoints, type P } from "../src/base/curves";
+import { PAGE_MARGIN_MM } from "../src/export/pdf";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 
 /** Типовой набор мерок студии: женская фигура 90/70/98. */
 const TORSO_MEASUREMENTS: Record<string, number> = {
@@ -53,7 +55,7 @@ const SPECS: Record<string, { spec: DesignSpec; measurements: Record<string, num
       closure: "none",
       lengthMm: 700,
       easeProfile: "classic",
-      seamAllowanceMm: 10,
+      seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
     },
     measurements: TORSO_MEASUREMENTS,
   },
@@ -68,7 +70,7 @@ const SPECS: Record<string, { spec: DesignSpec; measurements: Record<string, num
       closure: "none",
       lengthMm: 1250,
       easeProfile: "classic",
-      seamAllowanceMm: 10,
+      seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
     },
     measurements: TORSO_MEASUREMENTS,
   },
@@ -83,7 +85,7 @@ const SPECS: Record<string, { spec: DesignSpec; measurements: Record<string, num
       closure: "none",
       lengthMm: 1020,
       easeProfile: "classic",
-      seamAllowanceMm: 10,
+      seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
     },
     measurements: TROUSERS_MEASUREMENTS,
   },
@@ -271,7 +273,7 @@ async function main(): Promise<void> {
   // Раскладка: детали в ряд, каждая на своей «подложке», чтобы читалась
   // форма, а не каша линий.
   const gap = 80;
-  const margin = 50;
+  const margin = PAGE_MARGIN_MM;
   const sheetWidth = 2400;
   const laid = layout(pattern.pieces, sheetWidth, gap, margin);
 

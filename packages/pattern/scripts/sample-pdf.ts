@@ -13,6 +13,7 @@ import { fileURLToPath } from "node:url";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../src/build";
 import { buildPatternPdf } from "../src/export/pdf";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outDir = resolve(here, "../../../.temp/pattern");
@@ -27,7 +28,7 @@ const spec: DesignSpec = {
   closure: "none",
   lengthMm: 600,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
 async function main() {

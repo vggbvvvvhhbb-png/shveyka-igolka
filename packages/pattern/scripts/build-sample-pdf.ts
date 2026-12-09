@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../src/build";
 import { buildPatternPdf } from "../src/export/pdf";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 
 /** Мерки для проверки: талия 70 см, бёдра 98 см, до колена 45 см. */
 const MEASUREMENTS = { waist: 700, hip: 980, waistToKnee: 450 };
@@ -32,7 +33,7 @@ const SKIRT: DesignSpec = {
   closure: "none",
   lengthMm: 600,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
 /** Детские панталоны: кривые рёбра и непрямые углы. */
@@ -46,7 +47,7 @@ const DRAWERS: DesignSpec = {
   closure: "none",
   lengthMm: 400,
   easeProfile: "classic",
-  seamAllowanceMm: 10,
+  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
 };
 
 async function main(): Promise<void> {

@@ -12,6 +12,7 @@
 import type { Point, Segment } from "@shveyka/core/pattern/contracts";
 import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
 import { segmentLength } from "../src/geometry/path";
+import { POINT_IDENTITY_TOLERANCE_MM } from "../src/norms";
 
 type FsPoint = { x: number; y: number };
 type FsOp = { type: string; to?: FsPoint; cp1?: FsPoint; cp2?: FsPoint };
@@ -103,7 +104,7 @@ const design = new Design({
 
 const drafted = design.draft();
 const parts = drafted.parts?.[0] ?? {};
-const TOLERANCE = 0.05;
+const TOLERANCE = POINT_IDENTITY_TOLERANCE_MM;
 
 for (const [name, data] of Object.entries(parts)) {
   if (data.hidden) continue;

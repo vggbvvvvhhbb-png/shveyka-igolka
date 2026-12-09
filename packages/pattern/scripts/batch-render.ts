@@ -29,6 +29,7 @@ import type { DesignSpec, PatternPiece, QcReport } from "@shveyka/core/pattern/c
 import type { Provenance } from "@shveyka/core/pattern/provenance";
 import { repoRoot } from "@shveyka/core/registry/registry";
 import { buildPatternSet } from "../src/build";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 import { buildPatternPdf } from "../src/export/pdf";
 import { pieceSvgPaths } from "../src/export/svg";
 import { RECIPES } from "../src/recipes";
@@ -102,7 +103,7 @@ function specFor(garment: string): DesignSpec {
     closure: "none",
     lengthMm: 700,
     easeProfile: "classic",
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
   switch (garment) {
     case "circle-skirt":
@@ -209,7 +210,7 @@ function items(): BatchItem[] {
             closure: "none",
             lengthMm: 600,
             easeProfile: "classic",
-            seamAllowanceMm: 10,
+            seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
             supplier: { supplierId: "freesewing", templateId: form.template.id },
           },
           measurements: REFERENCE_BODY,
@@ -235,7 +236,9 @@ async function measure(): Promise<BatchRecord[]> {
       let canvasPaths = 0;
       for (const piece of built.pieces) {
         const paths = pieceSvgPaths(piece);
-        canvasPaths += Object.values(paths).filter((value) => value.length > 0).length;
+        canvasPaths += Object.values(paths).filter(
+          (value) => value !== null && value.length > 0
+        ).length;
       }
 
       // Наш PDF: то же, что уходит человеку.
@@ -244,7 +247,7 @@ async function measure(): Promise<BatchRecord[]> {
         fabricWidthMm: 1400,
         format: "a4-butt",
         title: item.label,
-        provenance: built.provenance?.attribution,
+        attribution: built.provenance?.attribution,
       });
 
       const errors = qc.issues.filter((issue) => issue.level === "error");
