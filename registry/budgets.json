@@ -1,6 +1,6 @@
 {
-  "version": "1.2.0",
-  "updatedAt": "2026-12-08",
+  "version": "1.3.0",
+  "updatedAt": "2026-12-09",
   "note": "Единственный источник допусков и норм (§13.1). Числовые литералы допусков в коде qc/** запрещены (инвариант 27, A7): код читает норму отсюда и знает её {table, version, row}. Правка — только через docs/solutions/ с новой версией.",
   "norms": {
     "pairedSeams": {
@@ -342,9 +342,9 @@
       "tokenizer": "cl100k_base",
       "countsTables": false,
       "maxPerSection": 3284,
-      "maxTotal": 37947,
+      "maxTotal": 38018,
       "baseline": {
-        "total": 37947,
+        "total": 38018,
         "perSection": {
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §0. Целевая функция": 1799,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 1641,
@@ -376,10 +376,10 @@
           "docs/solutions/00-index.md ## Допущения об именах (проверены)": 176,
           "docs/solutions/00-index.md ## Подключение ядра": 266,
           "docs/solutions/00-index.md ## Переменные окружения (`.env.example`)": 127,
-          "docs/solutions/00-index.md ## Проверка": 466
+          "docs/solutions/00-index.md ## Проверка": 537
         }
       },
-      "note": "Baseline измерен 09.12.2026 (cl100k_base, без таблиц): 37947 токенов по двум файлам из «files». Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. «Раздел» = блок «## »."
+      "note": "Baseline переизмерен 09.12.2026 (cl100k_base, без таблиц): 38018 токенов по двум файлам из «files». Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. Рост на 71 токен — решение 76: индекс назвал шестой пробник и настоящий счёт тестов (1942 вместо 1830). «Раздел» = блок «## »."
     },
     "gateEfficacy": {
       "drMin": 0.9,
