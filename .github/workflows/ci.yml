@@ -43,3 +43,15 @@ jobs:
       # ответ контролёра на чужую форму — запись измерения, а не заявление.
       - name: сборка на форме поставщика воспроизводится
         run: pnpm --filter @shveyka/pattern exec tsx scripts/supplier-probe.ts --check
+      # Пакетный рендер: сколько изделий проходит наш канвас и наш PDF (§16.3).
+      # Пробник шестой из шести: несломанный пробник, который никто не запускает,
+      # хуже отсутствующего — он молчит.
+      - name: пакетный рендер воспроизводится
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/batch-render.ts --check
+      # Комплект макета: то, что человек берёт в руки (итерация 2, §16.3).
+      - name: комплект макета воспроизводится
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/mockup-probe.ts --check
+      # Мутационный стенд: умеет ли контролёр ловить поломки (§8.6). Стенд сам
+      # выходит с кодом 1, если поломка осталась незамеченной.
+      - name: мутационный стенд ловит поломки
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/mutation-probe.ts
