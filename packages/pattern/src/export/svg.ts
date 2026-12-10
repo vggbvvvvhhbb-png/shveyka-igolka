@@ -300,7 +300,7 @@ export function pieceSvgPaths(piece: PatternPiece): PieceSvgPaths {
   return {
     outline: segmentsToPathD(piece.outline),
     allowance: allowance ? segmentsToPathD(allowance) : null,
-    notches: segmentsToPathD(notchSegments(piece)),
+    notches: notchSegments(piece).map(segmentToPathD).join(" "),
     grain: grainArrow(piece),
     fold: foldLine(piece),
     darts: dartPath(piece),
