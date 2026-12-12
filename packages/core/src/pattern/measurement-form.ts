@@ -47,8 +47,16 @@ export const CUSTOM_GARMENT_KEY = "custom";
  */
 const BASE_FIELDS = ["waist", "hip"] as const;
 
-/** Мерки по замыслу: как было — талия, бёдра, грудь, талия–колено. */
-const CUSTOM_FIELDS = [...BASE_FIELDS, "bust", "waistToKnee"] as const;
+/** Мерки по замыслу: талия, бёдра, грудь, талия–колено, длина спины, обхват руки, подмышечная длина, обхват шеи. */
+const CUSTOM_FIELDS = [
+  ...BASE_FIELDS,
+  "bust",
+  "waistToKnee",
+  "backLength",
+  "armGirth",
+  "underarmLength",
+  "neckGirth",
+] as const;
 
 /** Подсказка «как мерить» из словаря брюк. */
 function trousersHint(key: string): string | undefined {

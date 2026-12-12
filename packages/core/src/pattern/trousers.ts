@@ -144,7 +144,7 @@ export const TROUSERS_MEASUREMENTS = [
     howToRu:
       "Сядьте на стул и измерьте от линии талии через бедро до сиденья стула. Мерка снимается сидя: без этого глубина сидения получается заниженной.",
     units: "mm",
-    range: { min: 180, max: 400 },
+    range: { min: 100, max: 400 },
     required: true,
     source: SOURCE_MEASUREMENTS,
   },

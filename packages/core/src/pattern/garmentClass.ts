@@ -35,7 +35,8 @@ export type GarmentClassId =
   | "blouse"
   | "pillowcase"
   | "curtains"
-  | "bedding";
+  | "bedding"
+  | "trousers";
 
 /** Описание класса изделия. */
 export type GarmentClass = {
@@ -135,6 +136,12 @@ export const GARMENT_CLASSES: Record<GarmentClassId, GarmentClass> = {
     label: "Постельный комплект",
     catalogTypes: ["bedding_set"],
     hints: ["постельный комплект", "пододеяльник", "простыня", "простыню"],
+  },
+  trousers: {
+    id: "trousers",
+    label: "Брюки классические",
+    catalogTypes: ["trousers"],
+    hints: ["брюки", "брюк", "штаны", "джинсы", "шорты", "trousers", "pants", "slacks"],
   },
 };
 

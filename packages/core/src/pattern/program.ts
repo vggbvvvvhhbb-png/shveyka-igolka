@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MEASUREMENT_KEYS } from "./measurements";
+import { MEASUREMENT_KEYS, MEASUREMENT_LABELS } from "./measurements";
 import {
   ARCHETYPES,
   BLUEPRINTS,
@@ -465,7 +465,7 @@ export function compilePlan(
             issues.push({
               partId: part.id,
               param: paramSpec.name,
-              message: `Нет мерки «${binding.of}» — спросите её у человека.`,
+              message: `Мерка «${MEASUREMENT_LABELS[binding.of as keyof typeof MEASUREMENT_LABELS] ?? binding.of}» не указана — укажите её в форме.`,
             });
             continue;
           }

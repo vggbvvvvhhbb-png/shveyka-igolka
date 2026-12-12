@@ -49,6 +49,7 @@ export * from "./pattern/handles";
 export * from "./pattern/pivnick";
 export * from "./pattern/trousers";
 export * from "./pattern/measurement-form";
+export * from "./pattern/size-tables";
 export * from "./pattern/pieces";
 export * from "./pattern/format";
 export * from "./pattern/archetypes";

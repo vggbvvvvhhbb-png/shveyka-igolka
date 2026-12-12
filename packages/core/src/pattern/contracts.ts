@@ -207,6 +207,36 @@ export const GARMENT_CATALOG = [
     difficulty: "сложное",
     source: { book: "Pivnick 1949", chapter: "XX", page: 261 },
   },
+  {
+    id: "pencil-skirt",
+    label: "Юбка-карандаш",
+    stage: 4,
+    // Сужающаяся полочка и спинка с вытачками по талии, пояс.
+    // Класс pencil-skirt требует: пояс + вытачки/сужение по талии.
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 88 },
+  },
+  {
+    id: "a-line-dress",
+    label: "Платье А-силуэта",
+    stage: 4,
+    // Прямые полочка и спинка с расклешем от талии, рукава, воротник/стойка, застёжка.
+    // Класс a-line-dress требует: расклешение подола ≥ 1.2× талии.
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 101 },
+  },
+  {
+    id: "shirt-dress",
+    label: "Платье-рубашка",
+    stage: 4,
+    // Прямые полочка и спинка, рукава с манжетами, стойка воротника/воротник, застёжка на планке.
+    // Класс shirt-dress требует: рукав, воротник/стойка, застёжка, минимум 2 детали (перед/зад).
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Blair 1897", chapter: "Plain Waist", page: 57 },
+  },
 ] as const;
 
 export type GarmentId = (typeof GARMENT_CATALOG)[number]["id"];
@@ -231,6 +261,9 @@ export const GARMENT_CUTTING_TYPE: Record<GarmentId, GarmentType> = {
   jacket: "jacket",
   nightgown: "dress",
   trousers: "pants",
+  "pencil-skirt": "skirt",
+  "a-line-dress": "dress",
+  "shirt-dress": "dress",
 };
 
 /** Изделия, для которых в ядре есть построение. */
@@ -377,6 +410,7 @@ export const DesignSpecSchema = z.object({
       "pillowcase",
       "curtains",
       "bedding",
+      "trousers",
     ])
     .optional(),
   silhouette: SilhouetteSchema,

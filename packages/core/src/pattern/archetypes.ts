@@ -911,4 +911,198 @@ export const BLUEPRINTS: Record<string, Blueprint> = {
       },
     ],
   },
+  "pencil-skirt": {
+    id: "pencil-skirt",
+    label: "Юбка-карандаш",
+    summary: "Юбка-карандаш: сужающиеся полочка и спинка с вытачками по талии, пояс.",
+    parts: [
+      {
+        role: "Полочка",
+        archetype: "tapered-panel",
+        params: {
+          topWidthMm: {
+            kind: "ratio",
+            of: "hip",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "hip" },
+          },
+          waistWidthMm: {
+            kind: "ratio",
+            of: "waist",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "waist" },
+          },
+          lengthMm: { kind: "measurement", of: "waistToKnee" },
+        },
+        onFold: true,
+        cutCount: 1,
+      },
+      {
+        role: "Спинка",
+        archetype: "tapered-panel",
+        params: {
+          topWidthMm: {
+            kind: "ratio",
+            of: "hip",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "hip" },
+          },
+          waistWidthMm: {
+            kind: "ratio",
+            of: "waist",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "waist" },
+          },
+          lengthMm: { kind: "measurement", of: "waistToKnee" },
+        },
+        onFold: true,
+        cutCount: 1,
+      },
+      {
+        role: "Пояс",
+        archetype: "band",
+        params: {
+          lengthMm: {
+            kind: "measurement",
+            of: "waist",
+            plusProfile: { profile: "classic", slot: "waist" },
+          },
+          widthMm: { kind: "preset", name: "band-width-standard" },
+        },
+      },
+    ],
+  },
+  "a-line-dress": {
+    id: "a-line-dress",
+    label: "Платье А-силуэта",
+    summary: "Платье А-силуэта: расклёшенные полочка и спинка, рукава, стойка воротника, застёжка.",
+    parts: [
+      {
+        role: "Полочка",
+        archetype: "flare-panel",
+        params: {
+          topWidthMm: {
+            kind: "ratio",
+            of: "bust",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "bust" },
+          },
+          lengthMm: { kind: "measurement", of: "backLength" },
+          flareMm: { kind: "ratio", of: "param:topWidthMm", value: 1.5 },
+        },
+      },
+      {
+        role: "Спинка",
+        archetype: "flare-panel",
+        params: {
+          topWidthMm: {
+            kind: "ratio",
+            of: "bust",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "bust" },
+          },
+          lengthMm: { kind: "measurement", of: "backLength" },
+          flareMm: { kind: "ratio", of: "param:topWidthMm", value: 1.5 },
+        },
+      },
+      {
+        role: "Рукав",
+        archetype: "sleeve",
+        cutCount: 2,
+        params: {
+          bicepWidthMm: { kind: "ratio", of: "armGirth", value: 0.32 },
+          cuffWidthMm: { kind: "ratio", of: "armGirth", value: 0.25 },
+          lengthMm: { kind: "measurement", of: "underarmLength" },
+        },
+      },
+      {
+        role: "Стойка воротника",
+        archetype: "collar",
+        params: {
+          neckWidthMm: { kind: "ratio", of: "neckGirth", value: 0.25 },
+          heightMm: { kind: "preset", name: "collar-height-standard" },
+        },
+      },
+      {
+        role: "Планка застёжки",
+        archetype: "placket",
+        params: {
+          lengthMm: { kind: "measurement", of: "backLength" },
+          widthMm: { kind: "preset", name: "placket-width-standard" },
+        },
+      },
+    ],
+  },
+  "shirt-dress": {
+    id: "shirt-dress",
+    label: "Платье-рубашка",
+    summary:
+      "Платье-рубашка: прямые полочка и спинка, рукава с манжетами, воротник, застёжка на планке.",
+    parts: [
+      {
+        role: "Полочка",
+        archetype: "tapered-panel",
+        params: {
+          topWidthMm: {
+            kind: "ratio",
+            of: "bust",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "bust" },
+          },
+          waistWidthMm: {
+            kind: "ratio",
+            of: "waist",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "waist" },
+          },
+          lengthMm: { kind: "measurement", of: "backLength" },
+        },
+      },
+      {
+        role: "Спинка",
+        archetype: "tapered-panel",
+        params: {
+          topWidthMm: {
+            kind: "ratio",
+            of: "bust",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "bust" },
+          },
+          waistWidthMm: {
+            kind: "ratio",
+            of: "waist",
+            value: 0.5,
+            plusProfile: { profile: "classic", slot: "waist" },
+          },
+          lengthMm: { kind: "measurement", of: "backLength" },
+        },
+      },
+      {
+        role: "Рукав",
+        archetype: "sleeve",
+        cutCount: 2,
+        params: {
+          bicepWidthMm: { kind: "ratio", of: "armGirth", value: 0.32 },
+          cuffWidthMm: { kind: "ratio", of: "armGirth", value: 0.25 },
+          lengthMm: { kind: "measurement", of: "underarmLength" },
+        },
+      },
+      {
+        role: "Воротник",
+        archetype: "collar",
+        params: {
+          neckWidthMm: { kind: "ratio", of: "neckGirth", value: 0.25 },
+          heightMm: { kind: "preset", name: "collar-height-standard" },
+        },
+      },
+      {
+        role: "Планка застёжки",
+        archetype: "placket",
+        params: {
+          lengthMm: { kind: "measurement", of: "backLength" },
+          widthMm: { kind: "preset", name: "placket-width-standard" },
+        },
+      },
+    ],
+  },
 };
