@@ -1,10 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import {
+  GarmentIdSchema,
+  type GarmentId,
+  type PatternPiece,
+  type QcIssue,
+  type SeamInterface,
+} from "@shveyka/core/pattern/contracts";
 import type { MockupPlan } from "@shveyka/core/mockup/contracts";
 import { btnCls, btnGhostCls, Card, NumberField, SelectField } from "@/components/ui";
 import { PatternCanvas } from "../PatternCanvas";
+import { SeamGraphInspector } from "../SeamGraphInspector";
 
 /**
  * Комплект макета: три выбранных изделия, протокол проверок и журнал.
@@ -17,6 +24,19 @@ import { PatternCanvas } from "../PatternCanvas";
  * Сборка идёт на сервере: драфт FreeSewing тяжёлый, а PDF с русскими
  * подписями требует серверного шрифта.
  */
+
+/**
+ * Ключ изделия для спецификации инспектора.
+ *
+ * Каталоговое изделие («jacket», «trousers») идёт как есть; шаблон поставщика
+ * (FreeSewing: brian, jaeger) своего рецепта в каталоге не имеет, поэтому для
+ * него ключ — «custom».
+ */
+function garmentForSpec(designId: string): GarmentId | "custom" {
+  const key = designId.split(":").pop() ?? designId;
+  const parsed = GarmentIdSchema.safeParse(key);
+  return parsed.success ? parsed.data : "custom";
+}
 
 /** Что приходит с `/api/mockup`. */
 type DesignRecord = {
@@ -98,6 +118,7 @@ type JournalReport = {
 type KitResponse = {
   plan?: MockupPlan;
   pieces?: PatternPiece[];
+  seams?: SeamInterface[];
   pages?: number;
   kitPages?: number;
   error?: string;
@@ -122,6 +143,43 @@ const VERDICT_LABELS: Record<string, string> = {
   issue: "есть проблема",
   blocked: "мешает",
 };
+
+/** Преобразует статус макета в замечания QC для графа швов. */
+function planStatusToQcIssues(plan: MockupPlan): QcIssue[] {
+  const issues: QcIssue[] = [];
+
+  // Помехи макета — как ошибка конструкции.
+  for (const item of plan.status.blockers) {
+    issues.push({
+      level: "error",
+      code: "SEAM_MISMATCH",
+      human: item,
+      pieces: [],
+    });
+  }
+
+  // Предупреждения макета — как предупреждения конструкции.
+  for (const item of plan.status.warnings) {
+    issues.push({
+      level: "warn",
+      code: "SEAM_GRAPH_INCOMPLETE",
+      human: item,
+      pieces: [],
+    });
+  }
+
+  // Непроверяемое — как «проверить нечем»: предупреждение без ошибки.
+  for (const item of plan.status.unverifiable) {
+    issues.push({
+      level: "warn",
+      code: "SEAM_UNVERIFIABLE",
+      human: item,
+      pieces: [],
+    });
+  }
+
+  return issues;
+}
 
 export function MockupStudio() {
   const [catalog, setCatalog] = useState<Catalog | null>(null);
@@ -483,6 +541,30 @@ export function MockupStudio() {
               </ol>
             )}
           </Card>
+
+          {kit && kit.pieces && kit.pieces.length > 0 && (
+            <Card title="Граф швов">
+              <SeamGraphInspector
+                spec={{
+                  garment: garmentForSpec(plan.designId),
+                  // Швы берём из комплекта (на сервере с графом швов), иначе
+                  // инспектор выведет их сам из seamEdges деталей.
+                  seams: kit.seams,
+                  silhouette: "straight" as const,
+                  waistFinish: "none" as const,
+                  dartPlacement: "none" as const,
+                  sleeve: "none" as const,
+                  collar: "none" as const,
+                  closure: "none" as const,
+                  lengthMm: 600,
+                  easeProfile: "classic" as const,
+                  seamAllowanceMm: 10,
+                }}
+                pieces={kit.pieces}
+                qcIssues={planStatusToQcIssues(plan)}
+              />
+            </Card>
+          )}
 
           <Card title="Протокол макета">
             {stages.map((stage) => (

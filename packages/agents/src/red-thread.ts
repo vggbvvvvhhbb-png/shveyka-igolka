@@ -24,6 +24,7 @@ import {
 } from "@shveyka/core/pattern/program";
 import { buildBookQueries, type BookCitation } from "@shveyka/core/pattern/bookSearch";
 import { MEASUREMENT_LABELS, type MeasurementKey } from "@shveyka/core/pattern/measurements";
+import { withDerivedTrouserMeasures } from "@shveyka/core/pattern/trousers";
 import { ownBaseProvenance, type Provenance } from "@shveyka/core/pattern/provenance";
 import { MissingMeasurementsError, runProgram } from "@shveyka/pattern";
 import { CONTROLLER_AGENT, CONSTRUCTOR_AGENT } from "./orchestrator";
@@ -311,6 +312,65 @@ export function buildRedThreadSpec(
  * в `failure` и в трассу. Ошибки провайдера (нет ключа, сеть) наоборот
  * проходят наружу — их разбирает вызывающий код.
  */
+/** Проверка мерок на реалистичность ДО обращения к модели (входные мерки). */
+function validateMeasurementsEarly(
+  intent: string,
+  measurements: Record<string, number>
+): string | null {
+  const hasTrousers = /брюк|штаны|шорты|джинс/i.test(intent);
+  if (!hasTrousers) return null;
+
+  const checks: Array<{ key: string; minMm: number; maxMm: number; label: string }> = [
+    { key: "trouserFrontLength", minMm: 300, maxMm: 2000, label: "Длина переда" },
+    { key: "trouserKneeLength", minMm: 200, maxMm: 1200, label: "Длина до колена" },
+    { key: "trouserCrotchDepth", minMm: 100, maxMm: 600, label: "Глубина сидения" },
+    { key: "trouserBottomWidth", minMm: 100, maxMm: 2000, label: "Ширина низа" },
+  ];
+
+  for (const { key, minMm, maxMm, label } of checks) {
+    const val = measurements[key];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      return `${label} не указана. Введите мерки или выберите размер из таблицы.`;
+    }
+    if (val < minMm) {
+      return `${label}: ${Math.round(val / 10)} см — меньше минимума ${minMm / 10} см. Исправьте ввод.`;
+    }
+    if (val > maxMm) {
+      return `${label}: ${Math.round(val / 10)} см — больше максимума ${maxMm / 10} см. Проверьте ввод.`;
+    }
+  }
+  return null;
+}
+
+/** Проверка ВСЕХ мерок брюк (включая derived) ПЕРЕД компиляцией. */
+function validateTrouserMeasurementsForCompile(
+  measurements: Record<string, number>
+): string | null {
+  const checks: Array<{ key: string; minMm: number; maxMm: number; label: string }> = [
+    { key: "trouserFrontLength", minMm: 300, maxMm: 2000, label: "Длина переда" },
+    { key: "trouserKneeLength", minMm: 200, maxMm: 1200, label: "Длина до колена" },
+    { key: "trouserCrotchDepth", minMm: 100, maxMm: 600, label: "Глубина сидения" },
+    { key: "trouserBottomWidth", minMm: 100, maxMm: 2000, label: "Ширина низа" },
+    // Derived параметры, которые вычисляются в withDerivedTrouserMeasures
+    { key: "trouserBackLength", minMm: 300, maxMm: 2000, label: "Длина центра спинки" },
+    { key: "trouserSideLength", minMm: 300, maxMm: 2000, label: "Длина бока" },
+  ];
+
+  for (const { key, minMm, maxMm, label } of checks) {
+    const val = measurements[key];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      continue; // derived может отсутствовать, если нет базовых мерок — компилятор сам ругнется
+    }
+    if (val < minMm) {
+      return `${label}: ${Math.round(val / 10)} см — меньше минимума ${minMm / 10} см. Исправьте ввод.`;
+    }
+    if (val > maxMm) {
+      return `${label}: ${Math.round(val / 10)} см — больше максимума ${maxMm / 10} см. Проверьте ввод.`;
+    }
+  }
+  return null;
+}
+
 export async function runRedThread(
   input: RedThreadInput,
   deps: RedThreadDeps = {}
@@ -325,6 +385,13 @@ export async function runRedThread(
   const analyze = deps.analyze ?? defaultAnalyze;
   const intent = input.intent.trim();
   const measurements = input.measurements;
+
+  // Ранняя валидация: не пускаем в модель явно нереалистичные мерки.
+  const earlyError = validateMeasurementsEarly(intent, measurements);
+  if (earlyError) {
+    emit({ t: "error", message: earlyError });
+    return { pattern: null, plan: null, program: null, trace, failure: earlyError };
+  }
 
   // ── Шаг 1: исследование ────────────────────────────────────────────────
   const queries = searchQueries(intent);
@@ -512,7 +579,24 @@ export async function runRedThread(
     args: { parts: plan.parts.length, profiles: Object.keys(FIT_PROFILES) },
   });
 
-  const context = { measurements, profiles: FIT_PROFILES };
+  // Если план содержит архетипы брюк, добавляем выводимые меры (длина спинки, длина бока)
+  const hasTrousers = plan.parts.some(
+    (part) => part.archetype === "trousers-front" || part.archetype === "trousers-back"
+  );
+  const measurementsForCompile = hasTrousers
+    ? withDerivedTrouserMeasures(measurements)
+    : measurements;
+
+  // Валидация ВСЕХ мерок брюк (включая derived) ПЕРЕД компиляцией
+  if (hasTrousers) {
+    const compileValidationError = validateTrouserMeasurementsForCompile(measurementsForCompile);
+    if (compileValidationError) {
+      emit({ t: "error", message: compileValidationError });
+      return { pattern: null, plan, program: null, trace, failure: compileValidationError };
+    }
+  }
+
+  const context = { measurements: measurementsForCompile, profiles: FIT_PROFILES };
   // Источники и заметка модели едут вместе с программой: по ним человек
   // видит, на чём стоял чертёж.
   const provenance = {
@@ -546,7 +630,27 @@ export async function runRedThread(
     lastAnswer = answer;
     const repaired = parsePlan(answer);
     if (repaired.plan) {
-      const second = compilePlan(repaired.plan, context, provenance);
+      const repairedHasTrousers = repaired.plan.parts.some(
+        (part) => part.archetype === "trousers-front" || part.archetype === "trousers-back"
+      );
+      const measurementsForRepair = repairedHasTrousers
+        ? withDerivedTrouserMeasures(measurements)
+        : measurements;
+
+      // Валидация перед повторной компиляцией
+      if (repairedHasTrousers) {
+        const repairValidationError = validateTrouserMeasurementsForCompile(measurementsForRepair);
+        if (repairValidationError) {
+          emit({ t: "error", message: repairValidationError });
+          return { pattern: null, plan, program: null, trace, failure: repairValidationError };
+        }
+      }
+
+      const second = compilePlan(
+        repaired.plan,
+        { measurements: measurementsForRepair, profiles: FIT_PROFILES },
+        provenance
+      );
       if (second.ok) {
         program = second.program;
         plan = repaired.plan;
@@ -614,6 +718,7 @@ export async function runRedThread(
       programId: program.blueprintId ?? "red-thread",
       measurements,
     }),
+    seams: [],
   };
 
   emit({

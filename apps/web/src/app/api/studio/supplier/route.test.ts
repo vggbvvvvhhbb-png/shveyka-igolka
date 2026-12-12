@@ -35,6 +35,36 @@ describe("маршрут студии на форме поставщика", () 
     expect(base.spec?.supplier?.templateId).toBe(base.templateId);
   });
 
+  it("отдаёт честный статус проверки вместе с основой", async () => {
+    const data = (await (await GET()).json()) as {
+      bases: Array<{
+        templateId: string;
+        coverage: {
+          coverage: number;
+          pieces: number;
+          attached: number;
+          verdict: string;
+          note: string;
+        } | null;
+      }>;
+    };
+    expect(data.bases.length).toBeGreaterThan(0);
+    for (const base of data.bases) {
+      expect(base.coverage, `нет статуса для ${base.templateId}`).not.toBeNull();
+      const coverage = base.coverage;
+      if (!coverage) continue;
+      if (coverage.coverage === 0) {
+        // Пустой граф швов — это «проверить нечем», а не «проверено».
+        expect(coverage.verdict).toBe("unverified");
+        expect(coverage.attached).toBe(0);
+      }
+      if (coverage.coverage >= 1) {
+        expect(coverage.verdict).toBe("verified");
+      }
+      expect(coverage.note.length).toBeGreaterThan(0);
+    }
+  });
+
   it("собирает выкройку и возвращает provenance", async () => {
     const catalog = (await (await GET()).json()) as {
       bases: Array<{ templateId: string; spec: Record<string, unknown> }>;

@@ -1,0 +1,293 @@
+import type { Metadata } from "next";
+import { Card, PageShell, SectionLabel } from "@/components/ui";
+import { COVERAGE_VERDICT_LABELS } from "@/lib/coverage";
+import { coverageSnapshot, gatesSnapshot, visualSnapshot } from "@/lib/truth";
+
+export const metadata: Metadata = {
+  title: "Что проверено — Швейка",
+  description:
+    "Живые числа из реестров: как наши проверки ловят поломки, какие формы поставщика чем проверены и где визуальный контроль. Без приукрашивания.",
+  alternates: { canonical: "/truth" },
+};
+
+// Числа живые: страница читает реестры при каждом запросе, а не при сборке.
+export const dynamic = "force-dynamic";
+
+/**
+ * Витрина правды.
+ *
+ * Здесь нет обещаний: только то, что действительно измерено. Каждое число
+ * взято из реестра проекта, и рядом стоит, что оно значит. Там, где замера
+ * не было, написано «не измерено» — потому что «не измерено» и «всё в
+ * порядке» — это разные вещи, и путать их нельзя.
+ */
+
+/** Процент по-русски: «21,5 %», «100 %». */
+function percent(value: number): string {
+  const scaled = value * 100;
+  const text = Number.isInteger(scaled) ? String(scaled) : scaled.toFixed(1).replace(".", ",");
+  return `${text}\u00a0%`;
+}
+
+/** Месяцы по-человечески: «декабря». */
+const MONTHS = [
+  "января",
+  "февраля",
+  "марта",
+  "апреля",
+  "мая",
+  "июня",
+  "июля",
+  "августа",
+  "сентября",
+  "октября",
+  "ноября",
+  "декабря",
+];
+
+/**
+ * Дата замера — по-русски: «10 декабря 2026».
+ *
+ * Дата без времени разбирается по частям: иначе «2026-12-08» съехало бы на
+ * день на машине в других часовых поясах.
+ */
+function dateText(value: string): string {
+  const parts = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
+  if (parts) {
+    const [, year, month, day] = parts;
+    return `${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value;
+  return date.toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" });
+}
+
+/** Доля: число или честное «не измерено». */
+function share(value: number | null): string {
+  if (value === null) return "не измерено";
+  return percent(value);
+}
+
+/** Статус гейта словами. */
+const GATE_STATUS_LABELS: Record<string, string> = {
+  measured: "измерено",
+  provisional: "предварительно",
+  "not-measured": "не измерено",
+};
+
+export default function TruthPage() {
+  const gates = gatesSnapshot();
+  const coverage = coverageSnapshot();
+  const visual = visualSnapshot();
+
+  return (
+    <PageShell
+      title="Что проверено"
+      latin="Veritas · Витрина правды"
+      subtitle="Живые числа из реестров проекта: как наши проверки ловят поломки, какие формы поставщика чем проверены и где визуальный контроль. Там, где замера не было, стоит «не измерено»."
+    >
+      <div className="space-y-8">
+        {/* ---------- Что это за страница ---------- */}
+        <Card title="Что здесь показано">
+          <p className="text-ink-2">
+            Каждое число на этой странице прочитано из реестра — файла, куда пробники складывают
+            результаты своих прогонов. Числа не округлены в красивую сторону и не дополнены
+            догадками: если проверка не измерялась, в её строке стоит «не измерено».
+          </p>
+          <p className="text-ink-2">
+            Обновляются числа сами: каждый прогон переписывает реестр, и страница читает его заново
+            при каждом открытии.
+          </p>
+        </Card>
+
+        {/* ---------- Гейты качества ---------- */}
+        <div>
+          <SectionLabel>Что показывают проверки качества</SectionLabel>
+          <p className="mt-3 max-w-2xl text-ink-2">
+            Каждый гейт — проверка, которая должна поймать поломку. DR — доля поломок, которые гейт
+            нашёл. FPR — доля исправных выкроек, которые он зря забраковал. n — сколько примеров
+            прогнали: чем больше примеров, тем надёжнее число, а при малой выборке замер остаётся
+            предварительным.
+          </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead className="text-ink-3">
+                <tr>
+                  <th className="py-1 pr-3">№</th>
+                  <th className="py-1 pr-3">Проверка</th>
+                  <th className="py-1 pr-3">Уровень</th>
+                  <th className="py-1 pr-3">DR</th>
+                  <th className="py-1 pr-3">FPR</th>
+                  <th className="py-1 pr-3">Примеров</th>
+                  <th className="py-1">Статус</th>
+                </tr>
+              </thead>
+              <tbody>
+                {gates.gates.map((gate) => (
+                  <tr key={gate.id} className="border-t border-hair align-top">
+                    <td className="py-1 pr-3 text-ink-3">{gate.id}</td>
+                    <td className="py-1 pr-3 text-ink-2">{gate.name}</td>
+                    <td className="py-1 pr-3 text-ink-3">{gate.level}</td>
+                    <td className="py-1 pr-3 text-ink-2">{share(gate.dr)}</td>
+                    <td className="py-1 pr-3 text-ink-2">{share(gate.fpr)}</td>
+                    <td className="py-1 pr-3 text-ink-3">{gate.n > 0 ? gate.n : "—"}</td>
+                    <td className="py-1 text-ink-2">
+                      {GATE_STATUS_LABELS[gate.status] ?? gate.status}
+                      {gate.demoted && ", уровень понижен"}
+                      {gate.note && <span className="block text-ink-3">{gate.note}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm text-ink-2">
+            {`Измерено гейтов: ${gates.measuredCount} из ${gates.totalCount}. ` +
+              (gates.demoteBelowDr !== null
+                ? `Уровень понижают там, где DR оказался ниже ${percent(
+                    gates.demoteBelowDr
+                  )}: измерять надо было больше примеров.`
+                : "")}
+          </p>
+          <p className="mt-1 text-xs text-ink-3">
+            Названия гейтов — технические, из реестра. Уровни: error — ошибка, останавливает выдачу;
+            warn — предупреждение; metric — метрика, выдачу не останавливает; north-star — ориентир,
+            а не проверка; release-gate — условие выпуска; agent-dod — внутренняя проверка.
+          </p>
+          <p className="mt-1 text-xs text-ink-3">
+            {`Источник: registry/gate-efficacy.json, замер от ${dateText(
+              gates.measuredAt
+            )}. Названия и уровни гейтов — registry/manifest.json.`}
+          </p>
+        </div>
+
+        {/* ---------- Покрытие графом швов ---------- */}
+        <div>
+          <SectionLabel>Чем проверены формы поставщика</SectionLabel>
+          <p className="mt-3 max-w-2xl text-ink-2">
+            Покрытие — доля деталей изделия, пришитых к чему-то. Пока деталь ни к чему не пришита,
+            проверить сборку изделия нечем: граф швов пуст, и «проверка прошла» означала бы
+            «проверять было нечего».
+          </p>
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead className="text-ink-3">
+                <tr>
+                  <th className="py-1 pr-3">Форма</th>
+                  <th className="py-1 pr-3">Деталей</th>
+                  <th className="py-1 pr-3">Связано швами</th>
+                  <th className="py-1 pr-3">Покрытие</th>
+                  <th className="py-1">Статус</th>
+                </tr>
+              </thead>
+              <tbody>
+                {coverage.rows.map((row) => (
+                  <tr key={row.key} className="border-t border-hair align-top">
+                    <td className="py-1 pr-3 text-ink-2">{row.label}</td>
+                    <td className="py-1 pr-3 text-ink-3">{row.pieces}</td>
+                    <td className="py-1 pr-3 text-ink-3">{row.attached}</td>
+                    <td className="py-1 pr-3 text-ink-2">{percent(row.coverage)}</td>
+                    <td className="py-1 text-ink-2">
+                      {COVERAGE_VERDICT_LABELS[row.verdict]}
+                      <span className="block text-ink-3">{row.note}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="mt-3 text-sm text-ink-2">
+            {`Форм в корпусе: ${coverage.rows.length}. Проверено полностью: ${coverage.verifiedCount}. Проверить нечем: ${coverage.unverifiedCount}.`}
+          </p>
+          <p className="mt-1 text-xs text-ink-3">
+            {`Источник: registry/graph-coverage.json, замер от ${dateText(coverage.updatedAt)}.`}
+          </p>
+        </div>
+
+        {/* ---------- Визуальный контроль ---------- */}
+        <div>
+          <SectionLabel>Визуальный контроль</SectionLabel>
+          <Card title="Чем смотрят на чертёж">
+            <p className="text-ink-2">
+              {`Модель ${visual.model} калибрована ${dateText(visual.calibratedAt)} (протокол ${
+                visual.protocol
+              }). ` +
+                `Доля зря забракованных исправных чертежей у неё — ${percent(
+                  visual.fpr
+                )} при пороге ${percent(visual.fprThreshold)}.`}
+            </p>
+            <p className="text-ink-2">
+              {visual.excludedFromReleaseGate
+                ? "В релизной проверке эта модель не участвует: её ошибки слишком частые, чтобы останавливать выдачу чертежа."
+                : "Модель участвует в релизной проверке."}
+            </p>
+            <p className="text-xs text-ink-3">{`По реестру: ${visual.reason}`}</p>
+          </Card>
+
+          <div className="mt-4 overflow-x-auto">
+            <table className="w-full min-w-[520px] text-left text-xs">
+              <thead className="text-ink-3">
+                <tr>
+                  <th className="py-1 pr-3">Что проверяли</th>
+                  <th className="py-1 pr-3">Примеров</th>
+                  <th className="py-1 pr-3">DR</th>
+                  <th className="py-1">FPR</th>
+                </tr>
+              </thead>
+              <tbody>
+                {visual.classes.map((item) => (
+                  <tr key={item.id} className="border-t border-hair">
+                    <td className="py-1 pr-3 text-ink-2">{item.label}</td>
+                    <td className="py-1 pr-3 text-ink-3">{item.n}</td>
+                    <td className="py-1 pr-3 text-ink-2">{percent(item.dr)}</td>
+                    <td className="py-1 text-ink-2">{percent(item.fpr)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {visual.review && (
+            <Card title="Сверка деталей с эталоном">
+              <p className="text-ink-2">
+                {`Последняя сверка — ${visual.review.garmentLabel}, ${dateText(
+                  visual.review.generatedAt
+                )}. ` +
+                  `Деталей свереяли: ${visual.review.pieces}, совпали с эталоном целиком: ${visual.review.fullyCorrect}.`}
+              </p>
+              <ul className="space-y-1 text-sm text-ink-2">
+                {visual.review.checks.map((check) => (
+                  <li key={check.id}>{`${check.label}: верно найдено ${percent(check.dr)}`}</li>
+                ))}
+              </ul>
+            </Card>
+          )}
+
+          <p className="mt-3 text-xs text-ink-3">
+            Источник: registry/vlm-eye-status.json и registry/visual-review.json.
+          </p>
+        </div>
+
+        {/* ---------- О чём стоит помнить ---------- */}
+        <Card title="О чём стоит помнить">
+          <ul className="space-y-2 text-ink-2">
+            <li>
+              <strong className="text-ink">Зелёная сборка — не гарантия.</strong> Проверки ловят
+              ошибки в построении, но не отвечают за посадку на фигуре: единственный судья — макет
+              на теле.
+            </li>
+            <li>
+              <strong className="text-ink">Числа меняются.</strong> Это снимок реестров на дату
+              замера: после нового прогона цифры другие, а непокрытое остаётся непокрытым, пока его
+              не проверили.
+            </li>
+            <li>
+              <strong className="text-ink">Формы поставщика — чужая методика.</strong> Мерки
+              спрашиваются в словаре поставщика, и отвечает за посадку его автор, а не мы.
+            </li>
+          </ul>
+        </Card>
+      </div>
+    </PageShell>
+  );
+}

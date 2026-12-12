@@ -8,6 +8,7 @@
     "./qc": "./src/qc/index.ts"
   },
   "scripts": {
+    "build": "tsc",
     "lint": "eslint src/",
     "typecheck": "tsc --noEmit",
     "test": "vitest run"

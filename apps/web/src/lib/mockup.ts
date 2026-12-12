@@ -114,6 +114,8 @@ export type BuiltKit = {
   designLabel: string;
   /** Детали выкройки: чтобы показать чертёж на экране тем же кодом, что печатается. */
   pieces: Awaited<ReturnType<typeof buildSupplierPattern>>["pieces"];
+  /** Граф швов от серверной сборки. */
+  seams: Awaited<ReturnType<typeof buildSupplierPattern>>["seams"];
 };
 
 /**
@@ -157,5 +159,6 @@ export async function buildKit(
     kitPages: kit.kitPages,
     designLabel: entry.form.garmentLabel,
     pieces: built.pieces,
+    seams: built.seams,
   };
 }

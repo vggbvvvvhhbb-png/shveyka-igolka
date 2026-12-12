@@ -38,6 +38,7 @@ const columns = [
       { href: "/start", label: "С чего начать" },
       { href: "/measurements", label: "Мерки" },
       { href: "/assistant", label: "Помощник Швейка" },
+      { href: "/truth", label: "Что проверено" },
     ],
   },
 ];

@@ -4,7 +4,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { DesignSpec, PatternPiece, QcReport } from "@shveyka/core/pattern/contracts";
 import type { Provenance } from "@shveyka/core/pattern/provenance";
 import { btnCls, btnGhostCls, Card, NumberField, SelectField } from "@/components/ui";
+import type { CoverageInfo } from "@/lib/coverage";
 import { type DimensionLevel } from "./canvas-legibility";
+import { CoverageStatus, coverageMarker } from "./coverage-status";
 import { PatternCanvas } from "./PatternCanvas";
 import { ProvenanceBadge } from "./supplier-badge";
 
@@ -19,6 +21,10 @@ import { ProvenanceBadge } from "./supplier-badge";
  * Сборка идёт на сервере: драфт поставщика тяжёлый и синхронный, в браузере
  * его строить нельзя. Бейдж происхождения показывается рядом с чертежом и
  * печатается в PDF.
+ *
+ * Перед сборкой человек видит, что измерено про проверку этой формы: у формы
+ * без швов между деталями проверять нечем, и сказать об этом надо до работы,
+ * а не после неё.
  */
 
 /** Поле формы поставщика — как его прислал сервер. */
@@ -42,6 +48,8 @@ type SupplierBase = {
   fields: SupplierField[];
   derived: string[];
   source: string;
+  /** Что измерено про проверку этой формы: ноль означает «проверить нечем». */
+  coverage: CoverageInfo | null;
   /** Спецификация, собранная сервером: клиент её не выдумывает. */
   spec: DesignSpec;
 };
@@ -232,7 +240,9 @@ export function SupplierStudio() {
               onChange={changeBase}
               options={(bases ?? []).map((item) => ({
                 value: item.templateId,
-                label: item.templateLabel,
+                // Пометка о проверке — в самом списке: человек должен видеть
+                // честный статус до того, как выбрал форму.
+                label: `${item.templateLabel} · ${coverageMarker(item.coverage)}`,
               }))}
               hint={base.attribution}
             />
@@ -246,6 +256,8 @@ export function SupplierStudio() {
               hint="Припуск считаем мы: у поставщика его по умолчанию нет. На узких деталях чужой формы большой припуск не помещается — тогда выгрузка будет остановлена."
             />
           </div>
+
+          <CoverageStatus coverage={base.coverage ?? null} />
 
           <p className="text-sm font-medium text-ink-2">
             {`Мерки для основы: ${base.garmentLabel}`}

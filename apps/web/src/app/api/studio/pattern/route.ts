@@ -138,6 +138,7 @@ export async function POST(request: Request) {
       spec: pattern.spec,
       pieces: pattern.pieces,
       qc: pattern.qc,
+      seams: pattern.seams,
       /**
        * Шаги пошива и источник методики — вместе с выкройкой.
        *

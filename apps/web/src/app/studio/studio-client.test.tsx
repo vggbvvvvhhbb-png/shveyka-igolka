@@ -9,7 +9,7 @@ import { StudioClient } from "./studio-client";
  *
  * Проверяет:
  * 1. Компонент рендерится без исключения.
- * 2. Карточка «Лекала, пошив и методика» ровно одна.
+ * 2. Карточка «Лекала, пошив, методика и швы» ровно одна.
  * 3. Ряд кнопок экспорта содержит все 6 форматов.
  * 4. Бейдж provenance не показывается, когда его нет.
  * 5. Бейдж provenance показывается, когда он есть.
@@ -129,15 +129,15 @@ describe("StudioClient — smoke", () => {
     expect(screen.getByText("Чертёж")).toBeInTheDocument();
   });
 
-  it("показывает карточку «Лекала, пошив и методика» ровно один раз", async () => {
+  it("показывает карточку «Лекала, пошив, методика и швы» ровно один раз", async () => {
     render(<StudioClient />);
 
     await waitFor(() => {
-      expect(screen.getByText("Лекала, пошив и методика")).toBeInTheDocument();
+      expect(screen.getByText("Лекала, пошив, методика и швы")).toBeInTheDocument();
     });
 
     // Проверяем, что карточка ровно одна
-    const cards = screen.getAllByText("Лекала, пошив и методика");
+    const cards = screen.getAllByText("Лекала, пошив, методика и швы");
     expect(cards).toHaveLength(1);
   });
 

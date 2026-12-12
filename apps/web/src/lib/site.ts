@@ -72,4 +72,5 @@ export const STATIC_PAGES = [
   "/care",
   "/rules",
   "/contacts",
+  "/truth",
 ] as const;
