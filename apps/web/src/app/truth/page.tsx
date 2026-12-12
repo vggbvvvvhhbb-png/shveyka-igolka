@@ -1,7 +1,12 @@
 import type { Metadata } from "next";
 import { Card, PageShell, SectionLabel } from "@/components/ui";
 import { COVERAGE_VERDICT_LABELS } from "@/lib/coverage";
-import { coverageSnapshot, gatesSnapshot, visualSnapshot } from "@/lib/truth";
+import {
+  coverageSnapshot,
+  efficacyTrendSnapshot,
+  gatesSnapshot,
+  visualSnapshot,
+} from "@/lib/truth";
 
 export const metadata: Metadata = {
   title: "Что проверено — Швейка",
@@ -79,6 +84,7 @@ export default function TruthPage() {
   const gates = gatesSnapshot();
   const coverage = coverageSnapshot();
   const visual = visualSnapshot();
+  const trend = efficacyTrendSnapshot();
 
   return (
     <PageShell
@@ -143,10 +149,10 @@ export default function TruthPage() {
           </div>
           <p className="mt-3 text-sm text-ink-2">
             {`Измерено гейтов: ${gates.measuredCount} из ${gates.totalCount}. ` +
-              (gates.demoteBelowDr !== null
-                ? `Уровень понижают там, где DR оказался ниже ${percent(
-                    gates.demoteBelowDr
-                  )}: измерять надо было больше примеров.`
+              (gates.drMin !== null && gates.fprMax !== null
+                ? `Уровень понижают до метрики там, где норматив DoD не держится: DR ниже ${percent(
+                    gates.drMin
+                  )} или FPR выше ${percent(gates.fprMax)}.`
                 : "")}
           </p>
           <p className="mt-1 text-xs text-ink-3">
@@ -158,6 +164,58 @@ export default function TruthPage() {
             {`Источник: registry/gate-efficacy.json, замер от ${dateText(
               gates.measuredAt
             )}. Названия и уровни гейтов — registry/manifest.json.`}
+          </p>
+        </div>
+
+        {/* ---------- Тренд DR ---------- */}
+        <div>
+          <SectionLabel>Как меняется DR</SectionLabel>
+          <p className="mt-3 max-w-2xl text-ink-2">
+            Ночной стенд гоняет мутации по якорям и записывает результат. Тренд показывает, куда
+            движется доля пойманных поломок: если она падает ночь за ночью, проверка не «работает
+            стабильно», а разваливается.
+          </p>
+          {trend.empty ? (
+            <p className="mt-4 text-sm text-ink-2">
+              Тренда пока нет: история измерений ещё не набрана. Первую запись пишет ночной стенд.
+            </p>
+          ) : (
+            <div className="mt-4 overflow-x-auto">
+              <table className="w-full min-w-[640px] text-left text-xs">
+                <thead className="text-ink-3">
+                  <tr>
+                    <th className="py-1 pr-3">№</th>
+                    <th className="py-1 pr-3">Проверка</th>
+                    <th className="py-1 pr-3">Замеры</th>
+                    <th className="py-1">Изменение DR</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {trend.rows.map((row) => (
+                    <tr key={row.id} className="border-t border-hair align-top">
+                      <td className="py-1 pr-3 text-ink-3">{row.id}</td>
+                      <td className="py-1 pr-3 text-ink-2">{row.name}</td>
+                      <td className="py-1 pr-3 text-ink-2">
+                        {row.points
+                          .map(
+                            (point) =>
+                              `${dateText(point.measuredAt)} — ${share(point.dr)} (n=${point.n})`
+                          )
+                          .join("; ")}
+                      </td>
+                      <td className="py-1 text-ink-2">
+                        {row.delta === null
+                          ? "—"
+                          : `${row.delta > 0 ? "+" : ""}${percent(row.delta)}`}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <p className="mt-3 text-xs text-ink-3">
+            {`Измерений в истории: ${trend.measurements}. Источник: registry/gate-efficacy-history.json, пишет ночной стенд.`}
           </p>
         </div>
 
@@ -207,59 +265,71 @@ export default function TruthPage() {
         {/* ---------- Визуальный контроль ---------- */}
         <div>
           <SectionLabel>Визуальный контроль</SectionLabel>
-          <Card title="Чем смотрят на чертёж">
-            <p className="text-ink-2">
-              {`Модель ${visual.model} калибрована ${dateText(visual.calibratedAt)} (протокол ${
-                visual.protocol
-              }). ` +
-                `Доля зря забракованных исправных чертежей у неё — ${percent(
-                  visual.fpr
-                )} при пороге ${percent(visual.fprThreshold)}.`}
-            </p>
-            <p className="text-ink-2">
-              {visual.excludedFromReleaseGate
-                ? "В релизной проверке эта модель не участвует: её ошибки слишком частые, чтобы останавливать выдачу чертежа."
-                : "Модель участвует в релизной проверке."}
-            </p>
-            <p className="text-xs text-ink-3">{`По реестру: ${visual.reason}`}</p>
-          </Card>
+          {visual.measured ? (
+            <>
+              <Card title="Чем смотрят на чертёж">
+                <p className="text-ink-2">
+                  {`Модель ${visual.model} калибрована ${dateText(visual.calibratedAt)} (протокол ${
+                    visual.protocol
+                  }). ` +
+                    `Доля зря забракованных исправных чертежей у неё — ${percent(
+                      visual.fpr ?? 0
+                    )} при пороге ${percent(visual.fprThreshold ?? 0)}.`}
+                </p>
+                <p className="text-ink-2">
+                  {visual.excludedFromReleaseGate
+                    ? "В релизной проверке эта модель не участвует: её ошибки слишком частые, чтобы останавливать выдачу чертежа."
+                    : "Модель участвует в релизной проверке."}
+                </p>
+                <p className="text-xs text-ink-3">{`По реестру: ${visual.reason}`}</p>
+              </Card>
 
-          <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[520px] text-left text-xs">
-              <thead className="text-ink-3">
-                <tr>
-                  <th className="py-1 pr-3">Что проверяли</th>
-                  <th className="py-1 pr-3">Примеров</th>
-                  <th className="py-1 pr-3">DR</th>
-                  <th className="py-1">FPR</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visual.classes.map((item) => (
-                  <tr key={item.id} className="border-t border-hair">
-                    <td className="py-1 pr-3 text-ink-2">{item.label}</td>
-                    <td className="py-1 pr-3 text-ink-3">{item.n}</td>
-                    <td className="py-1 pr-3 text-ink-2">{percent(item.dr)}</td>
-                    <td className="py-1 text-ink-2">{percent(item.fpr)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full min-w-[520px] text-left text-xs">
+                  <thead className="text-ink-3">
+                    <tr>
+                      <th className="py-1 pr-3">Что проверяли</th>
+                      <th className="py-1 pr-3">Примеров</th>
+                      <th className="py-1 pr-3">DR</th>
+                      <th className="py-1">FPR</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visual.classes.map((item) => (
+                      <tr key={item.id} className="border-t border-hair">
+                        <td className="py-1 pr-3 text-ink-2">{item.label}</td>
+                        <td className="py-1 pr-3 text-ink-3">{item.n}</td>
+                        <td className="py-1 pr-3 text-ink-2">{percent(item.dr)}</td>
+                        <td className="py-1 text-ink-2">{percent(item.fpr)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-          {visual.review && (
-            <Card title="Сверка деталей с эталоном">
+              {visual.review && (
+                <Card title="Сверка деталей с эталоном">
+                  <p className="text-ink-2">
+                    {`Последняя сверка — ${visual.review.garmentLabel}, ${dateText(
+                      visual.review.generatedAt
+                    )}. ` +
+                      `Деталей свереяли: ${visual.review.pieces}, совпали с эталоном целиком: ${visual.review.fullyCorrect}.`}
+                  </p>
+                  <ul className="space-y-1 text-sm text-ink-2">
+                    {visual.review.checks.map((check) => (
+                      <li key={check.id}>{`${check.label}: верно найдено ${percent(check.dr)}`}</li>
+                    ))}
+                  </ul>
+                </Card>
+              )}
+            </>
+          ) : (
+            <Card title="Чем смотрят на чертёж">
               <p className="text-ink-2">
-                {`Последняя сверка — ${visual.review.garmentLabel}, ${dateText(
-                  visual.review.generatedAt
-                )}. ` +
-                  `Деталей свереяли: ${visual.review.pieces}, совпали с эталоном целиком: ${visual.review.fullyCorrect}.`}
+                Визуальный контроль не измерялся: проверки модели на чертежах ещё не было, и
+                выдумывать её качество мы не будем.
               </p>
-              <ul className="space-y-1 text-sm text-ink-2">
-                {visual.review.checks.map((check) => (
-                  <li key={check.id}>{`${check.label}: верно найдено ${percent(check.dr)}`}</li>
-                ))}
-              </ul>
+              <p className="text-xs text-ink-3">{`По реестру: ${visual.reason}`}</p>
             </Card>
           )}
 

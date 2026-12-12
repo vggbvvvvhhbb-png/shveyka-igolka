@@ -55,10 +55,19 @@ describe("витрина правды", () => {
 
   it("визуальный контроль показан со своим статусом и порогом", () => {
     const visual = visualSnapshot();
+    if (!visual.measured) {
+      // Замера нет — это не «нулевой FPR», а отсутствие измерения: страница
+      // обязана сказать об этом прямо, а не показать нули.
+      expect(visual.status).toBe("not-measured");
+      expect(visual.fpr).toBeNull();
+      expect(visual.classes).toEqual([]);
+      return;
+    }
     expect(visual.model.length).toBeGreaterThan(0);
     expect(visual.fprThreshold).toBeGreaterThan(0);
+    expect(visual.fpr).not.toBeNull();
     if (visual.excludedFromReleaseGate) {
-      expect(visual.fpr).toBeGreaterThan(visual.fprThreshold);
+      expect(visual.fpr as number).toBeGreaterThan(visual.fprThreshold as number);
     }
   });
 });

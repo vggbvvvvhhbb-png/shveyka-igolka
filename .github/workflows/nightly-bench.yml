@@ -1,0 +1,73 @@
+name: Ночной стенд правды
+
+# Стенд DR/FPR (§8.6) идёт ночью на чужих раннерах.
+#
+# Машина владельца не должна быть узким местом измерения правды: пока стенд
+# гонялся на ней, один прогон занимал минуты, а ночная проверка DR на гейт —
+# десятки минут. Здесь раннер уже оплачен, и прогон идёт по расписанию, а не
+# «когда машина свободна».
+#
+# Что делает:
+# 1. гоняет стенд и перезаписывает `registry/gate-efficacy.json` — числа
+#    измерения, а не заявления;
+# 2. дописывает замер в `registry/gate-efficacy-history.json` — по нему
+#    `/truth` показывает тренд DR;
+# 3. кладёт оба файла в репозиторий, если измерение изменилось.
+#
+# Настройка (репозиторий → Settings → Secrets and variables → Actions):
+#   Secret: GH_TOKEN — токен с правом записи в репозиторий (workflow не
+#   сможет закоммитить измерение без него; сам стенд отработает в любом
+#   случае).
+
+on:
+  schedule:
+    # 03:00 по Москве — 00:00 UTC.
+    - cron: "0 0 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: nightly-bench
+  cancel-in-progress: false
+
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # версия pnpm берётся из packageManager
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Стенд: якоря собираются один раз, мутации применяются к собранной
+      # выкройке в памяти, гоняется только контролёр.
+      - name: стенд DR/FPR
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/gate-efficacy.ts
+      # Тренд: по нему `/truth` показывает, куда идёт DR.
+      - name: тренд DR
+        run: pnpm --filter @shveyka/pattern exec tsx scripts/gate-efficacy-trend.ts
+      - name: измерение в репозиторий
+        env:
+          GH_TOKEN: ${{ secrets.GH_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          git config user.name "shveyka-night"
+          git config user.email "night@shveyka.local"
+
+          git add registry/gate-efficacy.json registry/gate-efficacy-history.json
+          if git diff --cached --quiet; then
+            echo "Измерение не изменилось — коммитить нечего."
+            exit 0
+          fi
+
+          git commit -m "chore(registry): DR гейтов переизмерены ночным стендом"
+          if [ -z "${GH_TOKEN:-}" ]; then
+            echo "GH_TOKEN не задан: измерение осталось в рабочем дереве, в репозиторий не попало."
+            exit 0
+          fi
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" HEAD:main

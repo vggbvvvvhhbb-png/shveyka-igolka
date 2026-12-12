@@ -84,8 +84,10 @@ export type GatesSnapshot = {
   measuredAt: string;
   method: string | null;
   limitations: string | null;
-  /** DR, ниже которого гейт понижают до метрики: из бюджетов. */
-  demoteBelowDr: number | null;
+  /** Норматив DR для error-гейта: ниже — гейт понижают до метрики. */
+  drMin: number | null;
+  /** Норматив FPR для error-гейта: выше — гейт понижают до метрики. */
+  fprMax: number | null;
   gates: GateMeasurement[];
   /** Сколько гейтов измерено. */
   measuredCount: number;
@@ -98,7 +100,8 @@ export function gatesSnapshot(): GatesSnapshot {
   const manifest = readRegistry<ManifestRegistry>("manifest.json");
   const efficacy = readRegistry<EfficacyRegistry>("gate-efficacy.json");
   const budgets = readRegistry<BudgetsRegistry>("budgets.json");
-  const demoteBelowDr = budgets.settings.gateEfficacy?.demoteBelowDr;
+  const drMin = budgets.settings.gateEfficacy?.drMin;
+  const fprMax = budgets.settings.gateEfficacy?.fprMax;
   const gates = manifest.gates.map((gate) => {
     const measured = efficacy.gates[String(gate.id)];
     return {
@@ -118,10 +121,119 @@ export function gatesSnapshot(): GatesSnapshot {
     measuredAt: efficacy.measuredAt,
     method: efficacy.method?.description ?? null,
     limitations: efficacy.method?.limitations ?? null,
-    demoteBelowDr: typeof demoteBelowDr === "number" ? demoteBelowDr : null,
+    drMin: typeof drMin === "number" ? drMin : null,
+    fprMax: typeof fprMax === "number" ? fprMax : null,
     gates,
     measuredCount: gates.filter((gate) => gate.n > 0).length,
     totalCount: gates.length,
+  };
+}
+
+/* ── Тренд DR ─────────────────────────────────────────────────────────────── */
+
+/** Реестр истории измерений гейтов. */
+type EfficacyHistoryRegistry = {
+  version: string;
+  note: string;
+  maxEntries: number;
+  measurements: {
+    measuredAt: string;
+    gates: Record<string, { dr: number | null; fpr: number | null; n: number; level: string }>;
+  }[];
+};
+
+/** Одна точка тренда. */
+export type TrendPoint = {
+  /** Дата замера. */
+  measuredAt: string;
+  /** Доля пойманных поломок. */
+  dr: number | null;
+  /** Доля зря забракованных исправных выкроек. */
+  fpr: number | null;
+  /** Сколько примеров прогнали. */
+  n: number;
+};
+
+/** Тренд одного гейта. */
+export type GateTrend = {
+  /** Номер гейта. */
+  id: number;
+  /** Название гейта. */
+  name: string;
+  /** Точки по времени, от ранней к поздней. */
+  points: TrendPoint[];
+  /** На сколько DR поднялся (или упал) от первой точки к последней. */
+  delta: number | null;
+};
+
+/** Свод по тренду. */
+export type TrendSnapshot = {
+  version: string;
+  note: string;
+  /** Сколько измерений в истории. */
+  measurements: number;
+  /** Ряды тренда по гейтам. */
+  rows: GateTrend[];
+  /** Измерений не было: тренда нет. */
+  empty: boolean;
+};
+
+/**
+ * Тренд DR по гейтам.
+ *
+ * История пишет ночной стенд (`scripts/gate-efficacy-trend.ts`): по одному
+ * прогону на запись. Тренд — это не украшение витрины, а способ увидеть,
+ * что правда движется: гейт, чей DR падает ночь за ночью, не «работает
+ * стабильно», а разваливается.
+ */
+export function efficacyTrendSnapshot(): TrendSnapshot {
+  const empty: TrendSnapshot = {
+    version: "",
+    note: "",
+    measurements: 0,
+    rows: [],
+    empty: true,
+  };
+  let history: EfficacyHistoryRegistry;
+  try {
+    history = readRegistry<EfficacyHistoryRegistry>("gate-efficacy-history.json");
+  } catch {
+    // Истории ещё нет: первый ночной прогон её напишет. Тренда нет — и это
+    // надо сказать честно, а не показать пустую таблицу «всё стабильно».
+    return empty;
+  }
+  const manifest = readRegistry<ManifestRegistry>("manifest.json");
+  const measurements = history.measurements ?? [];
+  const rows: GateTrend[] = [];
+  for (const gate of manifest.gates) {
+    const points = measurements
+      .map((measurement) => {
+        const value = measurement.gates?.[String(gate.id)];
+        if (!value) return null;
+        return {
+          measuredAt: measurement.measuredAt,
+          dr: value.dr,
+          fpr: value.fpr,
+          n: value.n,
+        };
+      })
+      .filter((point): point is TrendPoint => point !== null);
+    if (points.length < 2) continue;
+    const first = points[0].dr;
+    const last = points[points.length - 1].dr;
+    rows.push({
+      id: gate.id,
+      name: gate.name,
+      points,
+      delta: first === null || last === null ? null : last - first,
+    });
+  }
+  return {
+    version: history.version ?? "",
+    note: history.note ?? "",
+    measurements: measurements.length,
+    rows,
+    empty: rows.length === 0,
   };
 }
 
@@ -289,43 +401,72 @@ export type VisualReview = {
 
 /** Свод по визуальному контролю. */
 export type VisualSnapshot = {
+  /** Был ли визуальный контроль измерен вообще. */
+  measured: boolean;
   model: string;
   calibratedAt: string;
   /** Статус модели в реестре: `decorative` — в релиз она не входит. */
   status: string;
   protocol: string;
-  fpr: number;
-  fprThreshold: number;
+  fpr: number | null;
+  fprThreshold: number | null;
   excludedFromReleaseGate: boolean;
   reason: string;
   classes: VisualClass[];
   review: VisualReview | null;
 };
 
-/** Свод по визуальному контролю. */
+/**
+ * Свод по визуальному контролю.
+ *
+ * Реестра визуального контроля может не быть: это отсутствие замера, а не
+ * поломка страницы. Показываем честную пустоту, а не выдуманные нули.
+ */
 export function visualSnapshot(): VisualSnapshot {
-  const eye = readRegistry<EyeRegistry>("vlm-eye-status.json");
+  let eye: EyeRegistry;
+  try {
+    eye = readRegistry<EyeRegistry>("vlm-eye-status.json");
+  } catch {
+    return {
+      measured: false,
+      model: "—",
+      calibratedAt: "",
+      status: "not-measured",
+      protocol: "—",
+      fpr: null,
+      fprThreshold: null,
+      excludedFromReleaseGate: false,
+      reason: "визуальный контроль не измерялся: нет реестра registry/vlm-eye-status.json",
+      classes: [],
+      review: null,
+    };
+  }
   let review: VisualReview | null = null;
   try {
     const registry = readRegistry<ReviewRegistry>("visual-review.json");
-    review = {
-      generatedAt: registry.generatedAt,
-      garmentId: registry.garmentId,
-      garmentLabel: REVIEW_GARMENT_LABELS[registry.garmentId] ?? registry.garmentId,
-      pieces: registry.pieces.length,
-      fullyCorrect: registry.summary.fullyCorrect,
-      checks: Object.entries(registry.summary.dr).map(([id, dr]) => ({
-        id,
-        label: REVIEW_CHECK_LABELS[id] ?? id,
-        dr,
-      })),
-    };
+    // Пустая сверка (ни одной проверенной детали) — это не замер: показывать
+    // её как «0 % верно найдено» значило бы выдать отсутствие данных за провал.
+    if (registry.summary.total > 0) {
+      review = {
+        generatedAt: registry.generatedAt,
+        garmentId: registry.garmentId,
+        garmentLabel: REVIEW_GARMENT_LABELS[registry.garmentId] ?? registry.garmentId,
+        pieces: registry.pieces.length,
+        fullyCorrect: registry.summary.fullyCorrect,
+        checks: Object.entries(registry.summary.dr).map(([id, dr]) => ({
+          id,
+          label: REVIEW_CHECK_LABELS[id] ?? id,
+          dr,
+        })),
+      };
+    }
   } catch {
     // Файла сверки нет — раздела о сверке деталей не будет. Выдумывать его
     // нельзя: отсутствие записи само по себе ничего не доказывает.
     review = null;
   }
   return {
+    measured: true,
     model: eye.model,
     calibratedAt: eye.calibratedAt,
     status: eye.status,
