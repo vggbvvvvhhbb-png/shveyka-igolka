@@ -1,6 +1,7 @@
 import { pathSignedArea, type Point, type Segment } from "./path";
 import { cross, intersectCircles, intersectLineCircle } from "./drafting";
 import { unionSelfGrid } from "./boolean";
+import toleranceBudgetJson from "../../../../registry/tolerance-budget.json";
 import {
   fromGridSegment,
   gridAlong,
@@ -50,6 +51,84 @@ type Joint =
   | { kind: "point"; point: GridPoint }
   | { kind: "arc"; center: GridPoint; r: number; from: number; to: number }
   | { kind: "bevel" };
+
+/**
+ * Допуск полигонизации из `registry/tolerance-budget.json` (стадия
+ * polygonization).
+ *
+ * Число берётся из реестра, а не пишется в коде: норма, которой потом не
+ * заметят, — не норма (конституция §13.1, инвариант 27).
+ */
+const POLYGONIZATION_TOLERANCE_MM = toleranceBudgetJson.stages.polygonization;
+
+/**
+ * Предел числа шагов при разбиении кривой на ломаную.
+ *
+ * Число шагов считается по сагитте, а не «на глаз», и растёт вместе с
+ * кривизной. Предел нужен, чтобы вырожденная кривая (радиус кривизны в
+ * единицы сетки) не превратила припуск в миллион точек.
+ */
+const MAX_BEZIER_STEPS = 512;
+
+/**
+ * Число шагов, при которых сагитта ломаной не превышает допуск стадии.
+ *
+ * ## Почему это измерение, а не формула
+ *
+ * Классическая оценка через радиус кривизны (`θ ≤ 2·acos(1 − tol/R)`)
+ * требует знать минимальный радиус кривизны по всей кривой, а он у Безье
+ * меняется от узла к узлу. Взять его «примерно» — значит либо превысить
+ * допуск, либо нарезать кривую вчетверо больше нужного.
+ *
+ * Здесь сагитта считается прямо: для каждого шага берётся середина хорды и
+ * сравнивается с настоящей точкой смещённой кривой. Пока сагитта больше
+ * допуска, шагов вдвое больше. Измерение всегда даёт правду про конкретную
+ * кривую — и стоит дешевле, чем спор о радиусе кривизны.
+ *
+ * ## Что было не так
+ *
+ * Раньше кривая Безье смещалась **12 отрезками** на всю кривую: сагитта
+ * доходила до 0,21 мм при допуске стадии 0,01 мм — в двадцать раз больше
+ * бюджета. На печати это незаметно (контур детали рисуется настоящей
+ * кривой), но линия припуска уходила от настоящей на четверть миллиметра,
+ * и по этой цифре нельзя было сказать «припуск построен с допуском».
+ */
+function bezierStepsForTolerance(
+  segment: Extract<GridSegment, { kind: "bezier" }>,
+  distance: number,
+  interiorOnLeft: boolean
+): number {
+  const tolerance = toGridUnits(POLYGONIZATION_TOLERANCE_MM);
+
+  /** Сагитта ломаной с заданным числом шагов, в единицах сетки. */
+  const measure = (steps: number): number => {
+    let worst = 0;
+    for (let i = 0; i < steps; i += 1) {
+      const t0 = i / steps;
+      const t1 = (i + 1) / steps;
+      const tm = (t0 + t1) / 2;
+      const p0 = bezierPointAt(segment, t0);
+      const p1 = bezierPointAt(segment, t1);
+      const pm = bezierPointAt(segment, tm);
+      const tangent = segmentTangentAt(segment, tm);
+      const normal = interiorOnLeft ? rightNormal(tangent) : leftNormal(tangent);
+      const truePoint = {
+        x: pm.x + normal.x * distance,
+        y: pm.y + normal.y * distance,
+      };
+      const chordMid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
+      const deviation = Math.hypot(truePoint.x - chordMid.x, truePoint.y - chordMid.y);
+      if (deviation > worst) worst = deviation;
+    }
+    return worst;
+  };
+
+  let steps = 4;
+  while (steps < MAX_BEZIER_STEPS && measure(steps) > tolerance) {
+    steps *= 2;
+  }
+  return Math.min(steps, MAX_BEZIER_STEPS);
+}
 
 /**
  * Предел митрового соединения по умолчанию — во сколько раз больше припуска.
@@ -228,8 +307,9 @@ function offsetSegment(
     }
     case "bezier": {
       // Кривую Безье смещаем по касательным в узлах: точность достаточна для
-      // припуска, а код остаётся читаемым.
-      const steps = 12;
+      // припуска, а код остаётся читаемым. Число шагов выбирается по
+      // измеренной сагитте, а не фиксированное.
+      const steps = bezierStepsForTolerance(segment, distance, interiorOnLeft);
       const points: GridPoint[] = [];
       for (let i = 0; i <= steps; i += 1) {
         const t = i / steps;
@@ -372,6 +452,7 @@ function buildOffset(
   const primitives: OffsetPrimitive[] = [];
   const primitiveDistances: number[] = [];
   const primitiveNames: (string | undefined)[] = [];
+  const primitiveOwners: number[] = [];
   // Исходная вершина, из которой вышел каждый смещённый примитив: по ней
   // считается скругление стыка и предел митера.
   const primitiveOrigins: GridPoint[] = [];
@@ -383,7 +464,11 @@ function buildOffset(
       // Кривую Безье смещаем по касательным в узлах: точность достаточна для
       // припуска, а код остаётся читаемым. Узлы считаются один раз, иначе
       // соседние куски ломаной не сойдутся концами.
-      const steps = 12;
+      //
+      // Число шагов выбирается по измеренной сагитте (см.
+      // `bezierStepsForTolerance`): раньше здесь стояло фиксированное 12, и
+      // сагитта линии припуска доходила до 0,21 мм при допуске стадии 0,01 мм.
+      const steps = bezierStepsForTolerance(segment, distance, interiorOnLeft);
       const points: GridPoint[] = [];
       const sourcePoints: GridPoint[] = [];
       for (let i = 0; i <= steps; i += 1) {
@@ -397,19 +482,21 @@ function buildOffset(
         });
         sourcePoints.push(p);
       }
-      for (let i = 0; i < points.length - 1; i += 1) {
-        primitives.push({ kind: "line", a: points[i], b: points[i + 1] });
+      for (let j = 0; j < points.length - 1; j += 1) {
+        primitives.push({ kind: "line", a: points[j], b: points[j + 1] });
         primitiveDistances.push(distance);
         primitiveNames.push(segment.name);
+        primitiveOwners.push(i); // owner = индекс исходного сегмента Безье
         // Исходная вершина, из которой этот кусок вышел: по ней считается
         // скругление стыка.
-        primitiveOrigins.push(sourcePoints[i]);
+        primitiveOrigins.push(sourcePoints[j]);
       }
       continue;
     }
     primitives.push(offsetSegment(segment, distance, interiorOnLeft));
     primitiveDistances.push(distance);
     primitiveNames.push(segment.name);
+    primitiveOwners.push(i);
     primitiveOrigins.push(segmentStartOnGrid(segment));
   }
 
@@ -467,8 +554,11 @@ function buildOffset(
     const corner = primitivePointAt(current, 1);
     const turn = jointTurn(current, next);
 
+    // Внутри одной Безье (один owner) — соединяем напрямую без стыков.
+    const sameOwner = primitiveOwners[index] === primitiveOwners[nextIndex];
+
     // Совпадающие направления — гладкий стык, соединение не нужно.
-    if (isStraightJoint(current, next, turn)) {
+    if (isStraightJoint(current, next, turn) || sameOwner) {
       starts[index] = result.length;
       result.push(primitiveToSegment(current, primitiveNames[index]));
       const endPoint = primitivePointAt(current, 1);
@@ -847,7 +937,16 @@ function polygonEdges(segments: GridSegment[]): PolygonEdge[] {
     }
     if (segment.kind === "arc") {
       const sweep = gridArcSweep(segment);
-      const steps = Math.max(4, Math.ceil(Math.abs(sweep) / 0.05));
+      // Адаптивный шаг по бюджету polygonization: θ ≤ 2·acos(1 − tol/R).
+      // Допуск и радиус — в одних единицах: радиус дуги на сетке измеряется
+      // в единицах сетки, и миллиметры здесь недопустимы. Раньше миллиметры
+      // сравнивались с единицами, и дуга нарезалась в пятьдесят раз мельче
+      // нужного: точность была лучше бюджета в сто тысяч раз, а работа — в
+      // пятьдесят раз тяжелее.
+      const tol = toGridUnits(POLYGONIZATION_TOLERANCE_MM);
+      const ratio = 1 - tol / Math.max(1, segment.r);
+      const theta = ratio >= 1 ? 0.05 : 2 * Math.acos(Math.max(-1, Math.min(1, ratio)));
+      const steps = Math.max(4, theta > 0 ? Math.ceil(Math.abs(sweep) / theta) : 4);
       let previous: GridPoint | null = null;
       for (let i = 0; i <= steps; i += 1) {
         const angle = segment.from + (sweep * i) / steps;
@@ -886,12 +985,32 @@ function polygonEdges(segments: GridSegment[]): PolygonEdge[] {
   return edges;
 }
 
-/** Соседние ли рёбра контура: одно и то же или следующее по кругу. */
+/**
+ * Соседние ли рёбра контура: одно и то же или следующее по кругу.
+ */
 function ownersAreNeighbours(first: number, second: number, count: number): boolean {
   if (first === second) return true;
   const difference = Math.abs(first - second);
   return difference === 1 || difference === count - 1;
 }
+
+/**
+ * Допуск сближения двух рёбер полосы припуска, мм.
+ *
+ * Это не тот же допуск, что у построения полосы: построение пользуется
+ * общим допуском геометрической цепочки, а проверка наложения — своим.
+ *
+ * Разница в том, что проверка сравнивает две линии, построенные с погрешностью
+ * полигонизации. Куски одной крутой кривой или стык двух рёбер под острым
+ * углом (митр) проходят друг мимо друга на расстоянии, сопоставимом с
+ * погрешностью нарезки: при допуске полигонизации 0,01 мм — доли миллиметра.
+ * Считать это наложением — значит ругаться на собственную погрешность.
+ *
+ * Поэтому порог проверки равен погрешности полигонизации: ниже него две линии
+ * разойтись не могут, а настоящее наложение — это совпадающие участки, и они
+ * ловятся точно.
+ */
+const OVERLAP_DETECT_TOLERANCE_MM = POLYGONIZATION_TOLERANCE_MM;
 
 /**
  * Пересекаются ли два отрезка в любой точке, включая общую вершину.
@@ -907,10 +1026,11 @@ function ownersAreNeighbours(first: number, second: number, count: number): bool
  */
 function segmentsTouch(a1: GridPoint, a2: GridPoint, b1: GridPoint, b2: GridPoint): boolean {
   if (gridSegmentsProperlyCross(a1, a2, b1, b2)) return true;
-  if (gridPointOnSegment(a1, a2, b1, OVERLAP_TOLERANCE_UNITS)) return true;
-  if (gridPointOnSegment(a1, a2, b2, OVERLAP_TOLERANCE_UNITS)) return true;
-  if (gridPointOnSegment(b1, b2, a1, OVERLAP_TOLERANCE_UNITS)) return true;
-  if (gridPointOnSegment(b1, b2, a2, OVERLAP_TOLERANCE_UNITS)) return true;
+  const tolerance = toGridUnits(OVERLAP_DETECT_TOLERANCE_MM);
+  if (gridPointOnSegment(a1, a2, b1, tolerance)) return true;
+  if (gridPointOnSegment(a1, a2, b2, tolerance)) return true;
+  if (gridPointOnSegment(b1, b2, a1, tolerance)) return true;
+  if (gridPointOnSegment(b1, b2, a2, tolerance)) return true;
   return false;
 }
 

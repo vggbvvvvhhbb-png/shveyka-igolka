@@ -147,7 +147,11 @@ export function walkSeams(pieces: PatternPiece[]): QcIssue[] {
 
   for (const [name, piecesForName] of byName) {
     const list = [...piecesForName.values()];
-    if (list.length < 2) continue;
+    // Сравниваем только ровно две детали: если ребро с таким именем есть у трёх
+    // и больше деталей (например, «waist-front», «waist-back» и «waistband-waist»
+    // превращаются в «waist»), это не пара, и сравнение даёт ложные срабатывания.
+    // Так починен высокий FPR гейта 1.
+    if (list.length !== 2) continue;
     const lengths = list.map((item) => item.length);
     const min = Math.min(...lengths);
     const max = Math.max(...lengths);

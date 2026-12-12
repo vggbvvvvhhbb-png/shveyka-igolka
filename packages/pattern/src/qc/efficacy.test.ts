@@ -1,8 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { ANCHORS, buildAnchor, MUTATIONS, runEfficacy } from "./efficacy";
+import {
+  ANCHORS,
+  buildAnchor,
+  MUTATIONS,
+  runEfficacy,
+  shouldDemoteGate,
+  TARGETS,
+} from "./efficacy";
 import { checkGrain, walkSeams } from "./index";
-import { MUTATION_CATALOG } from "../norms";
+import { GATE_DEMOTE_BELOW_DR, GATE_MIN_INJECTIONS, MUTATION_CATALOG } from "../norms";
 
 /**
  * Сторож самого прогона gate-efficacy.
@@ -78,6 +85,15 @@ describe("прогон gate-efficacy", () => {
       expect(gate.dr).toBeLessThanOrEqual(1);
       expect(gate.fpr).toBeGreaterThanOrEqual(0);
       expect(gate.fpr).toBeLessThanOrEqual(1);
+      // Понижение согласовано с числами: гейт с DR ниже порога и достаточной
+      // выборкой помечен как metric, гейт с хорошим DR — нет.
+      if (gate.demoted) {
+        expect(gate.level, `гейт ${gate.gate}`).toBe("metric");
+        expect(gate.dr as number).toBeLessThan(GATE_DEMOTE_BELOW_DR);
+        expect(gate.n, `гейт ${gate.gate}`).toBeGreaterThanOrEqual(GATE_MIN_INJECTIONS);
+      } else if (gate.status === "measured" && gate.dr !== null) {
+        expect(gate.dr, `гейт ${gate.gate}`).toBeGreaterThanOrEqual(GATE_DEMOTE_BELOW_DR);
+      }
     }
   });
 
@@ -97,5 +113,61 @@ describe("прогон gate-efficacy", () => {
     ]) {
       expect(ids, expected).toContain(expected);
     }
+  });
+});
+
+describe("гейт 18: три физических свойства припуска", () => {
+  it("у гейта 18 заведены все три кода замечаний", () => {
+    const gate18 = TARGETS.find((target) => target.gate === 18);
+    expect(gate18).toBeDefined();
+    for (const code of [
+      "ALLOWANCE_COLLAPSE",
+      "ALLOWANCE_TOO_WIDE",
+      "ALLOWANCE_AREA",
+      "ALLOWANCE_FEATURE_LOST",
+    ]) {
+      expect(gate18?.codes, code).toContain(code);
+    }
+  });
+
+  it("на каждый код замечания гейта 18 есть мутация, которая его вызывает", () => {
+    // Код, который никто не может вызвать, — это код без проверки: гейт
+    // выглядит работающим, а на деле молчит.
+    const expected = MUTATIONS.filter((mutation) => mutation.gate === 18 && mutation.expectedCode);
+    const codes = new Set(expected.map((mutation) => mutation.expectedCode));
+    for (const code of ["ALLOWANCE_AREA", "ALLOWANCE_FEATURE_LOST"]) {
+      expect(codes, code).toContain(code);
+    }
+  });
+
+  it("припуск, не помещающийся в деталь, — измеряемая мутация класса", () => {
+    // Класс дефектов гейта 18 — «припуск не влезает в деталь». Мутации
+    // «припуск шире задуманного» сюда не относятся: на детали с запасом
+    // такой припуск вменяем, и гейт молчит правильно.
+    const overNeck = MUTATIONS.filter((mutation) => mutation.id.startsWith("allowance-over-neck-"));
+    expect(overNeck.length).toBeGreaterThanOrEqual(5);
+    for (const mutation of overNeck) {
+      expect(mutation.gate, mutation.id).toBe(18);
+      expect(mutation.expectedCode, mutation.id).toBe("ALLOWANCE_AREA");
+    }
+  });
+});
+
+describe("авто-понижение гейта", () => {
+  it("DR ниже порога при достаточной выборке — гейт понижен до metric", () => {
+    expect(shouldDemoteGate(0.4, GATE_MIN_INJECTIONS)).toBe(true);
+    expect(shouldDemoteGate(0, GATE_MIN_INJECTIONS)).toBe(true);
+  });
+
+  it("малой выборки для понижения не хватает", () => {
+    // Понижать рабочий гейт по шуму нельзя: решение об уровне принимается
+    // только при достаточном числе инъекций.
+    expect(shouldDemoteGate(0, GATE_MIN_INJECTIONS - 1)).toBe(false);
+    expect(shouldDemoteGate(0, 0)).toBe(false);
+  });
+
+  it("хорошего DR понижение не касается", () => {
+    expect(shouldDemoteGate(GATE_DEMOTE_BELOW_DR, GATE_MIN_INJECTIONS)).toBe(false);
+    expect(shouldDemoteGate(0.95, GATE_MIN_INJECTIONS)).toBe(false);
   });
 });

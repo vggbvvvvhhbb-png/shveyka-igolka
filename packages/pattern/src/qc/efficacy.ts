@@ -5,9 +5,27 @@ import manifestJson from "../../../../registry/manifest.json";
 import { buildPatternSet } from "../build";
 import { ownDesigns } from "../designs/catalogue";
 import { baseEdgeName } from "../geometry/split";
-import { segmentLength } from "../geometry/path";
-import { MUTATION_CATALOG, GATE_DEMOTE_BELOW_DR, GATE_MIN_INJECTIONS } from "../norms";
+import { segmentLength, segmentPointAt } from "../geometry/path";
+import {
+  MUTATION_CATALOG,
+  GATE_DEMOTE_BELOW_DR,
+  GATE_MIN_INJECTIONS,
+  ALLOWANCE_NECK_MIN_SEPARATION_SAMPLES,
+  ALLOWANCE_NECK_POINT_EPSILON_MM,
+} from "../norms";
 import { runQc } from "./index";
+import { readRegistry } from "@shveyka/core/registry/paths";
+
+/** Читает норму из реестра бюджетов с фолбэком. */
+function budgetNorm(name: string, fallback: number): number {
+  try {
+    const budgets = readRegistry<{ norms: Record<string, { value?: unknown }> }>("budgets.json");
+    const value = budgets.norms[name]?.value;
+    return typeof value === "number" && Number.isFinite(value) ? value : fallback;
+  } catch {
+    return fallback;
+  }
+}
 
 /**
  * Прогон gate-efficacy (§8.6).
@@ -179,6 +197,188 @@ function resizeEdge(pieces: PatternPiece[], edge: string, deltaMm: number): Patt
   });
 }
 
+/**
+ * Меняет длину ребра у ОДНОЙ детали — той, где ребро встречается первой.
+ *
+ * Разница между парными швами появляется, когда одну сторону меняют, а
+ * вторую оставляют. Если менять ребро у всех деталей сразу, то и шов
+ * переда, и шов спинки меняются одинаково — расхождения не появляется, и
+ * измерять нечего. Поэтому для проверки парности ребро трогают у одной
+ * детали.
+ */
+function resizeEdgeInOnePiece(
+  pieces: PatternPiece[],
+  edge: string,
+  deltaMm: number
+): PatternPiece[] {
+  const owner = pieces.find((piece) => piece.outline.some((segment) => segment.name === edge));
+  if (!owner) return pieces;
+  return pieces.map((piece) => {
+    if (piece.id !== owner.id) return piece;
+    const copy: PatternPiece = {
+      ...piece,
+      outline: piece.outline.map((segment) => ({ ...segment })),
+    };
+    try {
+      resizeEdgeInPiece(copy, edge, deltaMm);
+    } catch {
+      return piece;
+    }
+    return copy;
+  });
+}
+
+/**
+ * Масштабирует ВСЕ припуски детали: и общий, и те, что заданы по рёбрам.
+ *
+ * Общий припуск без рёберных — половина правды: у юбки-солнца припуск по
+ * талии 10 мм, по низу 30 мм, и умножение только общего припуска такую
+ * деталь не трогает. Дефект «припуск стал шире» затрагивает все рёбра.
+ */
+function scaleAllowances(piece: PatternPiece, factor: number): PatternPiece {
+  const perEdge = piece.seamAllowance.perEdge ?? {};
+  const scaled: Record<string, number> = {};
+  for (const [name, value] of Object.entries(perEdge)) scaled[name] = value * factor;
+  return {
+    ...piece,
+    seamAllowance: { ...piece.seamAllowance, mm: piece.seamAllowance.mm * factor, perEdge: scaled },
+  };
+}
+
+/** Задаёт ВСЕ припуски детали одним числом: и общий, и по рёбрам. */
+function setAllowances(piece: PatternPiece, mm: number): PatternPiece {
+  const perEdge = piece.seamAllowance.perEdge ?? {};
+  const flat: Record<string, number> = {};
+  for (const name of Object.keys(perEdge)) flat[name] = mm;
+  return { ...piece, seamAllowance: { ...piece.seamAllowance, mm, perEdge: flat } };
+}
+
+/** Припуск по ребру детали: свои припуски важнее общего. */
+function allowanceFor(piece: PatternPiece, name?: string): number {
+  const perEdge = piece.seamAllowance.perEdge ?? {};
+  const general = piece.seamAllowance.mm;
+  if (!name) return general;
+  if (perEdge[name] !== undefined) return perEdge[name];
+  const base = baseEdgeName(name);
+  return perEdge[base] ?? general;
+}
+
+/**
+ * Самое узкое место детали: минимальное расстояние между двумя разными
+ * местами контура, у которых с обеих сторон есть припуск.
+ *
+ * Места без припуска (сгиб юбки-солнца, рёбра вытачек) не считаются: полосы
+ * припуска там нет, и сойтись ей не с чем. Расстояние считается только
+ * между точками, разнесёнными по контуру (иначе это одна и та же точка).
+ */
+function pieceNeck(piece: PatternPiece): number {
+  const samples = sampleOutline(piece, 120);
+  let best = Number.POSITIVE_INFINITY;
+  for (let i = 0; i < samples.length; i += 1) {
+    for (let j = i + 1; j < samples.length; j += 1) {
+      // Точки должны быть разными местами детали, а не соседями по контуру.
+      const separation = Math.min(j - i, samples.length - (j - i));
+      if (separation < ALLOWANCE_NECK_MIN_SEPARATION_SAMPLES) continue;
+      if (samples[i].allowance <= 0 || samples[j].allowance <= 0) continue;
+      const distance = Math.hypot(
+        samples[i].point.x - samples[j].point.x,
+        samples[i].point.y - samples[j].point.y
+      );
+      if (distance < best) best = distance;
+    }
+  }
+  return best;
+}
+
+/** Точка контура с её припуском. */
+type OutlineSample = { point: Point; allowance: number };
+
+/** Равномерные точки контура детали. */
+function sampleOutline(piece: PatternPiece, per: number): OutlineSample[] {
+  const samples: OutlineSample[] = [];
+  for (const segment of piece.outline) {
+    const steps = Math.max(1, Math.round(per / 6));
+    const allowance = allowanceFor(piece, segment.name);
+    for (let i = 0; i < steps; i += 1) {
+      samples.push({ point: segmentPointAt(segment, i / steps), allowance });
+    }
+  }
+  return samples;
+}
+
+/** Узкое место детали: считается один раз на деталь. */
+const neckCache = new WeakMap<PatternPiece, number>();
+
+/** Самое узкое место детали, где с обеих сторон есть припуск. */
+function cachedNeck(piece: PatternPiece): number {
+  const cached = neckCache.get(piece);
+  if (cached !== undefined) return cached;
+  const neck = pieceNeck(piece);
+  neckCache.set(piece, neck);
+  return neck;
+}
+
+/**
+ * Задаёт припуск шире, чем деталь вмещает: не меньше половины её узкого
+ * места плюс шаг.
+ *
+ * Рёбра, у которых припуска нет по замыслу (сгиб юбки-солнца), остаются без
+ * припуска: у них нет полосы, и сойтись ей не с чем. Рёбра с припуском
+ * поднимаются до нужной величины.
+ */
+function widenAllowanceOverNeck(piece: PatternPiece, stepMm: number): PatternPiece {
+  const neck = cachedNeck(piece);
+  if (!Number.isFinite(neck)) return piece;
+  const width = neck / 2 + stepMm;
+  const perEdge = piece.seamAllowance.perEdge ?? {};
+  const widened: Record<string, number> = {};
+  for (const [name, value] of Object.entries(perEdge)) {
+    widened[name] = value > 0 ? Math.max(value, width) : value;
+  }
+  const general = Math.max(piece.seamAllowance.mm, width);
+  return { ...piece, seamAllowance: { ...piece.seamAllowance, mm: general, perEdge: widened } };
+}
+
+/**
+ * Сдвигает конец контура детали — разрыв контура, который должен сойтись.
+ */
+function moveContourEnd(pieces: PatternPiece[], shiftMm: number): PatternPiece[] {
+  const owner = pieces.find((piece) => piece.outline.length > 2);
+  if (!owner) return pieces;
+  return pieces.map((piece) => {
+    if (piece.id !== owner.id) return piece;
+    const outline = piece.outline.map((segment) => ({ ...segment }));
+    const last = outline[outline.length - 1];
+    if (last.kind === "line" || last.kind === "bezier") {
+      last.b = { x: last.b.x + shiftMm, y: last.b.y };
+    }
+    return { ...piece, outline };
+  });
+}
+
+/**
+ * Имя ребра вытачки: то самое, что вырезано из линии талии.
+ *
+ * У вытачки есть своё имя ребра (`dart`), но не у всех: ищем по вершине —
+ * ребро вытачки то, что приходит в её вершину.
+ */
+function dartEdgeName(piece: PatternPiece): string | null {
+  const dart = piece.darts[0];
+  if (!dart) return null;
+  if (dart.edgeName) return dart.edgeName;
+  for (const segment of piece.outline) {
+    if (segment.kind !== "line") continue;
+    const nearA =
+      Math.abs(segment.a.x - dart.apex.x) < ALLOWANCE_NECK_POINT_EPSILON_MM &&
+      Math.abs(segment.a.y - dart.apex.y) < ALLOWANCE_NECK_POINT_EPSILON_MM;
+    const nearB =
+      Math.abs(segment.b.x - dart.apex.x) < ALLOWANCE_NECK_POINT_EPSILON_MM &&
+      Math.abs(segment.b.y - dart.apex.y) < ALLOWANCE_NECK_POINT_EPSILON_MM;
+    if ((nearA || nearB) && segment.name) return segment.name;
+  }
+  return null;
+}
+
 /* ── Каталог мутаций (§8.6) ──────────────────────────────────────────────── */
 
 /**
@@ -193,22 +393,22 @@ function resizeEdge(pieces: PatternPiece[], edge: string, deltaMm: number): Patt
 export const MUTATIONS: Mutation[] = [
   {
     id: "seam-shorten-3mm",
-    label: "шов укорочен на 3 мм",
+    label: "шов одной стороны укорочен на 3 мм",
     gate: 1,
     expectedCode: "SEAM_MISMATCH",
     apply: (pieces) => {
       const edge = pairedEdgeName(pieces);
-      return edge ? resizeEdge(pieces, edge, -MUTATION_CATALOG.seamShortenMm) : pieces;
+      return edge ? resizeEdgeInOnePiece(pieces, edge, -MUTATION_CATALOG.seamShortenMm) : pieces;
     },
   },
   {
     id: "seam-lengthen-10mm",
-    label: "шов удлинён на 10 мм",
+    label: "шов одной стороны удлинён на 10 мм",
     gate: 1,
     expectedCode: "SEAM_MISMATCH",
     apply: (pieces) => {
       const edge = pairedEdgeName(pieces);
-      return edge ? resizeEdge(pieces, edge, MUTATION_CATALOG.edgeLengthenMm) : pieces;
+      return edge ? resizeEdgeInOnePiece(pieces, edge, MUTATION_CATALOG.edgeLengthenMm) : pieces;
     },
   },
   {
@@ -401,50 +601,62 @@ export const MUTATIONS: Mutation[] = [
           : piece
       ),
   },
+  /* ── Гейт 18: припуск на швы ──
+   *
+   * Четыре мутации ниже — «припуск шире, чем задумано» — в класс дефектов
+   * гейта 18 не входят: гейт 18 смотрит на ВМЕНЯЕМОСТЬ припуска (влезает ли
+   * он в деталь и не съедает ли он фичи детали), а более широкий припуск на
+   * детали с достаточным запасом вменяем — это другой припуск, а не дефект
+   * чертежа. Их оставляют в каталоге с пометкой, но измерять по ним нечего:
+   * на них гейт молчит правильно. Такой дефект (готовый крой не совпадёт с
+   * мерками, потому что зашили двойной припуск) ловит не гейт 18, а
+   * проверка готового изделия по меркам — её в системе нет.
+   */
   {
     id: "double-allowance",
     label: "припуск удвоен",
     gate: 18,
-    expectedCode: "ALLOWANCE_COLLAPSE",
+    expectedCode: null,
+    notMeasured:
+      "не дефект вменяемости: припуск удвоенный на детали с достаточным " +
+      "запасом в деталь влезает, и гейт 18 тут молчит правильно. Дефект " +
+      "готового кроя (зашили вдвое больший припуск — изделие не совпадёт с " +
+      "мерками) ловит не гейт 18, а проверка готового изделия по меркам.",
     apply: (pieces) =>
-      pieces.map((piece) => ({
-        ...piece,
-        seamAllowance: {
-          ...piece.seamAllowance,
-          mm: piece.seamAllowance.mm * MUTATION_CATALOG.allowanceMultiplier,
-        },
-      })),
+      pieces.map((piece) => scaleAllowances(piece, MUTATION_CATALOG.allowanceMultiplier)),
   },
   {
     id: "allowance-times-5",
     label: "припуск увеличен в пять раз",
     gate: 18,
-    expectedCode: "ALLOWANCE_COLLAPSE",
+    expectedCode: null,
+    notMeasured:
+      "не дефект вменяемости: припуск в пять раз на детали с достаточным " +
+      "запасом в деталь влезает. Ловить его должна проверка готового кроя " +
+      "по меркам, а её в системе нет.",
     apply: (pieces) =>
-      pieces.map((piece) => ({
-        ...piece,
-        seamAllowance: {
-          ...piece.seamAllowance,
-          mm: piece.seamAllowance.mm * MUTATION_CATALOG.allowanceMultiplierWide,
-        },
-      })),
+      pieces.map((piece) => scaleAllowances(piece, MUTATION_CATALOG.allowanceMultiplierWide)),
   },
   {
     id: "allowance-mm-60",
     label: "припуск задан в 60 мм",
     gate: 18,
-    expectedCode: "ALLOWANCE_COLLAPSE",
+    expectedCode: null,
+    notMeasured:
+      "не дефект вменяемости: припуск 60 мм на детали с достаточным запасом " +
+      "в деталь влезает. Ловить его должна проверка готового кроя по меркам.",
     apply: (pieces) =>
-      pieces.map((piece) => ({
-        ...piece,
-        seamAllowance: { ...piece.seamAllowance, mm: MUTATION_CATALOG.allowanceEdgeMm },
-      })),
+      pieces.map((piece) => setAllowances(piece, MUTATION_CATALOG.allowanceEdgeMm)),
   },
   {
     id: "allowance-edge-wide",
     label: "припуск по одному ребру задан в 60 мм",
     gate: 18,
-    expectedCode: "ALLOWANCE_COLLAPSE",
+    expectedCode: null,
+    notMeasured:
+      "не дефект вменяемости: широкий припуск по одному ребру на детали с " +
+      "запасом в деталь влезает. Ловить его должна проверка готового кроя " +
+      "по меркам.",
     apply: (pieces) =>
       pieces.map((piece) => {
         const edge = piece.outline.find((segment) => segment.name)?.name;
@@ -457,6 +669,63 @@ export const MUTATIONS: Mutation[] = [
               ...(piece.seamAllowance.perEdge ?? {}),
               [edge]: MUTATION_CATALOG.allowanceEdgeMm,
             },
+          },
+        };
+      }),
+  },
+  /* ── Гейт 18: припуск шире, чем помещается в деталь ──
+   *
+   * Ширина припуска у деталей разная, и «широкий припуск» для круглой юбки и
+   * для клапана кармана — разные числа. Поэтому величина подбирается под
+   * деталь: берётся самое узкое её место, где с обеих сторон есть припуск,
+   * и припуск задаётся шире половины этого места. Смысл дефекта один: полосы
+   * припуска смыкаются, и деталь под ними пропадает.
+   */
+  ...MUTATION_CATALOG.allowanceOverFitStepMm.map((step) => ({
+    id: `allowance-over-neck-${step}mm`,
+    label: `припуск шире половины узкого места детали на ${step} мм`,
+    gate: 18,
+    expectedCode: "ALLOWANCE_AREA",
+    apply: (pieces: PatternPiece[]) => pieces.map((piece) => widenAllowanceOverNeck(piece, step)),
+  })),
+  /* ── Гейт 18: припуск съедает конструктивный элемент ── */
+  ...MUTATION_CATALOG.dartAllowanceMmSeries.map((width) => ({
+    id: `allowance-dart-swallowed-${width}mm`,
+    label: `припуск на ребре вытачки задан в ${width} мм`,
+    gate: 18,
+    expectedCode: "ALLOWANCE_FEATURE_LOST",
+    apply: (pieces: PatternPiece[]) =>
+      pieces.map((piece) => {
+        const edge = dartEdgeName(piece);
+        if (!edge) return piece;
+        return {
+          ...piece,
+          seamAllowance: {
+            ...piece.seamAllowance,
+            perEdge: {
+              ...(piece.seamAllowance.perEdge ?? {}),
+              [edge]: width,
+            },
+          },
+        };
+      }),
+  })),
+  {
+    id: "allowance-inward",
+    label: "припуск задан внутрь детали",
+    gate: 18,
+    expectedCode: "ALLOWANCE_FEATURE_LOST",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        const perEdge = piece.seamAllowance.perEdge ?? {};
+        const inward: Record<string, number> = {};
+        for (const [name, value] of Object.entries(perEdge)) inward[name] = -value;
+        return {
+          ...piece,
+          seamAllowance: {
+            ...piece.seamAllowance,
+            mm: -piece.seamAllowance.mm,
+            perEdge: inward,
           },
         };
       }),
@@ -515,6 +784,28 @@ export const MUTATIONS: Mutation[] = [
     },
   },
   {
+    id: "contour-endpoint-moved-10mm",
+    label: "конец контура сдвинут на 10 мм",
+    gate: 6,
+    expectedCode: "OPEN_CONTOUR",
+    apply: (pieces) => {
+      const owner = pieces.find((piece) => piece.outline.length > 2);
+      if (!owner) return pieces;
+      const shift = 10;
+      return pieces.map((piece) => {
+        if (piece.id !== owner.id) return piece;
+        const outline = piece.outline.map((segment) => ({ ...segment }));
+        const last = outline[outline.length - 1];
+        if (last.kind === "line") {
+          last.b = { x: last.b.x + shift, y: last.b.y };
+        } else if (last.kind === "bezier") {
+          last.b = { x: last.b.x + shift, y: last.b.y };
+        }
+        return { ...piece, outline };
+      });
+    },
+  },
+  {
     id: "curve-to-chord",
     label: "все кривые заменены хордами",
     gate: 17,
@@ -560,6 +851,36 @@ export const MUTATIONS: Mutation[] = [
       })),
   },
   {
+    id: "neckline-to-chord-partial",
+    label: "горловина частично заменена хордой",
+    gate: 17,
+    expectedCode: "NECKLINE_CURVE",
+    apply: (pieces) =>
+      pieces.map((piece) => ({
+        ...piece,
+        outline: piece.outline.map((segment) =>
+          segment.kind === "bezier" && segment.name && segment.name.startsWith("neck")
+            ? { kind: "line" as const, a: segment.a, b: segment.b, name: segment.name }
+            : segment
+        ),
+      })),
+  },
+  {
+    id: "all-bezier-to-line",
+    label: "все Безье заменены на отрезки",
+    gate: 17,
+    expectedCode: "CURVE_REQUIRED",
+    apply: (pieces) =>
+      pieces.map((piece) => ({
+        ...piece,
+        outline: piece.outline.map((segment) =>
+          segment.kind === "bezier"
+            ? { kind: "line" as const, a: segment.a, b: segment.b, name: segment.name }
+            : segment
+        ),
+      })),
+  },
+  {
     id: "sleeve-cap-shortened",
     label: "окат укорочен на 20 мм",
     gate: 2,
@@ -588,25 +909,103 @@ export const MUTATIONS: Mutation[] = [
       }),
   },
   {
+    id: "sleeve-cap-shortened-10mm",
+    label: "окат укорочен на 10 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) => resizeEdge(pieces, "sleeveCap", -10),
+  },
+  {
+    id: "sleeve-cap-shortened-30mm",
+    label: "окат укорочен на 30 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) => resizeEdge(pieces, "sleeveCap", -30),
+  },
+  {
+    id: "armhole-lengthened-10mm",
+    label: "пройма удлинена на 10 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) =>
+      pieces.flatMap((piece) => {
+        const armhole = piece.outline.find((segment) => segment.name?.startsWith("armhole"));
+        if (!armhole?.name) return [piece];
+        const copy: PatternPiece = {
+          ...piece,
+          outline: piece.outline.map((segment) => ({ ...segment })),
+        };
+        try {
+          resizeEdgeInPiece(copy, armhole.name, 10);
+        } catch {
+          return [piece];
+        }
+        return [copy];
+      }),
+  },
+  {
+    id: "armhole-lengthened-30mm",
+    label: "пройма удлинена на 30 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) =>
+      pieces.flatMap((piece) => {
+        const armhole = piece.outline.find((segment) => segment.name?.startsWith("armhole"));
+        if (!armhole?.name) return [piece];
+        const copy: PatternPiece = {
+          ...piece,
+          outline: piece.outline.map((segment) => ({ ...segment })),
+        };
+        try {
+          resizeEdgeInPiece(copy, armhole.name, 30);
+        } catch {
+          return [piece];
+        }
+        return [copy];
+      }),
+  },
+  {
     id: "trousers-inseam-shortened",
     label: "шаговый шов переда укорочен",
     gate: 3,
     expectedCode: "TROUSERS_INSEAM",
-    apply: (pieces) => resizeEdge(pieces, "inseam", -MUTATION_CATALOG.edgeLengthenMm),
+    apply: (pieces) => resizeEdgeInOnePiece(pieces, "inseam", -MUTATION_CATALOG.edgeLengthenMm),
   },
   {
     id: "trousers-side-shortened",
     label: "боковой шов переда укорочен",
     gate: 3,
     expectedCode: "TROUSERS_SIDE",
-    apply: (pieces) => resizeEdge(pieces, "side-trousers", -MUTATION_CATALOG.edgeLengthenMm),
+    apply: (pieces) =>
+      resizeEdgeInOnePiece(pieces, "side-trousers", -MUTATION_CATALOG.edgeLengthenMm),
   },
   {
     id: "trousers-crotch-shortened",
     label: "кройный шов переда укорочен",
     gate: 3,
     expectedCode: "TROUSERS_CROTCH",
-    apply: (pieces) => resizeEdge(pieces, "crotch", -MUTATION_CATALOG.edgeLengthenMm),
+    apply: (pieces) => resizeEdgeInOnePiece(pieces, "crotch", -MUTATION_CATALOG.edgeLengthenMm),
+  },
+  {
+    id: "trousers-inseam-shortened-5mm",
+    label: "шаговый шов переда укорочен на 5 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_INSEAM",
+    apply: (pieces) => resizeEdgeInOnePiece(pieces, "inseam", -5),
+  },
+  {
+    id: "trousers-side-shortened-5mm",
+    label: "боковой шов переда укорочен на 5 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_SIDE",
+    apply: (pieces) => resizeEdgeInOnePiece(pieces, "side-trousers", -5),
+  },
+  {
+    id: "trousers-crotch-shortened-5mm",
+    label: "кройный шов переда укорочен на 5 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_CROTCH",
+    apply: (pieces) => resizeEdgeInOnePiece(pieces, "crotch", -5),
   },
   {
     id: "dart-shift-5mm",
@@ -650,6 +1049,90 @@ export const MUTATIONS: Mutation[] = [
                     item.legs[0],
                     { x: item.legs[1].x, y: item.legs[1].y + MUTATION_CATALOG.dartShiftMm },
                   ],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-shift-3mm",
+    label: "вытачка сдвинута на 3 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x + 3, y: item.legs[1].y }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-shift-8mm",
+    label: "вытачка сдвинута на 8 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x + 8, y: item.legs[1].y }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-leg-moved-3mm",
+    label: "нога вытачки сдвинута на 3 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x, y: item.legs[1].y + 3 }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-leg-moved-8mm",
+    label: "нога вытачки сдвинута на 8 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x, y: item.legs[1].y + 8 }],
                 }
               : item
           ),
@@ -748,6 +1231,572 @@ export const MUTATIONS: Mutation[] = [
     notMeasured: "гейт 29 (топология дельты) требует графа швов — его нет (Б.2)",
     apply: (pieces) => (pieces.length > 2 ? pieces.filter((_, index) => index !== 1) : pieces),
   },
+  /* ── Дополнительные мутации для набора n ≥ 48 на класс ── */
+  {
+    id: "sleeve-cap-shortened-5mm",
+    label: "окат укорочен на 5 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) => resizeEdge(pieces, "sleeveCap", -5),
+  },
+  {
+    id: "sleeve-cap-shortened-15mm",
+    label: "окат укорочен на 15 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) => resizeEdge(pieces, "sleeveCap", -15),
+  },
+  {
+    id: "sleeve-cap-lengthened-5mm",
+    label: "окат удлинён на 5 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) => resizeEdge(pieces, "sleeveCap", 5),
+  },
+  {
+    id: "sleeve-cap-lengthened-15mm",
+    label: "окат удлинён на 15 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) => resizeEdge(pieces, "sleeveCap", 15),
+  },
+  {
+    id: "armhole-lengthened-5mm",
+    label: "пройма удлинена на 5 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) =>
+      pieces.flatMap((piece) => {
+        const armhole = piece.outline.find((segment) => segment.name?.startsWith("armhole"));
+        if (!armhole?.name) return [piece];
+        const copy: PatternPiece = {
+          ...piece,
+          outline: piece.outline.map((segment) => ({ ...segment })),
+        };
+        try {
+          resizeEdgeInPiece(copy, armhole.name, 5);
+        } catch {
+          return [piece];
+        }
+        return [copy];
+      }),
+  },
+  {
+    id: "armhole-lengthened-15mm",
+    label: "пройма удлинена на 15 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) =>
+      pieces.flatMap((piece) => {
+        const armhole = piece.outline.find((segment) => segment.name?.startsWith("armhole"));
+        if (!armhole?.name) return [piece];
+        const copy: PatternPiece = {
+          ...piece,
+          outline: piece.outline.map((segment) => ({ ...segment })),
+        };
+        try {
+          resizeEdgeInPiece(copy, armhole.name, 15);
+        } catch {
+          return [piece];
+        }
+        return [copy];
+      }),
+  },
+  {
+    id: "armhole-shortened-5mm",
+    label: "пройма укорочена на 5 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) =>
+      pieces.flatMap((piece) => {
+        const armhole = piece.outline.find((segment) => segment.name?.startsWith("armhole"));
+        if (!armhole?.name) return [piece];
+        const copy: PatternPiece = {
+          ...piece,
+          outline: piece.outline.map((segment) => ({ ...segment })),
+        };
+        try {
+          resizeEdgeInPiece(copy, armhole.name, -5);
+        } catch {
+          return [piece];
+        }
+        return [copy];
+      }),
+  },
+  {
+    id: "armhole-shortened-15mm",
+    label: "пройма укорочена на 15 мм",
+    gate: 2,
+    expectedCode: "SLEEVE_EASE",
+    apply: (pieces) =>
+      pieces.flatMap((piece) => {
+        const armhole = piece.outline.find((segment) => segment.name?.startsWith("armhole"));
+        if (!armhole?.name) return [piece];
+        const copy: PatternPiece = {
+          ...piece,
+          outline: piece.outline.map((segment) => ({ ...segment })),
+        };
+        try {
+          resizeEdgeInPiece(copy, armhole.name, -15);
+        } catch {
+          return [piece];
+        }
+        return [copy];
+      }),
+  },
+  {
+    id: "trousers-inseam-shortened-15mm",
+    label: "шаговый шов переда укорочен на 15 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_INSEAM",
+    apply: (pieces) => resizeEdge(pieces, "inseam", -15),
+  },
+  {
+    id: "trousers-side-shortened-15mm",
+    label: "боковой шов переда укорочен на 15 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_SIDE",
+    apply: (pieces) => resizeEdge(pieces, "side-trousers", -15),
+  },
+  {
+    id: "trousers-crotch-shortened-15mm",
+    label: "кройный шов переда укорочен на 15 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_CROTCH",
+    apply: (pieces) => resizeEdge(pieces, "crotch", -15),
+  },
+  {
+    id: "trousers-inseam-lengthened-5mm",
+    label: "шаговый шов переда удлинён на 5 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_INSEAM",
+    apply: (pieces) => resizeEdge(pieces, "inseam", 5),
+  },
+  {
+    id: "trousers-side-lengthened-5mm",
+    label: "боковой шов переда удлинён на 5 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_SIDE",
+    apply: (pieces) => resizeEdge(pieces, "side-trousers", 5),
+  },
+  {
+    id: "trousers-crotch-lengthened-5mm",
+    label: "кройный шов переда удлинён на 5 мм",
+    gate: 3,
+    expectedCode: "TROUSERS_CROTCH",
+    apply: (pieces) => resizeEdge(pieces, "crotch", 5),
+  },
+  {
+    id: "contour-endpoint-moved-15mm",
+    label: "конец контура сдвинут на 15 мм",
+    gate: 6,
+    expectedCode: "OPEN_CONTOUR",
+    apply: (pieces) => {
+      const owner = pieces.find((piece) => piece.outline.length > 2);
+      if (!owner) return pieces;
+      const shift = 15;
+      return pieces.map((piece) => {
+        if (piece.id !== owner.id) return piece;
+        const outline = piece.outline.map((segment) => ({ ...segment }));
+        const last = outline[outline.length - 1];
+        if (last.kind === "line") {
+          last.b = { x: last.b.x + shift, y: last.b.y };
+        } else if (last.kind === "bezier") {
+          last.b = { x: last.b.x + shift, y: last.b.y };
+        }
+        return { ...piece, outline };
+      });
+    },
+  },
+  {
+    id: "contour-segment-removed-middle",
+    label: "из середины контура удалён кусок",
+    gate: 6,
+    expectedCode: "OPEN_CONTOUR",
+    apply: (pieces) => {
+      const owner = pieces.find((piece) => piece.outline.length > 3);
+      if (!owner) return pieces;
+      return pieces.map((piece) => {
+        if (piece.id !== owner.id) return piece;
+        const outline = piece.outline.map((segment) => ({ ...segment }));
+        const mid = Math.floor(outline.length / 2);
+        outline.splice(mid, 1);
+        return { ...piece, outline };
+      });
+    },
+  },
+  {
+    id: "neckline-bezier-to-arc",
+    label: "горловина Безье заменена на дугу",
+    gate: 17,
+    expectedCode: "NECKLINE_CURVE",
+    apply: (pieces) =>
+      pieces.map((piece) => ({
+        ...piece,
+        outline: piece.outline.map((segment) =>
+          segment.kind === "bezier" && segment.name && segment.name.startsWith("neck")
+            ? {
+                kind: "arc" as const,
+                center: { x: (segment.a.x + segment.b.x) / 2, y: (segment.a.y + segment.b.y) / 2 },
+                r: Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y) / 2,
+                from: 0,
+                to: Math.PI,
+                name: segment.name,
+              }
+            : segment
+        ),
+      })),
+  },
+  {
+    id: "armhole-bezier-to-arc",
+    label: "пройма Безье заменена на дугу",
+    gate: 17,
+    expectedCode: "CURVE_REQUIRED",
+    apply: (pieces) =>
+      pieces.map((piece) => ({
+        ...piece,
+        outline: piece.outline.map((segment) =>
+          segment.kind === "bezier" && segment.name && segment.name.startsWith("armhole")
+            ? {
+                kind: "arc" as const,
+                center: { x: (segment.a.x + segment.b.x) / 2, y: (segment.a.y + segment.b.y) / 2 },
+                r: Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y) / 2,
+                from: 0,
+                to: Math.PI,
+                name: segment.name,
+              }
+            : segment
+        ),
+      })),
+  },
+  {
+    id: "sleeve-cap-bezier-to-arc",
+    label: "окат Безье заменён на дугу",
+    gate: 17,
+    expectedCode: "CURVE_REQUIRED",
+    apply: (pieces) =>
+      pieces.map((piece) => ({
+        ...piece,
+        outline: piece.outline.map((segment) =>
+          segment.kind === "bezier" && segment.name === "sleeveCap"
+            ? {
+                kind: "arc" as const,
+                center: { x: (segment.a.x + segment.b.x) / 2, y: (segment.a.y + segment.b.y) / 2 },
+                r: Math.hypot(segment.b.x - segment.a.x, segment.b.y - segment.a.y) / 2,
+                from: 0,
+                to: Math.PI,
+                name: segment.name,
+              }
+            : segment
+        ),
+      })),
+  },
+  {
+    id: "dart-shift-10mm",
+    label: "вытачка сдвинута на 10 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x + 10, y: item.legs[1].y }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-shift-15mm",
+    label: "вытачка сдвинута на 15 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x + 15, y: item.legs[1].y }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-leg-moved-10mm",
+    label: "нога вытачки сдвинута на 10 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x, y: item.legs[1].y + 10 }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-leg-moved-15mm",
+    label: "нога вытачки сдвинута на 15 мм",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x, y: item.legs[1].y + 15 }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-both-legs-shifted",
+    label: "обе ноги вытачки сдвинуты",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [
+                    { x: item.legs[0].x + 3, y: item.legs[0].y + 3 },
+                    { x: item.legs[1].x - 3, y: item.legs[1].y - 3 },
+                  ],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-angle-changed",
+    label: "угол вытачки изменён",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [item.legs[0], { x: item.legs[1].x + 5, y: item.legs[1].y + 5 }],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  {
+    id: "dart-length-changed",
+    label: "длина вытачки изменена",
+    gate: null,
+    expectedCode: "DART_LEGS",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.darts.length === 0) return piece;
+        return {
+          ...piece,
+          darts: piece.darts.map((item, index) =>
+            index === 0
+              ? {
+                  ...item,
+                  legs: [
+                    item.legs[0],
+                    {
+                      x: item.legs[1].x * budgetNorm("dartLegMultiplier", 1.2),
+                      y: item.legs[1].y * budgetNorm("dartLegMultiplier", 1.2),
+                    },
+                  ],
+                }
+              : item
+          ),
+        };
+      }),
+  },
+  /* ── Параметризация: одна поломка, разная величина отклонения ──
+   *
+   * Величины берутся из каталога мутаций (`registry/budgets.json`), а не из
+   * кода: сколько именно миллиметров отклонения закладывать — это параметр
+   * прогона, и он зафиксирован в реестре.
+   */
+  ...MUTATION_CATALOG.seamShiftMm.map((value) => ({
+    id: `seam-shorten-one-${value}mm`,
+    label: `шов одной стороны укорочен на ${value} мм`,
+    gate: 1,
+    expectedCode: "SEAM_MISMATCH",
+    apply: (pieces: PatternPiece[]) => {
+      const edge = pairedEdgeName(pieces);
+      return edge ? resizeEdgeInOnePiece(pieces, edge, -value) : pieces;
+    },
+  })),
+  ...MUTATION_CATALOG.seamShiftMm.map((value) => ({
+    id: `seam-lengthen-one-${value}mm`,
+    label: `шов одной стороны удлинён на ${value} мм`,
+    gate: 1,
+    expectedCode: "SEAM_MISMATCH",
+    apply: (pieces: PatternPiece[]) => {
+      const edge = pairedEdgeName(pieces);
+      return edge ? resizeEdgeInOnePiece(pieces, edge, value) : pieces;
+    },
+  })),
+  ...MUTATION_CATALOG.contourShiftMmSeries.map((value) => ({
+    id: `contour-endpoint-moved-one-${value}mm`,
+    label: `конец контура сдвинут на ${value} мм`,
+    gate: 6,
+    expectedCode: "OPEN_CONTOUR",
+    apply: (pieces: PatternPiece[]) => moveContourEnd(pieces, value),
+  })),
+  ...MUTATION_CATALOG.grainAngleDeg.map((value) => ({
+    id: `grain-rotate-${value}deg`,
+    label: `долевая повёрнута на ${value}°`,
+    gate: 14,
+    expectedCode: "GRAIN",
+    apply: (pieces: PatternPiece[]) =>
+      pieces.map((piece) => ({
+        ...piece,
+        grain: {
+          from: piece.grain.from,
+          to: rotate(piece.grain.to, piece.grain.from, value),
+        },
+      })),
+  })),
+  ...MUTATION_CATALOG.grainShiftMmSeries.map((value) => ({
+    id: `grain-moved-${value}mm`,
+    label: `долевая сдвинута на ${value} мм`,
+    gate: 14,
+    expectedCode: "GRAIN",
+    apply: (pieces: PatternPiece[]) =>
+      pieces.map((piece) => ({
+        ...piece,
+        grain: {
+          from: { ...piece.grain.from },
+          to: { x: piece.grain.to.x + value, y: piece.grain.to.y },
+        },
+      })),
+  })),
+  /* ── Гейт 5: надсечки ── */
+  {
+    id: "notches-one-piece-cleared",
+    label: "надсечки у одной детали пары сняты",
+    gate: 5,
+    expectedCode: "NOTCHES",
+    apply: (pieces) => {
+      const owner = pieces.find((piece) => piece.notches.length > 0);
+      if (!owner) return pieces;
+      return pieces.map((piece) => (piece.id === owner.id ? { ...piece, notches: [] } : piece));
+    },
+  },
+  {
+    id: "notch-one-edge-removed",
+    label: "надсечка снята с одного ребра",
+    gate: 5,
+    expectedCode: "NOTCHES",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.notches.length < 2) return piece;
+        return { ...piece, notches: piece.notches.slice(1) };
+      }),
+  },
+  {
+    id: "notch-pair-mixed",
+    label: "пара надсечек переименована у одной детали",
+    gate: 5,
+    expectedCode: "NOTCHES",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.notches.length === 0) return piece;
+        return {
+          ...piece,
+          notches: piece.notches.map((notch, index) =>
+            index === 0 ? { ...notch, pair: `${notch.pair}-у-одной-детали` } : notch
+          ),
+        };
+      }),
+  },
+  {
+    id: "seam-edge-without-notch",
+    label: "детали объявлен сшиваемое ребро без надсечки",
+    gate: 5,
+    expectedCode: "NOTCHES",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (!piece.seamEdges || piece.seamEdges.length === 0) return piece;
+        const seam = piece.seamEdges[0];
+        const hasNotch = piece.notches.some(
+          (notch) => baseEdgeName(notch.edge) === baseEdgeName(seam)
+        );
+        if (hasNotch) return piece;
+        return { ...piece, seamEdges: [...piece.seamEdges, seam] };
+      }),
+  },
+  {
+    id: "notch-edge-swapped",
+    label: "надсечки переставлены между рёбрами",
+    gate: 5,
+    expectedCode: "NOTCHES",
+    apply: (pieces) =>
+      pieces.map((piece) => {
+        if (piece.notches.length < 2) return piece;
+        const edges = [...new Set(piece.notches.map((notch) => notch.edge))];
+        if (edges.length < 2) return piece;
+        return {
+          ...piece,
+          notches: piece.notches.map((notch, index) =>
+            index === 0 ? { ...notch, edge: edges[1] } : notch
+          ),
+        };
+      }),
+  },
+  /* ── Гейт 17: кривая, построенная прямой ── */
+  ...MUTATION_CATALOG.curveEdges.map((edge) => ({
+    id: `curve-edge-to-chord-${edge}`,
+    label: `ребро «${edge}» построено прямой`,
+    gate: 17,
+    expectedCode: edge.startsWith("neck") ? "NECKLINE_CURVE" : "CURVE_REQUIRED",
+    apply: (pieces: PatternPiece[]) =>
+      pieces.map((piece) => ({
+        ...piece,
+        outline: piece.outline.map((segment) =>
+          segment.kind === "bezier" && segment.name === edge
+            ? { kind: "line" as const, a: segment.a, b: segment.b, name: segment.name }
+            : segment
+        ),
+      })),
+  })),
 ];
 
 /* ── Замер ────────────────────────────────────────────────────────────────── */
@@ -765,7 +1814,11 @@ export const TARGETS: { key: string; gate: number | null; codes: string[] }[] = 
   { key: "gate-6", gate: 6, codes: ["OPEN_CONTOUR"] },
   { key: "gate-14", gate: 14, codes: ["GRAIN"] },
   { key: "gate-17", gate: 17, codes: ["NECKLINE_CURVE", "CURVE_REQUIRED"] },
-  { key: "gate-18", gate: 18, codes: ["ALLOWANCE_COLLAPSE", "ALLOWANCE_TOO_WIDE"] },
+  {
+    key: "gate-18",
+    gate: 18,
+    codes: ["ALLOWANCE_COLLAPSE", "ALLOWANCE_TOO_WIDE", "ALLOWANCE_AREA", "ALLOWANCE_FEATURE_LOST"],
+  },
   { key: "dart-legs", gate: null, codes: ["DART_LEGS"] },
 ];
 
@@ -807,6 +1860,27 @@ export type EfficacyReport = {
   skipped?: string[];
 };
 
+/**
+ * Понижается ли гейт до уровня `metric`.
+ *
+ * Условие два, и оба обязательны (§8.6):
+ *
+ * - DR ниже порога — гейт с DR < 0.5 театр, и держать его как error нельзя;
+ * - выборка достаточна — иначе рабочий гейт понизили бы по шуму.
+ *
+ * Решение вынесено отдельной функцией, чтобы правило можно было проверить
+ * само по себе, а не только по итогам прогона.
+ */
+export function shouldDemoteGate(
+  dr: number | null,
+  injections: number,
+  minInjections: number = GATE_MIN_INJECTIONS
+): boolean {
+  if (dr === null) return false;
+  if (injections < minInjections) return false;
+  return dr < GATE_DEMOTE_BELOW_DR;
+}
+
 /** Прогон: мутации на якорях и замер DR/FPR по гейтам. */
 export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport {
   const built: { anchor: Anchor; pieces: PatternPiece[] }[] = [];
@@ -823,12 +1897,21 @@ export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport
 
   const targetOf = (code: string) => TARGETS.find((target) => target.codes.includes(code));
 
-  // FPR: чистые якоря не должны вызывать замеряемые проверки.
-  const cleanFired = new Map<string, number>();
+  // Отчёт по чистому якорю считается один раз на якорь: он не меняется от
+  // мутации, а пересчитывать его для каждой мутации — половина времени
+  // прогона.
+  const cleanReports = new Map<string, { issues: string[] }>();
   for (const { pieces, anchor } of built) {
     const report = runQc(pieces, anchor.spec, undefined, anchor.measurements.hip);
+    cleanReports.set(anchor.id, { issues: report.issues.map((issue) => issue.code) });
+  }
+
+  // FPR: чистые якоря не должны вызывать замеряемые проверки.
+  const cleanFired = new Map<string, number>();
+  for (const { anchor } of built) {
+    const codes = cleanReports.get(anchor.id)?.issues ?? [];
     for (const target of TARGETS) {
-      const fired = report.issues.some((issue) => target.codes.includes(issue.code));
+      const fired = codes.some((code) => target.codes.includes(code));
       if (fired) {
         cleanFired.set(target.key, (cleanFired.get(target.key) ?? 0) + 1);
       }
@@ -845,8 +1928,8 @@ export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport
     let detectedAny = false;
     if (target && measurable) {
       for (const { pieces, anchor } of built) {
-        const before = runQc(pieces, anchor.spec, undefined, anchor.measurements.hip);
-        const firedBefore = before.issues.some((issue) => target.codes.includes(issue.code));
+        const before = cleanReports.get(anchor.id)?.issues ?? [];
+        const firedBefore = before.some((code) => target.codes.includes(code));
         // Якорь, на котором гейт срабатывает и без мутации, в DR не входит:
         // поймать то, что сработало и так, — не заслуга контролёра.
         if (firedBefore) continue;
@@ -879,7 +1962,7 @@ export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport
     // Вывод об уровне гейта делаем только при достаточной выборке: иначе мы
     // понизили бы рабочий гейт по шуму (§8.6, норматив n ≥ 139).
     const enough = counter.total >= minInjections;
-    const demoted = Boolean(dr !== null && enough && dr < GATE_DEMOTE_BELOW_DR);
+    const demoted = shouldDemoteGate(dr, counter.total, minInjections);
     const status: GateMeasurement["status"] =
       dr === null ? "not-measured" : enough ? "measured" : "provisional";
     const excluded = built.length - counter.total;

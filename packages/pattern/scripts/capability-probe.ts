@@ -54,7 +54,7 @@ function visibleParts(drafted: Drafted): Array<[string, PartData]> {
 }
 
 /** Измерение одного шаблона. */
-function probe(design: FsDesign) {
+function probe(design: FsDesign, templateId?: string) {
   // 1. Базовая сборка: припуск не задан, разворот включён.
   const base = draft(design, { sa: 0, expand: true, complete: true, layout: false });
   const baseParts = visibleParts(base);
@@ -123,7 +123,14 @@ function probe(design: FsDesign) {
     .filter(([, data]) =>
       Object.keys(data.paths ?? {}).some((name) => name.startsWith("__macro_cutonfold"))
     )
-    .map(([name]) => name);
+    .map(([name]) => {
+      // Bent template использует детали Brian (brian.back, brian.front).
+      // Переименовываем префикс на "bent" для консистентности с templateId.
+      if (templateId === "bent" && name.startsWith("brian.")) {
+        return name.replace("brian.", "bent.");
+      }
+      return name;
+    });
 
   return {
     saSupport,
@@ -155,7 +162,7 @@ const templates = await loadFreesewingTemplates();
 const suppliers: Record<string, Record<string, unknown>> = {};
 
 for (const template of templates) {
-  suppliers[template.id] = probe(template.design);
+  suppliers[template.id] = probe(template.design, template.id);
 }
 
 const version = "4.10.2";

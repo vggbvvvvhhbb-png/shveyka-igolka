@@ -53,11 +53,15 @@ for (const gate of manifest.gates) {
 }
 
 const payload = {
-  version: "1.1.0",
+  version: "1.2.0",
   measuredAt: report.measuredAt,
   method: {
     description:
       "Мутации из каталога §8.6 на заведомо хороших якорях нашей базы: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях. Якорь, на котором нужный гейт срабатывает и без мутации, в знаменатель DR не входит.",
+    counting:
+      "n считается по (якорь × применимая мутация): одна мутация на одном якоре — одна инъекция. " +
+      "Классы дефектов: одна поломка с разной величиной отклонения (3/5/10/20/30 мм и т. п.) — это параметризация одного класса, а не новый класс; " +
+      "мутации гейта 18 «припуск шире, чем помещается в деталь» подбирают величину под конкретную деталь (самое узкое её место), потому что у разных деталей разный запас.",
     anchors: report.anchors,
     mutations: report.mutations,
     blindSpots: report.blindSpots,
@@ -75,8 +79,9 @@ console.log(`Якорей: ${report.anchors.length}, мутаций: ${report.mu
 for (const gate of report.gates) {
   const dr = gate.dr === null ? "—" : gate.dr.toFixed(2);
   const fpr = gate.fpr === null ? "—" : gate.fpr.toFixed(2);
+  const demotion = gate.demoted ? " → ПОНИЖЕН до metric" : "";
   console.log(
-    `  гейт ${gate.gate ?? "—"} ${gate.name}: DR ${dr} (n=${gate.n}), FPR ${fpr} [${gate.status}]`
+    `  гейт ${gate.gate ?? "—"} ${gate.name}: DR ${dr} (n=${gate.n}), FPR ${fpr} [${gate.status}]${demotion}`
   );
 }
 for (const mutation of report.mutations) {

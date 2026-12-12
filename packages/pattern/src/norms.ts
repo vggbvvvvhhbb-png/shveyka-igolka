@@ -108,6 +108,59 @@ export const ALLOWANCE_MITER_TOLERANCE_MM = budgets.norms.allowanceMiter.value.t
 export const MIN_CONCAVE_TURN_DEG = budgets.norms.allowanceMiter.value.minConcaveTurnDeg;
 
 /**
+ * Допуск расхождения площади полосы припуска, доля (гейт 18).
+ *
+ * Полоса на чертеже должна занимать ту же площадь, что и полоса заявленной
+ * ширины: расхождение означает, что полоса где-то смыкается сама с собой и
+ * припуск теряется. Доля — от площади полосы заявленной ширины.
+ */
+export const ALLOWANCE_AREA_TOLERANCE_FRACTION =
+  budgets.norms.allowanceViable.value.areaToleranceFraction;
+
+/**
+ * Допуск расхождения площади полосы припуска, мм² (гейт 18).
+ *
+ * Абсолютный пол: на маленькой детали доля от площади полосы получается
+ * слишком мелкой, и округление построения съело бы весь смысл проверки.
+ */
+export const ALLOWANCE_AREA_TOLERANCE_MM2 = budgets.norms.allowanceViable.value.areaToleranceMm2;
+
+/**
+ * Точки проверки вытачки: доли её глубины от вершины (гейт 18).
+ *
+ * У вершины вытачки припуск касается её всегда, поэтому берутся точки
+ * глубже — там, где пустота вытачки ещё должна быть видна.
+ */
+export const ALLOWANCE_FEATURE_PROBE_FRACTIONS =
+  budgets.norms.allowanceViable.value.featureProbeFractions;
+
+/**
+ * Точность отождествления вершины вытачки с вершиной контура, мм (гейт 18).
+ *
+ * Вершина вырезанной вытачки — это вершина самого выреза, и в контуре она
+ * стоит на тех же координатах, что и в записи вытачки. Расхождение в
+ * пределах 1e-6 мм — это ошибка округления при расчётах, а не геометрия.
+ */
+export const ALLOWANCE_APEX_EPSILON_MM = budgets.norms.allowanceViable.value.apexEpsilonMm;
+
+/**
+ * Минимальное число отсчётов контура, разносящих два разных места детали.
+ *
+ * Соседние отсчёты — это одна и та же точка, а не два места: считать их
+ * разными значит измерять узкое место, которого нет.
+ */
+export const ALLOWANCE_NECK_MIN_SEPARATION_SAMPLES =
+  budgets.norms.allowanceNeck.value.minSeparationSamples;
+
+/**
+ * Точность отождествления точки контура с вершиной вытачки, мм.
+ *
+ * Это ошибка округления при расчётах, а не геометрическое расстояние: вершина
+ * вытачки и конец её ребра — одна и та же точка, посчитанная разными путями.
+ */
+export const ALLOWANCE_NECK_POINT_EPSILON_MM = budgets.norms.allowanceNeck.value.pointEpsilonMm;
+
+/**
  * Пороги расхождения против второго мнения, мм.
  *
  * Сравниваем не формулы, а числа: наша геометрия против их расчёта. Расхождение
