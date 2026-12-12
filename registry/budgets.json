@@ -1,5 +1,5 @@
 {
-  "version": "1.6.0",
+  "version": "1.7.0",
   "updatedAt": "2026-12-12",
   "note": "Единственный источник допусков и норм (§13.1). Числовые литералы допусков в коде qc/** запрещены (инвариант 27, A7): код читает норму отсюда и знает её {table, version, row}. Правка — только через docs/solutions/ с новой версией.",
   "norms": {
@@ -186,7 +186,7 @@
           0.7,
           0.85
         ],
-        "apexEpsilonMm": 1e-6
+        "apexEpsilonMm": 0.000001
       },
       "unit": "доля, мм², доля глубины вытачки, мм",
       "sourceSystem": "Собственный расчёт по заведомо хорошим деталям нашей базы (прогон gate-efficacy, 12.12.2026); конституция V5.1 §8.1, гейт 18",
@@ -480,19 +480,19 @@
       "tokenizer": "cl100k_base",
       "countsTables": false,
       "maxPerSection": 3284,
-      "maxTotal": 38353,
+      "maxTotal": 38396,
       "baseline": {
-        "total": 38353,
+        "total": 38396,
         "perSection": {
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §0. Целевая функция": 1799,
-          "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 2873,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 2894,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §2. Целевая архитектура: три поставщика, один контракт, свой слой сверху": 1784,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §3. Истина формы: близость к корпусу, а не происхождение кода": 1551,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §4. Поставщики: грабли, сторожи, measured capabilities": 1993,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §5. Геометрическое ядро: меньше своего кода, больше проверенных правил": 3284,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §6. Внешняя правда: критик, корпус, опровержения": 1682,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §7. LLM-слой: программа, не миллиметры": 1351,
-          "docs/architecture/ARCHITECTURE_PROMPT.md ## §8. Каталог гейтов, тестов-сторожей и внешних проверок": 2569,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §8. Каталог гейтов, тестов-сторожей и внешних проверок": 2591,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §9. Продуктовые поверхности: убить «пользователь видит мусор»": 1456,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §10. Бэкенд: полная спецификация рантайма": 2779,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §11. Лицензии и приватность": 799,
@@ -512,7 +512,7 @@
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Е. Домен ткани и кроя (F — не моделируется ни одним поставщиком)": 560
         }
       },
-      "note": "Baseline переизмерен 12.12.2026 (cl100k_base, без таблиц): 38353 токенов по одному файлу docs/architecture/ARCHITECTURE_PROMPT.md. Файл docs/solutions/00-index.md исключён — это append-only журнал, он не может убывать, его токены не считаются в бюджете прозы. Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. Рост на 872 токена — решение 81: акт сверки 12.12 в §1 (+1232), инварианты 30–31 в §15 (+270), честные статусы в §9 (+146); §5 не вырос. «Раздел» = блок «## »."
+      "note": "Baseline пере-якорен решением 82 (12.12.2026): 38396 токенов по одному файлу docs/architecture/ARCHITECTURE_PROMPT.md (было 38 353, рост +43: новые числа прогона 12.12 и блок проверенных чисел в §1.2.1 (+21), правило понижения по нормативу DoD в §8.6 (+22); §15 не вырос). Файл docs/solutions/00-index.md исключён — это append-only журнал, он не может убывать, его токены не считаются в бюджете прозы. Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. «Раздел» = блок «## »."
     },
     "gateEfficacy": {
       "drMin": 0.9,

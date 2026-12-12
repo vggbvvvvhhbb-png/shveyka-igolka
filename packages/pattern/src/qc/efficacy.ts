@@ -3,12 +3,14 @@ import { resizeEdgeInPiece } from "@shveyka/core/supplier/mutation";
 
 import manifestJson from "../../../../registry/manifest.json";
 import { buildPatternSet } from "../build";
-import { ownDesigns } from "../designs/catalogue";
+import { ownDesigns, BASE_MEASUREMENTS } from "../designs/catalogue";
 import { baseEdgeName } from "../geometry/split";
 import { segmentLength, segmentPointAt } from "../geometry/path";
 import {
   MUTATION_CATALOG,
   GATE_DEMOTE_BELOW_DR,
+  GATE_DR_MIN,
+  GATE_FPR_MAX,
   GATE_MIN_INJECTIONS,
   ALLOWANCE_NECK_MIN_SEPARATION_SAMPLES,
   ALLOWANCE_NECK_POINT_EPSILON_MM,
@@ -82,23 +84,250 @@ export type Mutation = {
 /* ── Якоря ────────────────────────────────────────────────────────────────── */
 
 /**
- * Якоря: все изделия нашей базы.
+ * Профили мерок: одна фигура — много якорей.
  *
- * Один и тот же перечень, что и в пакетном рендере (`designs/catalogue`):
- * изделие, которое там проверяется, здесь измеряется, и наоборот. Три
- * прежних якоря (юбка-солнце, комбинация, шестиклинная юбка) — часть этого
- * списка.
+ * Один и тот же рецепт при разных мерках даёт разные выкройки: разная
+ * геометрия, разные пары рёбер, разные места, где дефект может проявиться.
+ * Пока якорь был один на рецепт, выборка DR зависела от одной фигуры, а
+ * часть гейтов (посадка оката, кривые горловины) набирала инъекции только
+ * на одном-двух изделиях — и n не дотягивал до норматива.
+ *
+ * Профили отличаются не только размером: у «длинного торса» другая длина
+ * корпуса, у «широких бёдер» — другой обхват. Это разные формы, а не
+ * масштаб одной и той же.
+ *
+ * Мерки Pivnick (в дюймах, из книги) не трогаются: это константы метода, а
+ * не размер тела. Якоря с одинаковым содержимым (один и тот же рецепт при
+ * одинаковых мерках) отбрасываются по хэшу — иначе одна и та же выкройка
+ * считалась бы за несколько независимых наблюдений.
  */
-export const ANCHORS: Anchor[] = ownDesigns().map((design) => ({
-  id: design.id,
-  label: design.label,
-  spec: design.spec,
-  measurements: design.measurements,
-}));
+export const MEASUREMENT_PROFILES: {
+  id: string;
+  label: string;
+  measurements: Record<string, number>;
+}[] = [
+  { id: "base", label: "опорная фигура", measurements: { ...BASE_MEASUREMENTS } },
+  {
+    id: "small",
+    label: "меньшая фигура",
+    measurements: {
+      ...BASE_MEASUREMENTS,
+      height: 1620,
+      bust: 840,
+      waist: 640,
+      hip: 900,
+      backLength: 400,
+      backWidth: 360,
+      shoulderLength: 122,
+      armholeDepth: 198,
+      neckGirth: 340,
+      armGirth: 300,
+      underarmLength: 188,
+    },
+  },
+  {
+    id: "large",
+    label: "большая фигура",
+    measurements: {
+      ...BASE_MEASUREMENTS,
+      height: 1780,
+      bust: 960,
+      waist: 780,
+      hip: 1060,
+      backLength: 440,
+      backWidth: 400,
+      shoulderLength: 138,
+      armholeDepth: 222,
+      neckGirth: 380,
+      armGirth: 340,
+      underarmLength: 212,
+    },
+  },
+  {
+    id: "long-torso",
+    label: "длинный торс",
+    measurements: {
+      ...BASE_MEASUREMENTS,
+      backLength: 470,
+      waistToKnee: 540,
+      trouserFrontLength: 1080,
+      trouserKneeLength: 680,
+    },
+  },
+  {
+    id: "short-torso",
+    label: "короткий торс",
+    measurements: {
+      ...BASE_MEASUREMENTS,
+      backLength: 380,
+      waistToKnee: 430,
+      trouserFrontLength: 960,
+      trouserKneeLength: 570,
+    },
+  },
+  {
+    id: "wide-hip",
+    label: "широкие бёдра",
+    measurements: {
+      ...BASE_MEASUREMENTS,
+      hip: 1070,
+      trouserBottomWidth: 420,
+    },
+  },
+];
+
+/**
+ * Якоря: изделия нашей базы при разных мерках.
+ *
+ * Один и тот же перечень изделий, что и в пакетном рендере
+ * (`designs/catalogue`): изделие, которое там проверяется, здесь
+ * измеряется, и наоборот.
+ *
+ * Якоря с одинаковым содержимым отбрасываются: один и тот же рецепт при
+ * одинаковых мерках — это одна выкройка, и считать её дважды — значит
+ * измерять одну точку два раза.
+ */
+export const ANCHORS: Anchor[] = (() => {
+  const seen = new Set<string>();
+  const anchors: Anchor[] = [];
+  for (const design of ownDesigns()) {
+    for (const profile of MEASUREMENT_PROFILES) {
+      const anchor: Anchor = {
+        id: `${design.id}@${profile.id}`,
+        label: `${design.label} (${profile.label})`,
+        spec: design.spec,
+        measurements: profile.measurements,
+      };
+      const hash = anchorHash(anchor);
+      if (seen.has(hash)) continue;
+      seen.add(hash);
+      anchors.push(anchor);
+    }
+  }
+  return anchors;
+})();
+
+/**
+ * Хэш содержимого якоря.
+ *
+ * Это `generationHash` якоря в смысле конституции (§5.6): хэш канонической
+ * программы и мерок. По нему якорь кладётся в кэш собранных выкроек: тот
+ * же якорь — тот же хэш, другой якорь — другой хэш, и кэш не может
+ * отдать чужую выкройку.
+ */
+export function anchorHash(anchor: Anchor): string {
+  const canonical = canonicalJson({ spec: anchor.spec, measurements: anchor.measurements });
+  let hash = 0x811c9dc5;
+  for (let index = 0; index < canonical.length; index += 1) {
+    hash ^= canonical.charCodeAt(index);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return hash.toString(16).padStart(8, "0");
+}
+
+/** Канонический JSON: ключи по алфавиту, порядок не значит. */
+function canonicalJson(value: unknown): string {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(",")}]`;
+  const entries = Object.entries(value as Record<string, unknown>)
+    .filter(([, item]) => item !== undefined)
+    .sort(([first], [second]) => (first < second ? -1 : first > second ? 1 : 0));
+  return `{${entries.map(([key, item]) => `${JSON.stringify(key)}:${canonicalJson(item)}`).join(",")}}`;
+}
 
 /** Строит детали якоря. */
 export function buildAnchor(anchor: Anchor): PatternPiece[] {
   return buildPatternSet({ spec: anchor.spec, measurements: anchor.measurements }).pieces;
+}
+
+/** Якорь, готовый к замеру: детали собраны, отпечаток посчитан. */
+export type PreparedAnchor = {
+  anchor: Anchor;
+  pieces: PatternPiece[];
+  fingerprint: string;
+  /** Хэш содержимого: ключ кэша собранных якорей. */
+  hash: string;
+};
+
+/**
+ * Готовит якоря к замеру: собирает выкройки и считает их отпечатки.
+ *
+ * Сборка — самая дорогая часть якоря, поэтому она вынесена отдельно от
+ * замера: ночной стенд кладёт собранные якоря в кэш по `generationHash` и
+ * берёт их оттуда, а не собирает заново.
+ *
+ * Изделия, которые не собрались, возвращаются отдельно: якоря нет, и честнее
+ * сказать об этом, чем считать его пустым и портить среднее.
+ */
+export function prepareAnchors(
+  anchors: Anchor[] = ANCHORS,
+  load?: (anchor: Anchor, hash: string) => PatternPiece[] | null
+): {
+  prepared: PreparedAnchor[];
+  skipped: string[];
+} {
+  const prepared: PreparedAnchor[] = [];
+  const skipped: string[] = [];
+  for (const anchor of anchors) {
+    try {
+      const hash = anchorHash(anchor);
+      const cached = load?.(anchor, hash) ?? null;
+      const pieces = cached ?? buildAnchor(anchor);
+      prepared.push({
+        anchor,
+        pieces,
+        fingerprint: piecesFingerprint(pieces),
+        hash,
+      });
+    } catch {
+      skipped.push(anchor.id);
+    }
+  }
+  return { prepared, skipped };
+}
+
+/**
+ * Отпечаток деталей: изменила ли мутация якорь.
+ *
+ * Отпечаток — по контуру, припуску, вытачкам, надсечкам и долевой: это всё,
+ * чем оперирует контролёр. Считается FNV-1a по строке, поэтому сравнение
+ * двух наборов деталей стоит дешевле, чем их разбор.
+ *
+ * Смысл отпечатка: мутация, которая ничего не изменила, дефект не подложила.
+ * Такая пара не должна попадать в знаменатель DR — иначе измеряется не гейт,
+ * а применимость мутации к этому изделию.
+ */
+export function piecesFingerprint(pieces: PatternPiece[]): string {
+  let hash = 0x811c9dc5;
+  const push = (text: string) => {
+    for (let index = 0; index < text.length; index += 1) {
+      hash ^= text.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193) >>> 0;
+    }
+  };
+  for (const piece of pieces) {
+    push(piece.id);
+    push(`|${piece.outline.length}|`);
+    for (const segment of piece.outline) {
+      push(segment.kind);
+      if (segment.kind === "line") {
+        push(`${segment.a.x},${segment.a.y},${segment.b.x},${segment.b.y}`);
+      } else if (segment.kind === "arc") {
+        push(`${segment.center.x},${segment.center.y},${segment.r},${segment.from},${segment.to}`);
+      } else {
+        push(
+          `${segment.a.x},${segment.a.y},${segment.c1.x},${segment.c1.y},` +
+            `${segment.c2.x},${segment.c2.y},${segment.b.x},${segment.b.y}`
+        );
+      }
+      push(`:${segment.name ?? ""};`);
+    }
+    push(JSON.stringify(piece.seamAllowance));
+    push(JSON.stringify(piece.darts));
+    push(JSON.stringify(piece.notches));
+    push(JSON.stringify(piece.grain));
+  }
+  return hash.toString(16);
 }
 
 /* ── Инструменты мутаций ──────────────────────────────────────────────────── */
@@ -1830,13 +2059,23 @@ export type GateMeasurement = {
   bearing: boolean;
   dr: number | null;
   fpr: number | null;
+  /** Сколько чистых якорей стояло за FPR: без знаменателя доля не читается. */
+  fprN?: number;
   /** Сколько инъекций стояло за DR. */
   n: number;
   /** Сколько якорей не попало в DR: гейт сработал на них и без мутации. */
   excluded: number;
+  /**
+   * Сколько пар не попало в DR, потому что мутация ничего не изменила.
+   *
+   * Такой пары не было: дефект не подложен, и «не поймал» здесь ничего не
+   * значит. Считать её инъекцией — значит измерять не мутацию, а её
+   * неприменимость к изделию.
+   */
+  notApplied: number;
   /** `measured` — выборка достаточна для вывода; `provisional` — нет. */
   status: "measured" | "provisional" | "not-measured";
-  /** Гейт понижен до metric: DR ниже 0.5 при достаточной выборке. */
+  /** Гейт понижен до metric: не держит норматив DR/FPR при достаточной выборке. */
   demoted: boolean;
   note?: string;
 };
@@ -1851,6 +2090,10 @@ export type EfficacyReport = {
     gate: number | null;
     measured: boolean;
     detected: boolean;
+    /** Сколько якорей мутация изменила. */
+    applied: number;
+    /** Сколько якорей мутация не изменила: к ним дефект неприменим. */
+    notApplied: number;
     note?: string;
   }[];
   gates: GateMeasurement[];
@@ -1860,40 +2103,112 @@ export type EfficacyReport = {
   skipped?: string[];
 };
 
+/** Причина понижения гейта: почему он перестал быть error-гейтом (§8.6). */
+export type DemotionReason = "theater" | "below-dr-norm" | "above-fpr-norm";
+
 /**
- * Понижается ли гейт до уровня `metric`.
+ * Почему гейт понижается до уровня `metric` (§8.6).
  *
- * Условие два, и оба обязательны (§8.6):
+ * Правило одно, а причин у него три:
  *
- * - DR ниже порога — гейт с DR < 0.5 театр, и держать его как error нельзя;
+ * - `theater` — DR < 0.5: гейт не ловит дефекты, держать его как error нельзя;
+ * - `below-dr-norm` — DR < 0.90: error-гейт в DoD допустим только при DR ≥ 0.90;
+ * - `above-fpr-norm` — FPR > 0.02: гейт забраковывает больше 2 % хороших выкроек.
+ *
+ * Условия, без которых понижения не происходит:
+ *
+ * - гейт не error — норматив §8.6 обязателен только для error-гейтов, а
+ *   понижать warn-гейт до metric значит ослабить контроль без причины;
  * - выборка достаточна — иначе рабочий гейт понизили бы по шуму.
  *
  * Решение вынесено отдельной функцией, чтобы правило можно было проверить
  * само по себе, а не только по итогам прогона.
  */
-export function shouldDemoteGate(
+export function demotionReason(
   dr: number | null,
+  fpr: number | null,
   injections: number,
+  catalogLevel: string,
   minInjections: number = GATE_MIN_INJECTIONS
-): boolean {
-  if (dr === null) return false;
-  if (injections < minInjections) return false;
-  return dr < GATE_DEMOTE_BELOW_DR;
+): DemotionReason | null {
+  if (catalogLevel !== "error") return null;
+  if (dr === null) return null;
+  if (injections < minInjections) return null;
+  if (dr < GATE_DEMOTE_BELOW_DR) return "theater";
+  if (dr < GATE_DR_MIN) return "below-dr-norm";
+  if (fpr !== null && fpr > GATE_FPR_MAX) return "above-fpr-norm";
+  return null;
 }
 
-/** Прогон: мутации на якорях и замер DR/FPR по гейтам. */
-export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport {
-  const built: { anchor: Anchor; pieces: PatternPiece[] }[] = [];
-  const skipped: string[] = [];
-  for (const anchor of ANCHORS) {
-    try {
-      built.push({ anchor, pieces: buildAnchor(anchor) });
-    } catch {
-      // Изделие не собралось: якоря нет, и честнее сказать об этом, чем считать
-      // его пустым и портить среднее.
-      skipped.push(anchor.id);
-    }
+/**
+ * Понижается ли гейт до уровня `metric`.
+ *
+ * Тонкая обёртка над `demotionReason`: правило одно, причина нужна для
+ * записи в реестре, а для проверки достаточно ответа «да/нет».
+ */
+export function shouldDemoteGate(
+  dr: number | null,
+  fpr: number | null,
+  injections: number,
+  catalogLevel: string,
+  minInjections: number = GATE_MIN_INJECTIONS
+): boolean {
+  return demotionReason(dr, fpr, injections, catalogLevel, minInjections) !== null;
+}
+
+/**
+ * Заметка к замеру гейта: почему он понижен или почему решение не принято.
+ *
+ * Заметка объясняет понижение, а не прячет его: «театр» и «не держит норматив
+ * DoD» — разные вещи, и видно, какой именно случай у гейта.
+ */
+function gateNote(
+  target: (typeof TARGETS)[number],
+  reason: DemotionReason | null,
+  dr: number | null,
+  fpr: number | null,
+  injections: number,
+  minInjections: number
+): string | undefined {
+  const drText = dr === null ? "—" : dr.toFixed(2);
+  const fprText = fpr === null ? "—" : fpr.toFixed(2);
+  if (reason === "theater") {
+    return `театр: DR ${drText} < ${GATE_DEMOTE_BELOW_DR} — гейт не ловит дефекты, задача на переписывание (§8.6)`;
   }
+  if (reason === "below-dr-norm") {
+    return `не держит норматив DoD: DR ${drText} < ${GATE_DR_MIN} — понижен до metric (§8.6)`;
+  }
+  if (reason === "above-fpr-norm") {
+    return `не держит норматив DoD: FPR ${fprText} > ${GATE_FPR_MAX} — понижен до metric (§8.6)`;
+  }
+  if (dr === null) return undefined;
+  if (injections < minInjections) {
+    return `выборка ${injections} < ${minInjections}: решение об уровне гейта не принимается`;
+  }
+  if (target.gate === null) {
+    return "вне каталога гейтов: норматив §8.6 к нему не применяется";
+  }
+  const catalogLevel = manifest.gates.find((item) => item.id === target.gate)?.level ?? "warn";
+  if (catalogLevel !== "error" && (dr < GATE_DR_MIN || (fpr !== null && fpr > GATE_FPR_MAX))) {
+    return `не держит норматив error-гейта (DR ${drText}, FPR ${fprText}) — уровень ${catalogLevel}: норматив обязателен только для error-гейтов`;
+  }
+  return undefined;
+}
+
+/**
+ * Прогон: мутации на якорях и замер DR/FPR по гейтам.
+ *
+ * Якоря можно передать готовыми (`prepareAnchors`): ночной стенд кладёт
+ * собранные выкройки в кэш по `generationHash` и не собирает их заново.
+ */
+export function runEfficacy(
+  minInjections = GATE_MIN_INJECTIONS,
+  prepared: PreparedAnchor[] = prepareAnchors().prepared
+): EfficacyReport {
+  const built = prepared;
+  const skipped: string[] = ANCHORS.filter(
+    (anchor) => !built.some((item) => item.anchor.id === anchor.id)
+  ).map((anchor) => anchor.id);
 
   const targetOf = (code: string) => TARGETS.find((target) => target.codes.includes(code));
 
@@ -1920,20 +2235,34 @@ export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport
 
   // DR: каждая измеренная мутация на каждом якоре, где гейт до мутации молчал.
   const injections = new Map<string, { total: number; detected: number }>();
+  // Пары, где мутация не изменила якорь: дефект не был подложен, и такая пара
+  // не стоит ничего — ни в DR, ни в FPR.
+  const notAppliedByTarget = new Map<string, number>();
   const mutationResults: EfficacyReport["mutations"] = [];
 
   for (const mutation of MUTATIONS) {
     const target = mutation.expectedCode ? targetOf(mutation.expectedCode) : undefined;
     const measurable = Boolean(target) && !mutation.notMeasured;
     let detectedAny = false;
+    let appliedCount = 0;
+    let notAppliedCount = 0;
     if (target && measurable) {
-      for (const { pieces, anchor } of built) {
+      for (const { pieces, anchor, fingerprint } of built) {
         const before = cleanReports.get(anchor.id)?.issues ?? [];
         const firedBefore = before.some((code) => target.codes.includes(code));
         // Якорь, на котором гейт срабатывает и без мутации, в DR не входит:
         // поймать то, что сработало и так, — не заслуга контролёра.
         if (firedBefore) continue;
         const mutated = mutation.apply(pieces);
+        // Мутация, которая ничего не изменила, дефект не подложила: такой
+        // пары в замере нет. Иначе гейт «не поймал» то, чего и не было, —
+        // и DR измерял бы не гейт, а применимость мутации к изделию.
+        if (piecesFingerprint(mutated) === fingerprint) {
+          notAppliedCount += 1;
+          notAppliedByTarget.set(target.key, (notAppliedByTarget.get(target.key) ?? 0) + 1);
+          continue;
+        }
+        appliedCount += 1;
         const report = runQc(mutated, anchor.spec, undefined, anchor.measurements.hip);
         const detected = report.issues.some((issue) => target.codes.includes(issue.code));
         detectedAny = detectedAny || detected;
@@ -1949,6 +2278,8 @@ export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport
       gate: mutation.gate,
       measured: measurable,
       detected: detectedAny,
+      applied: appliedCount,
+      notApplied: notAppliedCount,
       note: mutation.notMeasured,
     });
   }
@@ -1956,34 +2287,38 @@ export function runEfficacy(minInjections = GATE_MIN_INJECTIONS): EfficacyReport
   const gates: GateMeasurement[] = TARGETS.map((target) => {
     const counter = injections.get(target.key) ?? { total: 0, detected: 0 };
     const dr = counter.total === 0 ? null : counter.detected / counter.total;
-    const fpr = built.length === 0 ? null : (cleanFired.get(target.key) ?? 0) / built.length;
+    // Якори, выбывшие из DR: на них гейт срабатывает и без мутации. Их
+    // считает FPR — как ложные срабатывания.
+    const excluded = cleanFired.get(target.key) ?? 0;
+    const fpr = built.length === 0 ? null : excluded / built.length;
     const catalog =
       target.gate === null ? undefined : manifest.gates.find((item) => item.id === target.gate);
+    const catalogLevel = catalog?.level ?? "warn";
     // Вывод об уровне гейта делаем только при достаточной выборке: иначе мы
     // понизили бы рабочий гейт по шуму (§8.6, норматив n ≥ 139).
     const enough = counter.total >= minInjections;
-    const demoted = shouldDemoteGate(dr, counter.total, minInjections);
+    const reason = demotionReason(dr, fpr, counter.total, catalogLevel, minInjections);
+    const demoted = reason !== null;
     const status: GateMeasurement["status"] =
       dr === null ? "not-measured" : enough ? "measured" : "provisional";
-    const excluded = built.length - counter.total;
+    const note = gateNote(target, reason, dr, fpr, counter.total, minInjections);
     return {
       gate: target.gate,
       name:
         catalog?.name ??
         (target.gate === null ? `вне каталога: ${target.codes[0]}` : `gate-${target.gate}`),
-      level: demoted ? "metric" : (catalog?.level ?? "warn"),
+      level: demoted ? "metric" : catalogLevel,
       bearing: true,
       dr,
       fpr,
+      /** Сколько чистых якорей стояло за FPR: без этого FPR не читается. */
+      fprN: built.length,
       n: counter.total,
       excluded,
+      notApplied: notAppliedByTarget.get(target.key) ?? 0,
       status,
       demoted,
-      ...(status === "provisional"
-        ? {
-            note: `выборка ${counter.total} < ${minInjections}: решение об уровне гейта не принимается`,
-          }
-        : {}),
+      ...(note ? { note } : {}),
     };
   });
 

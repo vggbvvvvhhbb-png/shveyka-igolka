@@ -3,13 +3,20 @@ import { describe, expect, it } from "vitest";
 import {
   ANCHORS,
   buildAnchor,
+  demotionReason,
   MUTATIONS,
   runEfficacy,
   shouldDemoteGate,
   TARGETS,
 } from "./efficacy";
 import { checkGrain, walkSeams } from "./index";
-import { GATE_DEMOTE_BELOW_DR, GATE_MIN_INJECTIONS, MUTATION_CATALOG } from "../norms";
+import {
+  GATE_DEMOTE_BELOW_DR,
+  GATE_DR_MIN,
+  GATE_FPR_MAX,
+  GATE_MIN_INJECTIONS,
+  MUTATION_CATALOG,
+} from "../norms";
 
 /**
  * Сторож самого прогона gate-efficacy.
@@ -85,14 +92,18 @@ describe("прогон gate-efficacy", () => {
       expect(gate.dr).toBeLessThanOrEqual(1);
       expect(gate.fpr).toBeGreaterThanOrEqual(0);
       expect(gate.fpr).toBeLessThanOrEqual(1);
-      // Понижение согласовано с числами: гейт с DR ниже порога и достаточной
-      // выборкой помечен как metric, гейт с хорошим DR — нет.
+      // Понижение согласовано с числами: помеченный пониженным гейт не держит
+      // норматив (§8.6), а непониженный error-гейт — держит.
       if (gate.demoted) {
         expect(gate.level, `гейт ${gate.gate}`).toBe("metric");
-        expect(gate.dr as number).toBeLessThan(GATE_DEMOTE_BELOW_DR);
         expect(gate.n, `гейт ${gate.gate}`).toBeGreaterThanOrEqual(GATE_MIN_INJECTIONS);
-      } else if (gate.status === "measured" && gate.dr !== null) {
-        expect(gate.dr, `гейт ${gate.gate}`).toBeGreaterThanOrEqual(GATE_DEMOTE_BELOW_DR);
+        expect(
+          (gate.dr as number) < GATE_DR_MIN || (gate.fpr as number) > GATE_FPR_MAX,
+          `гейт ${gate.gate}: понижен, но норматив держит`
+        ).toBe(true);
+      } else if (gate.status === "measured" && gate.dr !== null && gate.level === "error") {
+        expect(gate.dr, `гейт ${gate.gate}`).toBeGreaterThanOrEqual(GATE_DR_MIN);
+        expect(gate.fpr as number, `гейт ${gate.gate}`).toBeLessThanOrEqual(GATE_FPR_MAX);
       }
     }
   });
@@ -154,20 +165,42 @@ describe("гейт 18: три физических свойства припус
 });
 
 describe("авто-понижение гейта", () => {
-  it("DR ниже порога при достаточной выборке — гейт понижен до metric", () => {
-    expect(shouldDemoteGate(0.4, GATE_MIN_INJECTIONS)).toBe(true);
-    expect(shouldDemoteGate(0, GATE_MIN_INJECTIONS)).toBe(true);
+  it("error-гейт, не держащий норматив DR, понижен", () => {
+    // Норматив §8.6: error-гейт допустим только при DR ≥ 0.90.
+    expect(shouldDemoteGate(0.4, 0, GATE_MIN_INJECTIONS, "error")).toBe(true);
+    expect(shouldDemoteGate(0, 0, GATE_MIN_INJECTIONS, "error")).toBe(true);
+    expect(shouldDemoteGate(GATE_DR_MIN - 0.01, 0, GATE_MIN_INJECTIONS, "error")).toBe(true);
+  });
+
+  it("error-гейт с FPR выше норматива понижен", () => {
+    expect(shouldDemoteGate(0.95, GATE_FPR_MAX + 0.01, GATE_MIN_INJECTIONS, "error")).toBe(true);
   });
 
   it("малой выборки для понижения не хватает", () => {
     // Понижать рабочий гейт по шуму нельзя: решение об уровне принимается
     // только при достаточном числе инъекций.
-    expect(shouldDemoteGate(0, GATE_MIN_INJECTIONS - 1)).toBe(false);
-    expect(shouldDemoteGate(0, 0)).toBe(false);
+    expect(shouldDemoteGate(0, 0, GATE_MIN_INJECTIONS - 1, "error")).toBe(false);
+    expect(shouldDemoteGate(0, 0, 0, "error")).toBe(false);
   });
 
-  it("хорошего DR понижение не касается", () => {
-    expect(shouldDemoteGate(GATE_DEMOTE_BELOW_DR, GATE_MIN_INJECTIONS)).toBe(false);
-    expect(shouldDemoteGate(0.95, GATE_MIN_INJECTIONS)).toBe(false);
+  it("норматив держит — понижения нет", () => {
+    expect(shouldDemoteGate(GATE_DR_MIN, GATE_FPR_MAX, GATE_MIN_INJECTIONS, "error")).toBe(false);
+    expect(shouldDemoteGate(0.95, 0, GATE_MIN_INJECTIONS, "error")).toBe(false);
+  });
+
+  it("норматив обязателен только для error-гейтов", () => {
+    // warn-гейт не понижается: ослаблять контроль без записанной причины нельзя.
+    expect(shouldDemoteGate(0.1, 0.5, GATE_MIN_INJECTIONS, "warn")).toBe(false);
+    expect(shouldDemoteGate(0.1, 0.5, GATE_MIN_INJECTIONS, "metric")).toBe(false);
+  });
+
+  it("причина понижения различает театр и недобор норматива", () => {
+    expect(demotionReason(GATE_DEMOTE_BELOW_DR - 0.01, 0, GATE_MIN_INJECTIONS, "error")).toBe(
+      "theater"
+    );
+    expect(demotionReason(0.4, 0, GATE_MIN_INJECTIONS, "error")).toBe("theater");
+    expect(demotionReason(0.6, 0, GATE_MIN_INJECTIONS, "error")).toBe("below-dr-norm");
+    expect(demotionReason(0.95, 0.05, GATE_MIN_INJECTIONS, "error")).toBe("above-fpr-norm");
+    expect(demotionReason(0.95, 0, GATE_MIN_INJECTIONS, "error")).toBeNull();
   });
 });

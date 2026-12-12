@@ -9,15 +9,67 @@
  * этих чисел — подмена измерения.
  */
 
-import { writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { repoRoot } from "@shveyka/core/registry/paths";
-import { runEfficacy } from "../src/qc/efficacy";
+import type { PatternPiece } from "@shveyka/core/pattern/contracts";
+import { ANCHORS, prepareAnchors, runEfficacy, type Anchor } from "../src/qc/efficacy";
 import manifestJson from "../../../registry/manifest.json";
 
 const manifest = manifestJson;
-const report = runEfficacy();
+
+/**
+ * Кэш собранных якорей — content-addressed, по `generationHash`.
+ *
+ * Якорь — это спецификация и мерки; хэш их содержимого однозначно называет
+ * выкройку. Собранные детали кладутся в кэш под этим хэшем, и повторный
+ * прогон (ночной стенд, перезамер после правки) берёт их оттуда, а не
+ * собирает заново.
+ *
+ * Кэш не часть репозитория: он ускоряет прогон, но ничего не решает. Упал
+ * или испортился — якорь соберётся заново.
+ */
+const cacheDir = join(repoRoot(), ".cache", "anchors");
+
+/** Прочитать собранный якорь из кэша. */
+function loadCached(hash: string): unknown | null {
+  const file = join(cacheDir, `${hash}.json`);
+  if (!existsSync(file)) return null;
+  try {
+    return JSON.parse(readFileSync(file, "utf8"));
+  } catch {
+    // Кэш битый — это не беда: якорь соберётся заново.
+    return null;
+  }
+}
+
+/** Положить собранный якорь в кэш. */
+function saveCached(hash: string, pieces: unknown): void {
+  try {
+    mkdirSync(cacheDir, { recursive: true });
+    writeFileSync(join(cacheDir, `${hash}.json`), JSON.stringify(pieces), "utf8");
+  } catch {
+    // Кэш — ускорение, а не условие прогона: его недоступность не должна
+    // ронять замер.
+  }
+}
+
+const { prepared, skipped } = prepareAnchors(ANCHORS, (_anchor: Anchor, hash: string) => {
+  const cached = loadCached(hash);
+  return cached ? (cached as PatternPiece[]) : null;
+});
+
+// Собранные якоря кладём в кэш: повторный прогон берёт их оттуда, а не тратит
+// время на сборку.
+for (const item of prepared) {
+  saveCached(item.hash, item.pieces);
+}
+if (skipped.length > 0) {
+  console.log(`Якорей, которые не собрались: ${skipped.join(", ")}`);
+}
+
+const report = runEfficacy(undefined, prepared);
 
 const gates: Record<string, unknown> = {};
 for (const gate of report.gates) {
@@ -25,10 +77,13 @@ for (const gate of report.gates) {
   gates[String(gate.gate)] = {
     dr: gate.dr,
     fpr: gate.fpr,
+    fprN: gate.fprN,
     n: gate.n,
     level: gate.level,
     status: gate.status,
     demoted: gate.demoted,
+    notApplied: gate.notApplied,
+    excluded: gate.excluded,
     note: gate.note,
   };
 }
@@ -60,13 +115,19 @@ const payload = {
       "Мутации из каталога §8.6 на заведомо хороших якорях нашей базы: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях. Якорь, на котором нужный гейт срабатывает и без мутации, в знаменатель DR не входит.",
     counting:
       "n считается по (якорь × применимая мутация): одна мутация на одном якоре — одна инъекция. " +
+      "Мутация, которая ничего не изменила (дефект к этому изделию неприменим), инъекцией не считается: " +
+      "поймать то, чего не подложили, ничего не значит — иначе DR измерял бы применимость мутации, а не гейт. " +
       "Классы дефектов: одна поломка с разной величиной отклонения (3/5/10/20/30 мм и т. п.) — это параметризация одного класса, а не новый класс; " +
       "мутации гейта 18 «припуск шире, чем помещается в деталь» подбирают величину под конкретную деталь (самое узкое её место), потому что у разных деталей разный запас.",
     anchors: report.anchors,
     mutations: report.mutations,
     blindSpots: report.blindSpots,
     limitations:
-      "Выборка пока мала: норматив §8.6 требует n ≥ 139 инъекций на класс, столько ещё не набралось, поэтому все значения — provisional, и решение об уровне гейта по такой выборке не принимается. Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона.",
+      "Слепые пятна (blindSpots) — мутации, которые никто не поймал. " +
+      "Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона. " +
+      "Пары, где мутация не изменила изделие, в замер не входят и считаются отдельно (notApplied). " +
+      "Уровень в этом файле — учётная запись: понижение до metric означает, что гейт не держит норматив DoD (DR < 0.90 или FPR > 0.02) при достаточной выборке и потому не может оставаться error-гейтом. " +
+      "Рантайм-уровень гейта задаётся каталогом registry/manifest.json и этим прогоном не меняется: понижение здесь не отключает проверку, а переносит её из обязательных в измерительные.",
   },
   gates,
 };
@@ -83,6 +144,7 @@ for (const gate of report.gates) {
   console.log(
     `  гейт ${gate.gate ?? "—"} ${gate.name}: DR ${dr} (n=${gate.n}), FPR ${fpr} [${gate.status}]${demotion}`
   );
+  if (gate.note) console.log(`      ${gate.note}`);
 }
 for (const mutation of report.mutations) {
   const status = mutation.measured

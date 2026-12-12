@@ -270,7 +270,7 @@ export function checkGateEfficacy(): Violation[] {
     }
     if (measured.demoted && measured.level !== "metric") {
       out.push(
-        `гейт ${gate.id} (${gate.name}): помечен пониженным (DR < ${settings.demoteBelowDr}), но уровень ${measured.level}`
+        `гейт ${gate.id} (${gate.name}): помечен пониженным (не держит норматив DR/FPR), но уровень ${measured.level}`
       );
     }
     if (measured.status !== "measured") continue;
@@ -377,6 +377,18 @@ function qcFiles(): string[] {
 }
 
 /**
+ * Файлы, в которых числовой литерал означает допуск.
+ *
+ * Контролёр (`src/qc/**`) и сборка клиентских швов (`src/build-client-seams.ts`):
+ * во втором случае допуски тоже задаются числом, и раньше они стояли прямо в
+ * коде — мимо реестра.
+ */
+function normsLintedFiles(): string[] {
+  const clientSeams = join(repoRoot(), "packages", "pattern", "src", "build-client-seams.ts");
+  return existsSync(clientSeams) ? [...qcFiles(), clientSeams] : qcFiles();
+}
+
+/**
  * С чем сравнивается литерал: текст слева от оператора или справа.
  *
  * Возвращает `null`, если рядом с литералом нет оператора сравнения: значит,
@@ -391,7 +403,8 @@ function comparisonOperand(before: string, after: string): string | null {
 }
 
 /**
- * Линтер норм: в `qc/**` нет числовых литералов допусков (инвариант 27, A7).
+ * Линтер норм: в `qc/**` и сборке клиентских швов нет числовых литералов
+ * допусков (инвариант 27, A7).
  *
  * Норма — число, по которому что-то сравнивается или умножается: порог в
  * миллиметрах, градусах или процентах. Не норма: 0 и 1, разряд показа
@@ -400,7 +413,7 @@ function comparisonOperand(before: string, after: string): string | null {
  */
 export function lintNormsInQc(): Violation[] {
   const out: Violation[] = [];
-  for (const file of qcFiles()) {
+  for (const file of normsLintedFiles()) {
     const source = stripCommentsAndStrings(readFileSync(file, "utf8"));
     source.split(/\r?\n/).forEach((line, index) => {
       const matches = [...line.matchAll(/\b\d+(?:\.\d+)?(?:e[-+]?\d+)?\b/g)];

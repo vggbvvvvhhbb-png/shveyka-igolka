@@ -22,6 +22,15 @@ export const capEaseTable = capEaseJson;
 /** Допуск разницы длин парных швов, мм (гейт 1). */
 export const SEAM_TOLERANCE_MM = budgets.norms.pairedSeams.value;
 
+/**
+ * Допуск положения надсечки на дуге, мм (гейт 5).
+ *
+ * Надсечка стоит на своём ребре, и насколько точно — норма, а не «на глаз».
+ * Клиентская генерация графа швов берёт её отсюда же: раньше в ней стояли
+ * свои числа, и они могли разойтись с реестром молча.
+ */
+export const NOTCH_ARC_TOLERANCE_MM = budgets.norms.notchArcPosition.value;
+
 /** Допуск незамкнутости контура детали, мм (гейт 6). */
 export const CLOSURE_TOLERANCE_MM = budgets.norms.closure.value;
 
@@ -188,6 +197,22 @@ export const MUTATION_CATALOG = budgets.norms.mutationCatalog.value;
  * понизили бы по шуму.
  */
 export const GATE_DEMOTE_BELOW_DR = budgets.settings.gateEfficacy.demoteBelowDr;
+
+/**
+ * Норматив DR для error-гейта (§8.6).
+ *
+ * Error-гейт допускается в приёмку только при DR ≥ 0,90. Гейт ниже этого
+ * порога не имеет права оставаться error-гейтом: он понижается до metric.
+ */
+export const GATE_DR_MIN = budgets.settings.gateEfficacy.drMin;
+
+/**
+ * Норматив FPR для error-гейта (§8.6).
+ *
+ * Гейт, который забраковывает больше 2 % исправных выкроек, тоже не держит
+ * норматив и понижается до metric.
+ */
+export const GATE_FPR_MAX = budgets.settings.gateEfficacy.fprMax;
 
 /** Минимальное число инъекций на класс, после которого вывод о DR законен (§8.6). */
 export const GATE_MIN_INJECTIONS = budgets.settings.gateEfficacy.minInjectionsPerClass;

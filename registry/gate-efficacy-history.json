@@ -1,0 +1,198 @@
+{
+  "version": "1.0.0",
+  "note": "История измерений DR/FPR: по одному прогону на запись. Пишется ночным стендом, показывается на /truth.",
+  "maxEntries": 30,
+  "measurements": [
+    {
+      "measuredAt": "2026-12-12",
+      "gates": {
+        "1": {
+          "dr": 0.6187050359712231,
+          "fpr": 0.13333333333333333,
+          "n": 834,
+          "level": "metric"
+        },
+        "2": {
+          "dr": 0.39285714285714285,
+          "fpr": 0,
+          "n": 168,
+          "level": "metric"
+        },
+        "3": {
+          "dr": 0.375,
+          "fpr": 0.06666666666666667,
+          "n": 48,
+          "level": "error"
+        },
+        "4": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "5": {
+          "dr": 0.42342342342342343,
+          "fpr": 0,
+          "n": 666,
+          "level": "metric"
+        },
+        "6": {
+          "dr": 1,
+          "fpr": 0,
+          "n": 918,
+          "level": "error"
+        },
+        "7": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "warn"
+        },
+        "8": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "metric"
+        },
+        "9": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "metric"
+        },
+        "10": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "11": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "12": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "13": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "14": {
+          "dr": 0.7875457875457875,
+          "fpr": 0.06666666666666667,
+          "n": 1092,
+          "level": "warn"
+        },
+        "15": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "north-star"
+        },
+        "16": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "release-gate"
+        },
+        "17": {
+          "dr": 0.5510204081632653,
+          "fpr": 0,
+          "n": 294,
+          "level": "metric"
+        },
+        "18": {
+          "dr": 0.17666666666666667,
+          "fpr": 0,
+          "n": 900,
+          "level": "metric"
+        },
+        "19": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "20": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "21": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "warn"
+        },
+        "22": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "agent-dod"
+        },
+        "23": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "24": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "25": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "metric"
+        },
+        "26": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "27": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "28": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "29": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        },
+        "30": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "warn"
+        },
+        "31": {
+          "dr": null,
+          "fpr": null,
+          "n": 0,
+          "level": "error"
+        }
+      }
+    }
+  ]
+}

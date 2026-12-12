@@ -1,393 +1,969 @@
 {
-  "version": "1.1.0",
-  "measuredAt": "2026-12-10",
+  "version": "1.2.0",
+  "measuredAt": "2026-12-12",
   "method": {
     "description": "Мутации из каталога §8.6 на заведомо хороших якорях нашей базы: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях. Якорь, на котором нужный гейт срабатывает и без мутации, в знаменатель DR не входит.",
+    "counting": "n считается по (якорь × применимая мутация): одна мутация на одном якоре — одна инъекция. Мутация, которая ничего не изменила (дефект к этому изделию неприменим), инъекцией не считается: поймать то, чего не подложили, ничего не значит — иначе DR измерял бы применимость мутации, а не гейт. Классы дефектов: одна поломка с разной величиной отклонения (3/5/10/20/30 мм и т. п.) — это параметризация одного класса, а не новый класс; мутации гейта 18 «припуск шире, чем помещается в деталь» подбирают величину под конкретную деталь (самое узкое её место), потому что у разных деталей разный запас.",
     "anchors": [
       {
-        "id": "own:bodice-sloper",
-        "label": "Наша база: bodice-sloper",
+        "id": "own:bodice-sloper@base",
+        "label": "Наша база: bodice-sloper (опорная фигура)",
         "pieces": 2
       },
       {
-        "id": "own:circle-skirt",
-        "label": "Наша база: circle-skirt",
+        "id": "own:bodice-sloper@small",
+        "label": "Наша база: bodice-sloper (меньшая фигура)",
+        "pieces": 2
+      },
+      {
+        "id": "own:bodice-sloper@large",
+        "label": "Наша база: bodice-sloper (большая фигура)",
+        "pieces": 2
+      },
+      {
+        "id": "own:bodice-sloper@long-torso",
+        "label": "Наша база: bodice-sloper (длинный торс)",
+        "pieces": 2
+      },
+      {
+        "id": "own:bodice-sloper@short-torso",
+        "label": "Наша база: bodice-sloper (короткий торс)",
+        "pieces": 2
+      },
+      {
+        "id": "own:bodice-sloper@wide-hip",
+        "label": "Наша база: bodice-sloper (широкие бёдра)",
+        "pieces": 2
+      },
+      {
+        "id": "own:circle-skirt@base",
+        "label": "Наша база: circle-skirt (опорная фигура)",
         "pieces": 1
       },
       {
-        "id": "own:half-circle-skirt",
-        "label": "Наша база: half-circle-skirt",
+        "id": "own:circle-skirt@small",
+        "label": "Наша база: circle-skirt (меньшая фигура)",
         "pieces": 1
       },
       {
-        "id": "own:quarter-circle-skirt",
-        "label": "Наша база: quarter-circle-skirt",
+        "id": "own:circle-skirt@large",
+        "label": "Наша база: circle-skirt (большая фигура)",
         "pieces": 1
       },
       {
-        "id": "own:gored-skirt",
-        "label": "Наша база: gored-skirt",
+        "id": "own:circle-skirt@long-torso",
+        "label": "Наша база: circle-skirt (длинный торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:circle-skirt@short-torso",
+        "label": "Наша база: circle-skirt (короткий торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:circle-skirt@wide-hip",
+        "label": "Наша база: circle-skirt (широкие бёдра)",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt@base",
+        "label": "Наша база: half-circle-skirt (опорная фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt@small",
+        "label": "Наша база: half-circle-skirt (меньшая фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt@large",
+        "label": "Наша база: half-circle-skirt (большая фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt@long-torso",
+        "label": "Наша база: half-circle-skirt (длинный торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt@short-torso",
+        "label": "Наша база: half-circle-skirt (короткий торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:half-circle-skirt@wide-hip",
+        "label": "Наша база: half-circle-skirt (широкие бёдра)",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt@base",
+        "label": "Наша база: quarter-circle-skirt (опорная фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt@small",
+        "label": "Наша база: quarter-circle-skirt (меньшая фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt@large",
+        "label": "Наша база: quarter-circle-skirt (большая фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt@long-torso",
+        "label": "Наша база: quarter-circle-skirt (длинный торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt@short-torso",
+        "label": "Наша база: quarter-circle-skirt (короткий торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:quarter-circle-skirt@wide-hip",
+        "label": "Наша база: quarter-circle-skirt (широкие бёдра)",
+        "pieces": 1
+      },
+      {
+        "id": "own:gored-skirt@base",
+        "label": "Наша база: gored-skirt (опорная фигура)",
         "pieces": 6
       },
       {
-        "id": "own:drawers-child",
-        "label": "Наша база: drawers-child",
+        "id": "own:gored-skirt@small",
+        "label": "Наша база: gored-skirt (меньшая фигура)",
+        "pieces": 6
+      },
+      {
+        "id": "own:gored-skirt@large",
+        "label": "Наша база: gored-skirt (большая фигура)",
+        "pieces": 6
+      },
+      {
+        "id": "own:gored-skirt@long-torso",
+        "label": "Наша база: gored-skirt (длинный торс)",
+        "pieces": 6
+      },
+      {
+        "id": "own:gored-skirt@short-torso",
+        "label": "Наша база: gored-skirt (короткий торс)",
+        "pieces": 6
+      },
+      {
+        "id": "own:gored-skirt@wide-hip",
+        "label": "Наша база: gored-skirt (широкие бёдра)",
+        "pieces": 6
+      },
+      {
+        "id": "own:drawers-child@base",
+        "label": "Наша база: drawers-child (опорная фигура)",
         "pieces": 1
       },
       {
-        "id": "own:drawers-adult",
-        "label": "Наша база: drawers-adult",
+        "id": "own:drawers-child@small",
+        "label": "Наша база: drawers-child (меньшая фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:drawers-child@large",
+        "label": "Наша база: drawers-child (большая фигура)",
+        "pieces": 1
+      },
+      {
+        "id": "own:drawers-child@long-torso",
+        "label": "Наша база: drawers-child (длинный торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:drawers-child@short-torso",
+        "label": "Наша база: drawers-child (короткий торс)",
+        "pieces": 1
+      },
+      {
+        "id": "own:drawers-child@wide-hip",
+        "label": "Наша база: drawers-child (широкие бёдра)",
+        "pieces": 1
+      },
+      {
+        "id": "own:drawers-adult@base",
+        "label": "Наша база: drawers-adult (опорная фигура)",
         "pieces": 3
       },
       {
-        "id": "own:waist",
-        "label": "Наша база: waist-blair",
+        "id": "own:drawers-adult@small",
+        "label": "Наша база: drawers-adult (меньшая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:drawers-adult@large",
+        "label": "Наша база: drawers-adult (большая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:drawers-adult@long-torso",
+        "label": "Наша база: drawers-adult (длинный торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:drawers-adult@short-torso",
+        "label": "Наша база: drawers-adult (короткий торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:drawers-adult@wide-hip",
+        "label": "Наша база: drawers-adult (широкие бёдра)",
+        "pieces": 3
+      },
+      {
+        "id": "own:waist@base",
+        "label": "Наша база: waist-blair (опорная фигура)",
         "pieces": 2
       },
       {
-        "id": "own:jacket",
-        "label": "Наша база: jacket-base",
+        "id": "own:waist@small",
+        "label": "Наша база: waist-blair (меньшая фигура)",
+        "pieces": 2
+      },
+      {
+        "id": "own:waist@large",
+        "label": "Наша база: waist-blair (большая фигура)",
+        "pieces": 2
+      },
+      {
+        "id": "own:waist@long-torso",
+        "label": "Наша база: waist-blair (длинный торс)",
+        "pieces": 2
+      },
+      {
+        "id": "own:waist@short-torso",
+        "label": "Наша база: waist-blair (короткий торс)",
+        "pieces": 2
+      },
+      {
+        "id": "own:waist@wide-hip",
+        "label": "Наша база: waist-blair (широкие бёдра)",
+        "pieces": 2
+      },
+      {
+        "id": "own:jacket@base",
+        "label": "Наша база: jacket-base (опорная фигура)",
         "pieces": 10
       },
       {
-        "id": "own:nightgown",
-        "label": "Наша база: nightgown-base",
+        "id": "own:jacket@small",
+        "label": "Наша база: jacket-base (меньшая фигура)",
+        "pieces": 10
+      },
+      {
+        "id": "own:jacket@large",
+        "label": "Наша база: jacket-base (большая фигура)",
+        "pieces": 10
+      },
+      {
+        "id": "own:jacket@long-torso",
+        "label": "Наша база: jacket-base (длинный торс)",
+        "pieces": 10
+      },
+      {
+        "id": "own:jacket@short-torso",
+        "label": "Наша база: jacket-base (короткий торс)",
+        "pieces": 10
+      },
+      {
+        "id": "own:jacket@wide-hip",
+        "label": "Наша база: jacket-base (широкие бёдра)",
+        "pieces": 10
+      },
+      {
+        "id": "own:nightgown@base",
+        "label": "Наша база: nightgown-base (опорная фигура)",
         "pieces": 4
       },
       {
-        "id": "own:slip",
-        "label": "Наша база: slip-ics",
+        "id": "own:nightgown@small",
+        "label": "Наша база: nightgown-base (меньшая фигура)",
+        "pieces": 4
+      },
+      {
+        "id": "own:nightgown@large",
+        "label": "Наша база: nightgown-base (большая фигура)",
+        "pieces": 4
+      },
+      {
+        "id": "own:nightgown@long-torso",
+        "label": "Наша база: nightgown-base (длинный торс)",
+        "pieces": 4
+      },
+      {
+        "id": "own:nightgown@short-torso",
+        "label": "Наша база: nightgown-base (короткий торс)",
+        "pieces": 4
+      },
+      {
+        "id": "own:nightgown@wide-hip",
+        "label": "Наша база: nightgown-base (широкие бёдра)",
+        "pieces": 4
+      },
+      {
+        "id": "own:slip@base",
+        "label": "Наша база: slip-ics (опорная фигура)",
         "pieces": 3
       },
       {
-        "id": "own:trousers",
-        "label": "Наша база: trousers-base",
+        "id": "own:slip@small",
+        "label": "Наша база: slip-ics (меньшая фигура)",
         "pieces": 3
       },
       {
-        "id": "own:jacket-blair",
-        "label": "Наша база: jacket-blair",
+        "id": "own:slip@large",
+        "label": "Наша база: slip-ics (большая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:slip@long-torso",
+        "label": "Наша база: slip-ics (длинный торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:slip@short-torso",
+        "label": "Наша база: slip-ics (короткий торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:slip@wide-hip",
+        "label": "Наша база: slip-ics (широкие бёдра)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers@base",
+        "label": "Наша база: trousers-base (опорная фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers@small",
+        "label": "Наша база: trousers-base (меньшая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers@large",
+        "label": "Наша база: trousers-base (большая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers@long-torso",
+        "label": "Наша база: trousers-base (длинный торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers@short-torso",
+        "label": "Наша база: trousers-base (короткий торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers@wide-hip",
+        "label": "Наша база: trousers-base (широкие бёдра)",
+        "pieces": 3
+      },
+      {
+        "id": "own:jacket-blair@base",
+        "label": "Наша база: jacket-blair (опорная фигура)",
         "pieces": 2
       },
       {
-        "id": "own:nightgown-blair",
-        "label": "Наша база: nightgown-blair",
+        "id": "own:jacket-blair@small",
+        "label": "Наша база: jacket-blair (меньшая фигура)",
+        "pieces": 2
+      },
+      {
+        "id": "own:jacket-blair@large",
+        "label": "Наша база: jacket-blair (большая фигура)",
+        "pieces": 2
+      },
+      {
+        "id": "own:jacket-blair@long-torso",
+        "label": "Наша база: jacket-blair (длинный торс)",
+        "pieces": 2
+      },
+      {
+        "id": "own:jacket-blair@short-torso",
+        "label": "Наша база: jacket-blair (короткий торс)",
+        "pieces": 2
+      },
+      {
+        "id": "own:jacket-blair@wide-hip",
+        "label": "Наша база: jacket-blair (широкие бёдра)",
+        "pieces": 2
+      },
+      {
+        "id": "own:nightgown-blair@base",
+        "label": "Наша база: nightgown-blair (опорная фигура)",
         "pieces": 3
       },
       {
-        "id": "own:trousers-pivnick",
-        "label": "Наша база: trousers-pivnick",
+        "id": "own:nightgown-blair@small",
+        "label": "Наша база: nightgown-blair (меньшая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:nightgown-blair@large",
+        "label": "Наша база: nightgown-blair (большая фигура)",
+        "pieces": 3
+      },
+      {
+        "id": "own:nightgown-blair@long-torso",
+        "label": "Наша база: nightgown-blair (длинный торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:nightgown-blair@short-torso",
+        "label": "Наша база: nightgown-blair (короткий торс)",
+        "pieces": 3
+      },
+      {
+        "id": "own:nightgown-blair@wide-hip",
+        "label": "Наша база: nightgown-blair (широкие бёдра)",
+        "pieces": 3
+      },
+      {
+        "id": "own:trousers-pivnick@base",
+        "label": "Наша база: trousers-pivnick (опорная фигура)",
+        "pieces": 9
+      },
+      {
+        "id": "own:trousers-pivnick@small",
+        "label": "Наша база: trousers-pivnick (меньшая фигура)",
+        "pieces": 9
+      },
+      {
+        "id": "own:trousers-pivnick@large",
+        "label": "Наша база: trousers-pivnick (большая фигура)",
+        "pieces": 9
+      },
+      {
+        "id": "own:trousers-pivnick@long-torso",
+        "label": "Наша база: trousers-pivnick (длинный торс)",
+        "pieces": 9
+      },
+      {
+        "id": "own:trousers-pivnick@short-torso",
+        "label": "Наша база: trousers-pivnick (короткий торс)",
+        "pieces": 9
+      },
+      {
+        "id": "own:trousers-pivnick@wide-hip",
+        "label": "Наша база: trousers-pivnick (широкие бёдра)",
         "pieces": 9
       }
     ],
     "mutations": [
       {
         "id": "seam-shorten-3mm",
-        "label": "шов укорочен на 3 мм",
+        "label": "шов одной стороны укорочен на 3 мм",
         "gate": 1,
         "measured": true,
-        "detected": false
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
       },
       {
         "id": "seam-lengthen-10mm",
-        "label": "шов удлинён на 10 мм",
+        "label": "шов одной стороны удлинён на 10 мм",
         "gate": 1,
         "measured": true,
-        "detected": false
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
       },
       {
         "id": "piece-scale-1.05",
         "label": "деталь увеличена на 5 %",
         "gate": 1,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
       },
       {
         "id": "piece-stretch-1.05",
         "label": "деталь растянута по ширине на 5 %",
         "gate": 1,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
       },
       {
         "id": "notches-deleted",
         "label": "надсечки детали удалены",
         "gate": 5,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "notch-edge-renamed",
         "label": "надсечка переведена на другое ребро",
         "gate": 5,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "notch-pair-renamed",
         "label": "пара надсечек переименована на одной детали",
         "gate": 5,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "remove-piece",
         "label": "деталь убрана из комплекта",
         "gate": 5,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 66,
+        "notApplied": 24
       },
       {
         "id": "grain-rotate-30",
         "label": "долевая повёрнута на 30°",
         "gate": 14,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
       },
       {
         "id": "grain-moved-15mm",
         "label": "долевая сдвинута на 15 мм",
         "gate": 14,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
       },
       {
         "id": "grain-reversed",
         "label": "долевая перевёрнута",
         "gate": 14,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 84,
+        "notApplied": 0
       },
       {
         "id": "grain-arrow-shortened",
         "label": "стрелка долевой укорочена",
         "gate": 14,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
       },
       {
         "id": "mirror-piece",
         "label": "деталь отражена по вертикали",
         "gate": 1,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 78,
+        "notApplied": 0
       },
       {
         "id": "double-allowance",
         "label": "припуск удвоен",
         "gate": 18,
-        "measured": true,
-        "detected": false
+        "measured": false,
+        "detected": false,
+        "applied": 0,
+        "notApplied": 0,
+        "note": "не дефект вменяемости: припуск удвоенный на детали с достаточным запасом в деталь влезает, и гейт 18 тут молчит правильно. Дефект готового кроя (зашили вдвое больший припуск — изделие не совпадёт с мерками) ловит не гейт 18, а проверка готового изделия по меркам."
       },
       {
         "id": "allowance-times-5",
         "label": "припуск увеличен в пять раз",
         "gate": 18,
-        "measured": true,
-        "detected": false
+        "measured": false,
+        "detected": false,
+        "applied": 0,
+        "notApplied": 0,
+        "note": "не дефект вменяемости: припуск в пять раз на детали с достаточным запасом в деталь влезает. Ловить его должна проверка готового кроя по меркам, а её в системе нет."
       },
       {
         "id": "allowance-mm-60",
         "label": "припуск задан в 60 мм",
         "gate": 18,
-        "measured": true,
-        "detected": false
+        "measured": false,
+        "detected": false,
+        "applied": 0,
+        "notApplied": 0,
+        "note": "не дефект вменяемости: припуск 60 мм на детали с достаточным запасом в деталь влезает. Ловить его должна проверка готового кроя по меркам."
       },
       {
         "id": "allowance-edge-wide",
         "label": "припуск по одному ребру задан в 60 мм",
         "gate": 18,
+        "measured": false,
+        "detected": false,
+        "applied": 0,
+        "notApplied": 0,
+        "note": "не дефект вменяемости: широкий припуск по одному ребру на детали с запасом в деталь влезает. Ловить его должна проверка готового кроя по меркам."
+      },
+      {
+        "id": "allowance-over-neck-1mm",
+        "label": "припуск шире половины узкого места детали на 1 мм",
+        "gate": 18,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-5mm",
+        "label": "припуск шире половины узкого места детали на 5 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": false,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-10mm",
+        "label": "припуск шире половины узкого места детали на 10 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-15mm",
+        "label": "припуск шире половины узкого места детали на 15 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-20mm",
+        "label": "припуск шире половины узкого места детали на 20 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-25mm",
+        "label": "припуск шире половины узкого места детали на 25 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-30mm",
+        "label": "припуск шире половины узкого места детали на 30 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-over-neck-40mm",
+        "label": "припуск шире половины узкого места детали на 40 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "allowance-dart-swallowed-8mm",
+        "label": "припуск на ребре вытачки задан в 8 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 30,
+        "notApplied": 60
+      },
+      {
+        "id": "allowance-dart-swallowed-15mm",
+        "label": "припуск на ребре вытачки задан в 15 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 30,
+        "notApplied": 60
+      },
+      {
+        "id": "allowance-dart-swallowed-30mm",
+        "label": "припуск на ребре вытачки задан в 30 мм",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 30,
+        "notApplied": 60
+      },
+      {
+        "id": "allowance-inward",
+        "label": "припуск задан внутрь детали",
+        "gate": 18,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "contour-segment-removed",
         "label": "из контура детали вычеркнут кусок",
         "gate": 6,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "contour-endpoint-moved",
         "label": "конец контура сдвинут",
         "gate": 6,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
       },
       {
         "id": "contour-segments-swapped",
         "label": "куски контура переставлены местами",
         "gate": 6,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "contour-endpoint-moved-10mm",
         "label": "конец контура сдвинут на 10 мм",
         "gate": 6,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
       },
       {
         "id": "curve-to-chord",
         "label": "все кривые заменены хордами",
         "gate": 17,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 60,
+        "notApplied": 30
       },
       {
         "id": "neckline-to-chord",
         "label": "горловина заменена хордой",
         "gate": 17,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "armhole-to-chord",
         "label": "пройма заменена хордой",
         "gate": 17,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "neckline-to-chord-partial",
         "label": "горловина частично заменена хордой",
         "gate": 17,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "all-bezier-to-line",
         "label": "все Безье заменены на отрезки",
         "gate": 17,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 60,
+        "notApplied": 30
       },
       {
         "id": "sleeve-cap-shortened",
         "label": "окат укорочен на 20 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "armhole-lengthened",
         "label": "пройма удлинена на 20 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "sleeve-cap-shortened-10mm",
         "label": "окат укорочен на 10 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "sleeve-cap-shortened-30mm",
         "label": "окат укорочен на 30 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "armhole-lengthened-10mm",
         "label": "пройма удлинена на 10 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "armhole-lengthened-30mm",
         "label": "пройма удлинена на 30 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "trousers-inseam-shortened",
         "label": "шаговый шов переда укорочен",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": true,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-side-shortened",
         "label": "боковой шов переда укорочен",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": true,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-crotch-shortened",
         "label": "кройный шов переда укорочен",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 0,
+        "notApplied": 84
       },
       {
         "id": "trousers-inseam-shortened-5mm",
         "label": "шаговый шов переда укорочен на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": true,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-side-shortened-5mm",
         "label": "боковой шов переда укорочен на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-crotch-shortened-5mm",
         "label": "кройный шов переда укорочен на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 0,
+        "notApplied": 84
       },
       {
         "id": "dart-shift-5mm",
         "label": "вытачка сдвинута на 5 мм",
         "gate": null,
         "measured": true,
-        "detected": false
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-leg-moved",
         "label": "нога вытачки сдвинута",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-shift-3mm",
         "label": "вытачка сдвинута на 3 мм",
         "gate": null,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-shift-8mm",
         "label": "вытачка сдвинута на 8 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-leg-moved-3mm",
         "label": "нога вытачки сдвинута на 3 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-leg-moved-8mm",
         "label": "нога вытачки сдвинута на 8 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "notch-shift-5mm",
@@ -395,6 +971,8 @@
         "gate": 5,
         "measured": false,
         "detected": false,
+        "applied": 0,
+        "notApplied": 0,
         "note": "своя база проверяет наличие надсечек, а не их положение: сдвиг надсечки остаётся незамеченным — это слепое пятно гейта 5"
       },
       {
@@ -403,6 +981,8 @@
         "gate": null,
         "measured": false,
         "detected": false,
+        "applied": 0,
+        "notApplied": 0,
         "note": "в каталоге нет гейта на перестановку частей изделия (§8.1)"
       },
       {
@@ -411,6 +991,8 @@
         "gate": 13,
         "measured": false,
         "detected": false,
+        "applied": 0,
+        "notApplied": 0,
         "note": "гейт 13 (детерминизм) проверяет повторяемость, а не масштаб"
       },
       {
@@ -419,6 +1001,8 @@
         "gate": 27,
         "measured": false,
         "detected": false,
+        "applied": 0,
+        "notApplied": 0,
         "note": "гейт 27 (изделие надевается) в main не реализован"
       },
       {
@@ -427,6 +1011,8 @@
         "gate": 29,
         "measured": false,
         "detected": false,
+        "applied": 0,
+        "notApplied": 0,
         "note": "гейт 29 (топология дельты) требует графа швов — его нет (Б.2)"
       },
       {
@@ -434,201 +1020,587 @@
         "label": "окат укорочен на 5 мм",
         "gate": 2,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "sleeve-cap-shortened-15mm",
         "label": "окат укорочен на 15 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "sleeve-cap-lengthened-5mm",
         "label": "окат удлинён на 5 мм",
         "gate": 2,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "sleeve-cap-lengthened-15mm",
         "label": "окат удлинён на 15 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "armhole-lengthened-5mm",
         "label": "пройма удлинена на 5 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "armhole-lengthened-15mm",
         "label": "пройма удлинена на 15 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "armhole-shortened-5mm",
         "label": "пройма укорочена на 5 мм",
         "gate": 2,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "armhole-shortened-15mm",
         "label": "пройма укорочена на 15 мм",
         "gate": 2,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "trousers-inseam-shortened-15mm",
         "label": "шаговый шов переда укорочен на 15 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-side-shortened-15mm",
         "label": "боковой шов переда укорочен на 15 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-crotch-shortened-15mm",
         "label": "кройный шов переда укорочен на 15 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 0,
+        "notApplied": 84
       },
       {
         "id": "trousers-inseam-lengthened-5mm",
         "label": "шаговый шов переда удлинён на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-side-lengthened-5mm",
         "label": "боковой шов переда удлинён на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 78
       },
       {
         "id": "trousers-crotch-lengthened-5mm",
         "label": "кройный шов переда удлинён на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 0,
+        "notApplied": 84
       },
       {
         "id": "contour-endpoint-moved-15mm",
         "label": "конец контура сдвинут на 15 мм",
         "gate": 6,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
       },
       {
         "id": "contour-segment-removed-middle",
         "label": "из середины контура удалён кусок",
         "gate": 6,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
       },
       {
         "id": "neckline-bezier-to-arc",
         "label": "горловина Безье заменена на дугу",
         "gate": 17,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "armhole-bezier-to-arc",
         "label": "пройма Безье заменена на дугу",
         "gate": 17,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 18,
+        "notApplied": 72
       },
       {
         "id": "sleeve-cap-bezier-to-arc",
         "label": "окат Безье заменён на дугу",
         "gate": 17,
         "measured": true,
-        "detected": false
+        "detected": false,
+        "applied": 6,
+        "notApplied": 84
       },
       {
         "id": "dart-shift-10mm",
         "label": "вытачка сдвинута на 10 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-shift-15mm",
         "label": "вытачка сдвинута на 15 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-leg-moved-10mm",
         "label": "нога вытачки сдвинута на 10 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-leg-moved-15mm",
         "label": "нога вытачки сдвинута на 15 мм",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-both-legs-shifted",
         "label": "обе ноги вытачки сдвинуты",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-angle-changed",
         "label": "угол вытачки изменён",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
       },
       {
         "id": "dart-length-changed",
         "label": "длина вытачки изменена",
         "gate": null,
         "measured": true,
-        "detected": true
+        "detected": true,
+        "applied": 54,
+        "notApplied": 36
+      },
+      {
+        "id": "seam-shorten-one-3mm",
+        "label": "шов одной стороны укорочен на 3 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-shorten-one-5mm",
+        "label": "шов одной стороны укорочен на 5 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-shorten-one-8mm",
+        "label": "шов одной стороны укорочен на 8 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-shorten-one-12mm",
+        "label": "шов одной стороны укорочен на 12 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-shorten-one-20mm",
+        "label": "шов одной стороны укорочен на 20 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-lengthen-one-3mm",
+        "label": "шов одной стороны удлинён на 3 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-lengthen-one-5mm",
+        "label": "шов одной стороны удлинён на 5 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-lengthen-one-8mm",
+        "label": "шов одной стороны удлинён на 8 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-lengthen-one-12mm",
+        "label": "шов одной стороны удлинён на 12 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "seam-lengthen-one-20mm",
+        "label": "шов одной стороны удлинён на 20 мм",
+        "gate": 1,
+        "measured": true,
+        "detected": true,
+        "applied": 54,
+        "notApplied": 24
+      },
+      {
+        "id": "contour-endpoint-moved-one-1mm",
+        "label": "конец контура сдвинут на 1 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
+      },
+      {
+        "id": "contour-endpoint-moved-one-2mm",
+        "label": "конец контура сдвинут на 2 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
+      },
+      {
+        "id": "contour-endpoint-moved-one-3mm",
+        "label": "конец контура сдвинут на 3 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
+      },
+      {
+        "id": "contour-endpoint-moved-one-10mm",
+        "label": "конец контура сдвинут на 10 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
+      },
+      {
+        "id": "contour-endpoint-moved-one-20mm",
+        "label": "конец контура сдвинут на 20 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
+      },
+      {
+        "id": "contour-endpoint-moved-one-25mm",
+        "label": "конец контура сдвинут на 25 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true,
+        "applied": 72,
+        "notApplied": 18
+      },
+      {
+        "id": "grain-rotate-2deg",
+        "label": "долевая повёрнута на 2°",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-rotate-5deg",
+        "label": "долевая повёрнута на 5°",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-rotate-10deg",
+        "label": "долевая повёрнута на 10°",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-rotate-45deg",
+        "label": "долевая повёрнута на 45°",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-rotate-90deg",
+        "label": "долевая повёрнута на 90°",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-moved-5mm",
+        "label": "долевая сдвинута на 5 мм",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-moved-10mm",
+        "label": "долевая сдвинута на 10 мм",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-moved-20mm",
+        "label": "долевая сдвинута на 20 мм",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "grain-moved-30mm",
+        "label": "долевая сдвинута на 30 мм",
+        "gate": 14,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 0
+      },
+      {
+        "id": "notches-one-piece-cleared",
+        "label": "надсечки у одной детали пары сняты",
+        "gate": 5,
+        "measured": true,
+        "detected": true,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "notch-one-edge-removed",
+        "label": "надсечка снята с одного ребра",
+        "gate": 5,
+        "measured": true,
+        "detected": true,
+        "applied": 84,
+        "notApplied": 6
+      },
+      {
+        "id": "notch-pair-mixed",
+        "label": "пара надсечек переименована у одной детали",
+        "gate": 5,
+        "measured": true,
+        "detected": false,
+        "applied": 90,
+        "notApplied": 0
+      },
+      {
+        "id": "seam-edge-without-notch",
+        "label": "детали объявлен сшиваемое ребро без надсечки",
+        "gate": 5,
+        "measured": true,
+        "detected": false,
+        "applied": 0,
+        "notApplied": 90
+      },
+      {
+        "id": "notch-edge-swapped",
+        "label": "надсечки переставлены между рёбрами",
+        "gate": 5,
+        "measured": true,
+        "detected": true,
+        "applied": 66,
+        "notApplied": 24
+      },
+      {
+        "id": "curve-edge-to-chord-neck-front",
+        "label": "ребро «neck-front» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78
+      },
+      {
+        "id": "curve-edge-to-chord-neck-back",
+        "label": "ребро «neck-back» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78
+      },
+      {
+        "id": "curve-edge-to-chord-collar-neck",
+        "label": "ребро «collar-neck» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
+      },
+      {
+        "id": "curve-edge-to-chord-armhole-front",
+        "label": "ребро «armhole-front» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78
+      },
+      {
+        "id": "curve-edge-to-chord-armhole-back",
+        "label": "ребро «armhole-back» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78
+      },
+      {
+        "id": "curve-edge-to-chord-sleeveCap",
+        "label": "ребро «sleeveCap» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
+      },
+      {
+        "id": "curve-edge-to-chord-crotch-front",
+        "label": "ребро «crotch-front» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84
+      },
+      {
+        "id": "curve-edge-to-chord-crotch-back",
+        "label": "ребро «crotch-back» построено прямой",
+        "gate": 17,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78
       }
     ],
     "blindSpots": [
-      "seam-shorten-3mm",
-      "seam-lengthen-10mm",
       "remove-piece",
       "grain-reversed",
       "mirror-piece",
-      "double-allowance",
-      "allowance-times-5",
-      "allowance-mm-60",
-      "allowance-edge-wide",
-      "trousers-inseam-shortened",
-      "trousers-side-shortened",
+      "allowance-over-neck-1mm",
+      "allowance-over-neck-5mm",
       "trousers-crotch-shortened",
-      "trousers-inseam-shortened-5mm",
       "trousers-side-shortened-5mm",
       "trousers-crotch-shortened-5mm",
-      "dart-shift-5mm",
       "dart-shift-3mm",
       "sleeve-cap-shortened-5mm",
       "sleeve-cap-lengthened-5mm",
@@ -641,35 +1613,48 @@
       "trousers-crotch-lengthened-5mm",
       "neckline-bezier-to-arc",
       "armhole-bezier-to-arc",
-      "sleeve-cap-bezier-to-arc"
+      "sleeve-cap-bezier-to-arc",
+      "notch-pair-mixed",
+      "seam-edge-without-notch"
     ],
-    "limitations": "Выборка пока мала: норматив §8.6 требует n ≥ 139 инъекций на класс, столько ещё не набралось, поэтому все значения — provisional, и решение об уровне гейта по такой выборке не принимается. Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона."
+    "limitations": "Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона. Пары, где мутация не изменила изделие, в замер не входят и считаются отдельно (notApplied). Уровень в этом файле — учётная запись: понижение до metric означает, что гейт не держит норматив DoD (DR < 0.90 или FPR > 0.02) при достаточной выборке и потому не может оставаться error-гейтом. Рантайм-уровень гейта задаётся каталогом registry/manifest.json и этим прогоном не меняется: понижение здесь не отключает проверку, а переносит её из обязательных в измерительные."
   },
   "gates": {
     "1": {
-      "dr": 0.2153846153846154,
+      "dr": 0.6187050359712231,
       "fpr": 0.13333333333333333,
-      "n": 65,
-      "level": "error",
-      "status": "provisional",
-      "demoted": false,
-      "note": "выборка 65 < 139: решение об уровне гейта не принимается"
-    },
-    "2": {
-      "dr": 0.05238095238095238,
-      "fpr": 0,
-      "n": 210,
+      "fprN": 90,
+      "n": 834,
       "level": "metric",
       "status": "measured",
-      "demoted": true
+      "demoted": true,
+      "notApplied": 336,
+      "excluded": 12,
+      "note": "не держит норматив DoD: DR 0.62 < 0.9 — понижен до metric (§8.6)"
     },
-    "3": {
-      "dr": 0,
-      "fpr": 0.06666666666666667,
+    "2": {
+      "dr": 0.39285714285714285,
+      "fpr": 0,
+      "fprN": 90,
       "n": 168,
       "level": "metric",
       "status": "measured",
-      "demoted": true
+      "demoted": true,
+      "notApplied": 1092,
+      "excluded": 0,
+      "note": "театр: DR 0.39 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
+    },
+    "3": {
+      "dr": 0.375,
+      "fpr": 0.06666666666666667,
+      "fprN": 90,
+      "n": 48,
+      "level": "error",
+      "status": "provisional",
+      "demoted": false,
+      "notApplied": 960,
+      "excluded": 6,
+      "note": "выборка 48 < 139: решение об уровне гейта не принимается"
     },
     "4": {
       "dr": null,
@@ -681,22 +1666,27 @@
       "note": "гейт не реализован в main — измерять нечего"
     },
     "5": {
-      "dr": 0.4,
+      "dr": 0.42342342342342343,
       "fpr": 0,
-      "n": 60,
-      "level": "error",
-      "status": "provisional",
-      "demoted": false,
-      "note": "выборка 60 < 139: решение об уровне гейта не принимается"
+      "fprN": 90,
+      "n": 666,
+      "level": "metric",
+      "status": "measured",
+      "demoted": true,
+      "notApplied": 144,
+      "excluded": 0,
+      "note": "театр: DR 0.42 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
     },
     "6": {
-      "dr": 0.9,
+      "dr": 1,
       "fpr": 0,
-      "n": 90,
+      "fprN": 90,
+      "n": 918,
       "level": "error",
-      "status": "provisional",
+      "status": "measured",
       "demoted": false,
-      "note": "выборка 90 < 139: решение об уровне гейта не принимается"
+      "notApplied": 162,
+      "excluded": 0
     },
     "7": {
       "dr": null,
@@ -762,13 +1752,16 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "14": {
-      "dr": 0.6785714285714286,
+      "dr": 0.7875457875457875,
       "fpr": 0.06666666666666667,
-      "n": 56,
+      "fprN": 90,
+      "n": 1092,
       "level": "warn",
-      "status": "provisional",
+      "status": "measured",
       "demoted": false,
-      "note": "выборка 56 < 139: решение об уровне гейта не принимается"
+      "notApplied": 0,
+      "excluded": 6,
+      "note": "не держит норматив error-гейта (DR 0.79, FPR 0.07) — уровень warn: норматив обязателен только для error-гейтов"
     },
     "15": {
       "dr": null,
@@ -789,22 +1782,28 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "17": {
-      "dr": 0.11666666666666667,
+      "dr": 0.5510204081632653,
       "fpr": 0,
-      "n": 120,
-      "level": "error",
-      "status": "provisional",
-      "demoted": false,
-      "note": "выборка 120 < 139: решение об уровне гейта не принимается"
+      "fprN": 90,
+      "n": 294,
+      "level": "metric",
+      "status": "measured",
+      "demoted": true,
+      "notApplied": 1146,
+      "excluded": 0,
+      "note": "не держит норматив DoD: DR 0.55 < 0.9 — понижен до metric (§8.6)"
     },
     "18": {
-      "dr": 0,
+      "dr": 0.17666666666666667,
       "fpr": 0,
-      "n": 60,
-      "level": "error",
-      "status": "provisional",
-      "demoted": false,
-      "note": "выборка 60 < 139: решение об уровне гейта не принимается"
+      "fprN": 90,
+      "n": 900,
+      "level": "metric",
+      "status": "measured",
+      "demoted": true,
+      "notApplied": 180,
+      "excluded": 0,
+      "note": "театр: DR 0.18 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
     },
     "19": {
       "dr": null,
