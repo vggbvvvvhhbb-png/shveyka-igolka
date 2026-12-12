@@ -13,7 +13,7 @@
  * с книгой, поэтому из него вырезается только чертёж, без интерфейса.
  */
 
-import { mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import sharp from "sharp";
 import { buildPatternSet } from "../src/build";
@@ -161,7 +161,8 @@ async function main() {
   writeFileSync(piecePath, piecePng);
   console.log(`Деталь 1:1: ${piecePath}`);
 
-  // 4. Эталон: вырезаем чертёж из фото экрана.
+  // 4. Эталон: вырезаем чертёж из фото экрана. Фотографии книги лежат вне
+  // git (как и в .gitignore), поэтому здесь — понятное объяснение, а не ENOENT.
   const referencePath = join(
     root,
     "fixtures",
@@ -169,6 +170,13 @@ async function main() {
     "reference-positive",
     "photo_13_2026-11-28_03-29-14.png"
   );
+  if (!existsSync(referencePath)) {
+    throw new Error(
+      `Эталон для сравнения не найден: ${referencePath}\n` +
+        `Положите туда фотографию экрана с книгой (в бэкапе на D:\\Shveyka-backup она есть) ` +
+        `и запустите скрипт снова.`
+    );
+  }
   const referenceCrop = await sharp(referencePath).extract(REFERENCE_CROP).png().toBuffer();
 
   // 5. Слева — деталь 1:1 без уменьшения (по экрану можно прикладывать
