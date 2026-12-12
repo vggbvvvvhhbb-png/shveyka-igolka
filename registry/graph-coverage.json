@@ -1,6 +1,6 @@
 {
   "version": "1.0.0",
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-12",
   "generator": "packages/pattern/scripts/graph-coverage.ts",
   "generatorStatus": "measured",
   "note": "Покрытие графом швов: доля деталей изделия, пришитых к чему-то. coverage = 0 означает «проверить нечем», а не «проверено»: статус passed при нуле не пишется.",
@@ -13,11 +13,11 @@
       "attached": 3
     },
     "freesewing:jaeger": {
-      "coverage": 0.17647058823529413,
+      "coverage": 0.8823529411764706,
       "status": "partial",
-      "note": "3 из 17 деталей связаны графом швов",
+      "note": "15 из 17 деталей связаны графом швов",
       "pieces": 17,
-      "attached": 3
+      "attached": 15
     },
     "freesewing:bent": {
       "coverage": 0,
@@ -34,11 +34,11 @@
       "attached": 0
     },
     "freesewing:cornelius": {
-      "coverage": 0.7142857142857143,
+      "coverage": 0.8571428571428571,
       "status": "partial",
-      "note": "5 из 7 деталей связаны графом швов",
+      "note": "6 из 7 деталей связаны графом швов",
       "pieces": 7,
-      "attached": 5
+      "attached": 6
     },
     "freesewing:shelly": {
       "coverage": 0,
