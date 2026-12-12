@@ -1,6 +1,6 @@
 {
   "version": "1.1.0",
-  "measuredAt": "2026-12-09",
+  "measuredAt": "2026-12-10",
   "method": {
     "description": "Мутации из каталога §8.6 на заведомо хороших якорях нашей базы: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях. Якорь, на котором нужный гейт срабатывает и без мутации, в знаменатель DR не входит.",
     "anchors": [
@@ -222,6 +222,13 @@
         "detected": true
       },
       {
+        "id": "contour-endpoint-moved-10mm",
+        "label": "конец контура сдвинут на 10 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true
+      },
+      {
         "id": "curve-to-chord",
         "label": "все кривые заменены хордами",
         "gate": 17,
@@ -243,6 +250,20 @@
         "detected": true
       },
       {
+        "id": "neckline-to-chord-partial",
+        "label": "горловина частично заменена хордой",
+        "gate": 17,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "all-bezier-to-line",
+        "label": "все Безье заменены на отрезки",
+        "gate": 17,
+        "measured": true,
+        "detected": true
+      },
+      {
         "id": "sleeve-cap-shortened",
         "label": "окат укорочен на 20 мм",
         "gate": 2,
@@ -252,6 +273,34 @@
       {
         "id": "armhole-lengthened",
         "label": "пройма удлинена на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "sleeve-cap-shortened-10mm",
+        "label": "окат укорочен на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "sleeve-cap-shortened-30mm",
+        "label": "окат укорочен на 30 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-lengthened-10mm",
+        "label": "пройма удлинена на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-lengthened-30mm",
+        "label": "пройма удлинена на 30 мм",
         "gate": 2,
         "measured": true,
         "detected": true
@@ -278,6 +327,27 @@
         "detected": false
       },
       {
+        "id": "trousers-inseam-shortened-5mm",
+        "label": "шаговый шов переда укорочен на 5 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-side-shortened-5mm",
+        "label": "боковой шов переда укорочен на 5 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-crotch-shortened-5mm",
+        "label": "кройный шов переда укорочен на 5 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
         "id": "dart-shift-5mm",
         "label": "вытачка сдвинута на 5 мм",
         "gate": null,
@@ -287,6 +357,34 @@
       {
         "id": "dart-leg-moved",
         "label": "нога вытачки сдвинута",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-shift-3mm",
+        "label": "вытачка сдвинута на 3 мм",
+        "gate": null,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "dart-shift-8mm",
+        "label": "вытачка сдвинута на 8 мм",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-leg-moved-3mm",
+        "label": "нога вытачки сдвинута на 3 мм",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-leg-moved-8mm",
+        "label": "нога вытачки сдвинута на 8 мм",
         "gate": null,
         "measured": true,
         "detected": true
@@ -330,6 +428,188 @@
         "measured": false,
         "detected": false,
         "note": "гейт 29 (топология дельты) требует графа швов — его нет (Б.2)"
+      },
+      {
+        "id": "sleeve-cap-shortened-5mm",
+        "label": "окат укорочен на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "sleeve-cap-shortened-15mm",
+        "label": "окат укорочен на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "sleeve-cap-lengthened-5mm",
+        "label": "окат удлинён на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "sleeve-cap-lengthened-15mm",
+        "label": "окат удлинён на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-lengthened-5mm",
+        "label": "пройма удлинена на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-lengthened-15mm",
+        "label": "пройма удлинена на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "armhole-shortened-5mm",
+        "label": "пройма укорочена на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "armhole-shortened-15mm",
+        "label": "пройма укорочена на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "trousers-inseam-shortened-15mm",
+        "label": "шаговый шов переда укорочен на 15 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-side-shortened-15mm",
+        "label": "боковой шов переда укорочен на 15 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-crotch-shortened-15mm",
+        "label": "кройный шов переда укорочен на 15 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-inseam-lengthened-5mm",
+        "label": "шаговый шов переда удлинён на 5 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-side-lengthened-5mm",
+        "label": "боковой шов переда удлинён на 5 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "trousers-crotch-lengthened-5mm",
+        "label": "кройный шов переда удлинён на 5 мм",
+        "gate": 3,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "contour-endpoint-moved-15mm",
+        "label": "конец контура сдвинут на 15 мм",
+        "gate": 6,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "contour-segment-removed-middle",
+        "label": "из середины контура удалён кусок",
+        "gate": 6,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "neckline-bezier-to-arc",
+        "label": "горловина Безье заменена на дугу",
+        "gate": 17,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "armhole-bezier-to-arc",
+        "label": "пройма Безье заменена на дугу",
+        "gate": 17,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "sleeve-cap-bezier-to-arc",
+        "label": "окат Безье заменён на дугу",
+        "gate": 17,
+        "measured": true,
+        "detected": false
+      },
+      {
+        "id": "dart-shift-10mm",
+        "label": "вытачка сдвинута на 10 мм",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-shift-15mm",
+        "label": "вытачка сдвинута на 15 мм",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-leg-moved-10mm",
+        "label": "нога вытачки сдвинута на 10 мм",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-leg-moved-15mm",
+        "label": "нога вытачки сдвинута на 15 мм",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-both-legs-shifted",
+        "label": "обе ноги вытачки сдвинуты",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-angle-changed",
+        "label": "угол вытачки изменён",
+        "gate": null,
+        "measured": true,
+        "detected": true
+      },
+      {
+        "id": "dart-length-changed",
+        "label": "длина вытачки изменена",
+        "gate": null,
+        "measured": true,
+        "detected": true
       }
     ],
     "blindSpots": [
@@ -345,37 +625,51 @@
       "trousers-inseam-shortened",
       "trousers-side-shortened",
       "trousers-crotch-shortened",
-      "dart-shift-5mm"
+      "trousers-inseam-shortened-5mm",
+      "trousers-side-shortened-5mm",
+      "trousers-crotch-shortened-5mm",
+      "dart-shift-5mm",
+      "dart-shift-3mm",
+      "sleeve-cap-shortened-5mm",
+      "sleeve-cap-lengthened-5mm",
+      "armhole-shortened-5mm",
+      "trousers-inseam-shortened-15mm",
+      "trousers-side-shortened-15mm",
+      "trousers-crotch-shortened-15mm",
+      "trousers-inseam-lengthened-5mm",
+      "trousers-side-lengthened-5mm",
+      "trousers-crotch-lengthened-5mm",
+      "neckline-bezier-to-arc",
+      "armhole-bezier-to-arc",
+      "sleeve-cap-bezier-to-arc"
     ],
     "limitations": "Выборка пока мала: норматив §8.6 требует n ≥ 139 инъекций на класс, столько ещё не набралось, поэтому все значения — provisional, и решение об уровне гейта по такой выборке не принимается. Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона."
   },
   "gates": {
     "1": {
-      "dr": 0.23333333333333334,
-      "fpr": 0.2,
-      "n": 60,
+      "dr": 0.2153846153846154,
+      "fpr": 0.13333333333333333,
+      "n": 65,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 60 < 139: решение об уровне гейта не принимается"
+      "note": "выборка 65 < 139: решение об уровне гейта не принимается"
     },
     "2": {
-      "dr": 0.06666666666666667,
+      "dr": 0.05238095238095238,
       "fpr": 0,
-      "n": 30,
-      "level": "error",
-      "status": "provisional",
-      "demoted": false,
-      "note": "выборка 30 < 139: решение об уровне гейта не принимается"
+      "n": 210,
+      "level": "metric",
+      "status": "measured",
+      "demoted": true
     },
     "3": {
       "dr": 0,
       "fpr": 0.06666666666666667,
-      "n": 42,
-      "level": "error",
-      "status": "provisional",
-      "demoted": false,
-      "note": "выборка 42 < 139: решение об уровне гейта не принимается"
+      "n": 168,
+      "level": "metric",
+      "status": "measured",
+      "demoted": true
     },
     "4": {
       "dr": null,
@@ -396,13 +690,13 @@
       "note": "выборка 60 < 139: решение об уровне гейта не принимается"
     },
     "6": {
-      "dr": 0.9333333333333333,
+      "dr": 0.9,
       "fpr": 0,
-      "n": 45,
+      "n": 90,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 45 < 139: решение об уровне гейта не принимается"
+      "note": "выборка 90 < 139: решение об уровне гейта не принимается"
     },
     "7": {
       "dr": null,
@@ -495,13 +789,13 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "17": {
-      "dr": 0.17777777777777778,
+      "dr": 0.11666666666666667,
       "fpr": 0,
-      "n": 45,
+      "n": 120,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "note": "выборка 45 < 139: решение об уровне гейта не принимается"
+      "note": "выборка 120 < 139: решение об уровне гейта не принимается"
     },
     "18": {
       "dr": 0,

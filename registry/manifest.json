@@ -1,11 +1,11 @@
 {
-  "docVersion": "5.1",
+  "docVersion": "6.0",
   "kernelVersion": "kernel-v0",
   "grammarVersion": "0.1.0",
   "measureMapVersion": "0.1.0",
-  "budgetsVersion": "1.3.0",
+  "budgetsVersion": "1.6.0",
   "describesBranch": "main",
-  "updatedAt": "2026-12-05",
+  "updatedAt": "2026-12-12",
   "note": "Машиночитаемая истина репозитория (§13.1). Промт описывает только main (§1.2): каждый путь помечен exists или planned. Правка — только через docs/solutions/ с новой версией.",
   "dataVersions": {
     "envelope": {
@@ -24,7 +24,7 @@
       "version": "1.0.0",
       "status": "provisional",
       "source": "registry/ease-tables/cap-ease.json",
-      "note": "Нормы посадки оката перенесены из кода (A7). Проценты 5–8% / 0–3% — planned (гейт 30)."
+      "note": "Абсолютные нормы посадки оката (32–50 мм для ткани, 29–50 мм для жёсткой ткани) взяты из Pivnick 1949, гл. X, печатная стр. 115: источник назван, но это не наше измерение — поэтому статус provisional, а не measured. Проценты 5–8 % / 0–3 % — planned (гейт 30). Проверка гейта 2 на этих нормах даёт DR 0.05 — то есть норма есть, а гейт не работает; см. registry/gate-efficacy.json."
     },
     "fabricTables": {
       "version": "none",
@@ -62,7 +62,9 @@
     "operations-budget-three-deploys",
     "no-numeric-norms-in-qc",
     "no-second-ir",
-    "corpus-is-synthetic-prior"
+    "corpus-is-synthetic-prior",
+    "no-defect-without-failing-test",
+    "prod-is-main"
   ],
   "gates": [
     {
@@ -476,9 +478,18 @@
     }
   ],
   "paths": {
-    "docs/architecture/ARCHITECTURE_PROMPT.md": { "status": "exists", "note": "Конституция V5.1." },
-    "docs/solutions/": { "status": "exists", "note": "Протокол решений; на main последний — 59." },
-    "registry/": { "status": "exists", "note": "Реестры норм." },
+    "docs/architecture/ARCHITECTURE_PROMPT.md": {
+      "status": "exists",
+      "note": "Конституция V6.0."
+    },
+    "docs/solutions/": {
+      "status": "exists",
+      "note": "Протокол решений; последнее решение — 81."
+    },
+    "registry/": {
+      "status": "exists",
+      "note": "Реестры норм."
+    },
     "packages/core/src/pattern/program.ts": {
       "status": "exists",
       "note": "Program IR V5 — extend, не переписывать (§1.5)."
@@ -495,7 +506,10 @@
       "status": "exists",
       "note": "Форма мерок — keep."
     },
-    "packages/core/src/pattern/methodology.ts": { "status": "exists", "note": "Методика — keep." },
+    "packages/core/src/pattern/methodology.ts": {
+      "status": "exists",
+      "note": "Методика — keep."
+    },
     "packages/pattern/src/archetypes/": {
       "status": "exists",
       "note": "Каталог архетипов и компилятор — extend (§1.5)."

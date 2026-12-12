@@ -1,7 +1,7 @@
 {
   "generator": "packages/pattern/scripts/capability-probe.ts",
   "generatorStatus": "measured",
-  "probedAt": "2026-12-08",
+  "probedAt": "2026-12-10",
   "status": "probed",
   "version": "1.0.0",
   "suppliers": {
@@ -205,8 +205,8 @@
         "hasGrainline": true,
         "hasNotches": true,
         "foldParts": [
-          "brian.back",
-          "brian.front"
+          "bent.back",
+          "bent.front"
         ],
         "envelopeStatus": "none"
       },

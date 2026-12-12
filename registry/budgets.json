@@ -1,6 +1,6 @@
 {
-  "version": "1.3.0",
-  "updatedAt": "2026-12-09",
+  "version": "1.6.0",
+  "updatedAt": "2026-12-12",
   "note": "Единственный источник допусков и норм (§13.1). Числовые литералы допусков в коде qc/** запрещены (инвариант 27, A7): код читает норму отсюда и знает её {table, version, row}. Правка — только через docs/solutions/ с новой версией.",
   "norms": {
     "pairedSeams": {
@@ -174,6 +174,36 @@
       "sourceSystem": "Решение 68; конституция V5.1 §5.1 (пять оговорок гейта 18)",
       "derived": "Насколько митер может не дойти до границы припуска, и какой поворот вогнутой вершины считается настоящим углом, а не сгибом построенной цепочки."
     },
+    "allowanceViable": {
+      "table": "allowance-viable",
+      "version": "1.0.0",
+      "row": "tolerances",
+      "value": {
+        "areaToleranceFraction": 0.01,
+        "areaToleranceMm2": 10,
+        "featureProbeFractions": [
+          0.5,
+          0.7,
+          0.85
+        ],
+        "apexEpsilonMm": 1e-6
+      },
+      "unit": "доля, мм², доля глубины вытачки, мм",
+      "sourceSystem": "Собственный расчёт по заведомо хорошим деталям нашей базы (прогон gate-efficacy, 12.12.2026); конституция V5.1 §8.1, гейт 18",
+      "derived": "Допуск, на который напечатанная полоса припуска расходится с полосой заявленной ширины. Измерено на 50 деталях нашей базы: расхождение не превышает 41 мм² и 0,22 % площади полосы, поэтому порог взят 1 % и 10 мм² — с запасом вчетверо. Точки проверки вытачки берутся на 50–85 % её глубины: у вершины вытачки припуск касается её всегда, а у линии талии надёжность проверки «внутри припуска или нет» падает."
+    },
+    "allowanceNeck": {
+      "table": "allowance-neck",
+      "version": "1.0.0",
+      "row": "measurement",
+      "value": {
+        "minSeparationSamples": 8,
+        "pointEpsilonMm": 0.000001
+      },
+      "unit": "отсчёты контура, мм",
+      "sourceSystem": "Конституция V6.0 §8.6, гейт 18",
+      "derived": "Как мерится самое узкое место детали, где с обеих сторон есть припуск. Два соседних отсчёта контура — это одна и та же точка, а не два места: места разносят не меньше чем на 8 отсчётов (при 120 отсчётах на деталь это примерно 15 % периметра, то есть заведомо разные места). Точка отождествляется с вершиной вытачки по координатам с точностью 1e-6 мм: это ошибка округления при расчётах, а не геометрическое расстояние."
+    },
     "neckCutAngle": {
       "table": "neck-cut-angle",
       "version": "1.0.0",
@@ -209,7 +239,7 @@
     },
     "mutationCatalog": {
       "table": "gate-efficacy-mutations",
-      "version": "1.2.0",
+      "version": "1.3.0",
       "row": "params",
       "value": {
         "notchShiftMm": 5,
@@ -226,11 +256,88 @@
         "wearableScaleFactor": 0.4,
         "degenerateSegmentMm": 0.005,
         "sleeveCapShortenMm": 20,
-        "contourShiftMm": 5
+        "contourShiftMm": 5,
+        "seamShiftMm": [
+          3,
+          5,
+          8,
+          12,
+          20
+        ],
+        "grainAngleDeg": [
+          2,
+          5,
+          10,
+          45,
+          90
+        ],
+        "grainShiftMmSeries": [
+          5,
+          10,
+          20,
+          30
+        ],
+        "contourShiftMmSeries": [
+          1,
+          2,
+          3,
+          10,
+          20,
+          25
+        ],
+        "sleeveCapShiftMmSeries": [
+          5,
+          10,
+          15,
+          20,
+          25,
+          30
+        ],
+        "armholeShiftMmSeries": [
+          5,
+          10,
+          15,
+          20,
+          25,
+          30
+        ],
+        "trouserShiftMmSeries": [
+          5,
+          10,
+          15,
+          20,
+          25
+        ],
+        "allowanceOverFitStepMm": [
+          1,
+          5,
+          10,
+          15,
+          20,
+          25,
+          30,
+          40
+        ],
+        "dartAllowanceMmSeries": [
+          8,
+          15,
+          30
+        ],
+        "allowanceInwardMm": 10,
+        "curveEdges": [
+          "neck-front",
+          "neck-back",
+          "collar-neck",
+          "armhole-front",
+          "armhole-back",
+          "sleeveCap",
+          "crotch-front",
+          "crotch-back"
+        ]
       },
       "unit": "mm, deg, ratio",
       "sourceSystem": "Конституция V5.1 §8.6, каталог мутаций",
-      "derived": "Параметры дефектов, которые подкладываются под заведомо хорошие выкройки. Величины из прозы: сдвиг надсечки 5 мм, поворот долевой 30°, укорочение шва 3 мм, удвоение припуска, масштаб ×1,02. Остальные — величины прогона: в прозе они не названы. Масштаб ×1,05 и длина вырожденного ребра 0,005 мм: ребро короче допуска незамкнутости (0,01 мм) для контролёра означает повторённую точку контура. Удлинение ребра на 10 мм, сдвиг долевой на 15 мм, припуск ×5 и припуск по ребру 60 мм, укорочение оката на 20 мм и сдвиг конца контура на 5 мм подобраны так, чтобы дефект выходил за допуск проверки, иначе мутация ничего не ломает и измерять нечего."
+      "derived": "Параметры дефектов, которые подкладываются под заведомо хорошие выкройки. Величины из прозы: сдвиг надсечки 5 мм, поворот долевой 30°, укорочение шва 3 мм, удвоение припуска, масштаб ×1,02. Остальные — величины прогона: в прозе они не названы. Масштаб ×1,05 и длина вырожденного ребра 0,005 мм: ребро короче допуска незамкнутости (0,01 мм) для контролёра означает повторённую точку контура. Удлинение ребра на 10 мм, сдвиг долевой на 15 мм, припуск ×5 и припуск по ребру 60 мм, укорочение оката на 20 мм и сдвиг конца контура на 5 мм подобраны так, чтобы дефект выходил за допуск проверки, иначе мутация ничего не ломает и измерять нечего. Ряды величин (seamShiftMm, grainAngleDeg, contourShiftMmSeries и прочие) — параметризация одной поломки: величина отклонения меняется, класс дефекта остаётся один. Припуск «шире, чем помещается в деталь» (allowanceOverFitStepMm) задаётся шагом над тем припуском, который ещё держится: величина подбирается под каждую деталь, потому что у разных деталей разный запас."
     },
     "measureMapChest": {
       "table": "measure-map",
@@ -308,6 +415,15 @@
       "sourceSystem": "Конституция V5.1 §5.1; стандартный припуск для макета и прогона пробников",
       "derived": "Стандартный припуск на швы 10 мм используется по умолчанию для всех дизайнов в прогонах. Припуск может уменьшаться автоматически если не помещается в деталь (ALLOWANCE_TOO_WIDE)."
     },
+    "dartLegMultiplier": {
+      "table": "dart-legs",
+      "version": "1.0.0",
+      "row": "multiplier",
+      "value": 1.2,
+      "unit": "ratio",
+      "sourceSystem": "Конституция V5.1 §5.1, гейт 18; дефект A7",
+      "derived": "Множитель второй ноги вытачки при мутации для проверки геометрии вытачек (efficacy.ts:1396). Значение 1.2 выбрано чтобы вытачка стала заметно асимметричной и контролёр её поймал."
+    },
     "secondOpinionDiff": {
       "table": "second-opinion-diff",
       "version": "1.0.0",
@@ -319,6 +435,15 @@
       "unit": "mm",
       "sourceSystem": "Собственный расчёт по расхождению на тренировочных парах «наша геометрия против OpenSloper»; источник — измеренная разница, а не книга",
       "derived": "Пороги расхождения против второго мнения: до 2 мм расхождение считается совпадением, до 5 мм — заметным, дальше — расхождением. Значения заданы здесь, а не в коде (инвариант 24)."
+    },
+    "visualReview": {
+      "table": "visual-review",
+      "version": "1.0.0",
+      "row": "paddingPx",
+      "value": 40,
+      "unit": "px",
+      "sourceSystem": "Визуальный ревью (VLM): отступ от края детали до границы SVG для подписи",
+      "derived": "Отступ 40 px при масштабе 2.5 px/mm даёт 16 мм запаса для подписи детали. Значение задано здесь, а не в скрипте (инвариант no-norm-literals)."
     }
   },
   "tables": {
@@ -326,28 +451,41 @@
       "table": "cap-ease",
       "version": "1.0.0",
       "source": "registry/ease-tables/cap-ease.json",
-      "rows": ["woven", "knit", "rigid"]
+      "rows": [
+        "woven",
+        "knit",
+        "rigid"
+      ]
     },
     "measureMap": {
       "table": "measure-map",
       "version": "1.0.0",
       "source": "packages/core/src/supplier/measure-map.ts",
-      "rows": ["chest", "waistToArmpit", "inseam", "crotchDepth", "waistToKnee", "hpsToWaistBack"],
+      "rows": [
+        "chest",
+        "waistToArmpit",
+        "inseam",
+        "crotchDepth",
+        "waistToKnee",
+        "hpsToWaistBack"
+      ],
       "note": "Допуски потери точности при переводе наших мерок в словарь FreeSewing. Код ссылается на строки, числа живут здесь (§17.4)."
     }
   },
   "settings": {
     "docTokens": {
-      "files": ["docs/architecture/ARCHITECTURE_PROMPT.md", "docs/solutions/00-index.md"],
+      "files": [
+        "docs/architecture/ARCHITECTURE_PROMPT.md"
+      ],
       "tokenizer": "cl100k_base",
       "countsTables": false,
       "maxPerSection": 3284,
-      "maxTotal": 38018,
+      "maxTotal": 38353,
       "baseline": {
-        "total": 38018,
+        "total": 38353,
         "perSection": {
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §0. Целевая функция": 1799,
-          "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 1641,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §1. Диагноз: почему V4 не сработала": 2873,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §2. Целевая архитектура: три поставщика, один контракт, свой слой сверху": 1784,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §3. Истина формы: близость к корпусу, а не происхождение кода": 1551,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §4. Поставщики: грабли, сторожи, measured capabilities": 1993,
@@ -355,14 +493,14 @@
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §6. Внешняя правда: критик, корпус, опровержения": 1682,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §7. LLM-слой: программа, не миллиметры": 1351,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §8. Каталог гейтов, тестов-сторожей и внешних проверок": 2569,
-          "docs/architecture/ARCHITECTURE_PROMPT.md ## §9. Продуктовые поверхности: убить «пользователь видит мусор»": 1310,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §9. Продуктовые поверхности: убить «пользователь видит мусор»": 1456,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §10. Бэкенд: полная спецификация рантайма": 2779,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §11. Лицензии и приватность": 799,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §12. Метрики, честные статусы, экономика": 464,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §13. Реестры — машиночитаемая истина (V5 против прозы V4)": 745,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §14. Костыли: реестр вместо болота": 450,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение А. Схемы реестров (начальные значения — итерация 0)": 521,
-          "docs/architecture/ARCHITECTURE_PROMPT.md ## §15. Инварианты и стоп-лист": 2215,
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## §15. Инварианты и стоп-лист": 2485,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §16. План работ: новая стадия": 3215,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §17. Требования к исполнителю": 448,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## §18. Акты проверки (05.12.2026)": 178,
@@ -371,15 +509,10 @@
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Б. Контракты ядра (инлайн из V4.2 — нормативные до миграции)": 1465,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение В. Дефекты живого кода (аудит 05.12.2026, `exists`)": 63,
           "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Г. Физика печати (C1–C3)": 491,
-          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Е. Домен ткани и кроя (F — не моделируется ни одним поставщиком)": 560,
-          "docs/solutions/00-index.md ## Состояние": 384,
-          "docs/solutions/00-index.md ## Допущения об именах (проверены)": 176,
-          "docs/solutions/00-index.md ## Подключение ядра": 266,
-          "docs/solutions/00-index.md ## Переменные окружения (`.env.example`)": 127,
-          "docs/solutions/00-index.md ## Проверка": 537
+          "docs/architecture/ARCHITECTURE_PROMPT.md ## Приложение Е. Домен ткани и кроя (F — не моделируется ни одним поставщиком)": 560
         }
       },
-      "note": "Baseline переизмерен 09.12.2026 (cl100k_base, без таблиц): 38018 токенов по двум файлам из «files». Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. Рост на 71 токен — решение 76: индекс назвал шестой пробник и настоящий счёт тестов (1942 вместо 1830). «Раздел» = блок «## »."
+      "note": "Baseline переизмерен 12.12.2026 (cl100k_base, без таблиц): 38353 токенов по одному файлу docs/architecture/ARCHITECTURE_PROMPT.md. Файл docs/solutions/00-index.md исключён — это append-only журнал, он не может убывать, его токены не считаются в бюджете прозы. Лимит равен baseline — храповик вниз: проза может только сокращаться, поднять лимит можно новой версией бюджета через docs/solutions/. Рост на 872 токена — решение 81: акт сверки 12.12 в §1 (+1232), инварианты 30–31 в §15 (+270), честные статусы в §9 (+146); §5 не вырос. «Раздел» = блок «## »."
     },
     "gateEfficacy": {
       "drMin": 0.9,
@@ -403,19 +536,170 @@
     },
     "abTest": {
       "minEvaluators": 20,
-      "pairsPerClass": [3, 5],
+      "pairsPerClass": [
+        3,
+        5
+      ],
       "alpha": 0.05,
       "power": 0.8,
       "clusterIcc": 0.2,
-      "fixedCoverageLevels": [30, 50, 70],
+      "fixedCoverageLevels": [
+        30,
+        50,
+        70
+      ],
       "primaryMetric": "preference",
       "note": "§8.4: основная метрика — парный forced-choice (McNemar); indistinguishability — вспомогательная, релизных решений по ней при малых n нет."
     },
     "metrics": {
       "garbageRateMax": 0.1,
       "indistinguishabilityTarget": 0.5,
-      "coverageLevels": [30, 50, 70],
+      "coverageLevels": [
+        30,
+        50,
+        70
+      ],
       "note": "§12.1: qualityWeightedCoverage = coverage × (1 − garbageRate) — единица сравнения версий; отчёты при фиксированном coverage."
     }
+  },
+  "dart-stitch-backoff": {
+    "table": "dart-stitch",
+    "version": "1.0.0",
+    "row": "backoffMm",
+    "value": 12,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Равнение кончика стачки за 10–15 мм до вершины (R3). Значение 12 мм выбрано как середина диапазона 10–15 мм."
+  },
+  "bust-apex-backoff": {
+    "table": "dart-bust",
+    "version": "1.0.0",
+    "row": "backoffMm",
+    "value": 25,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Отступ вершины нагрудной вытачки от ЦГ 20–30 мм (R3). Значение 25 мм выбрано как середина диапазона 20–30 мм."
+  },
+  "waist-dart-hip-clearance": {
+    "table": "dart-waist",
+    "version": "1.0.0",
+    "row": "hipClearanceMm",
+    "value": 35,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Талиевые вытачки не доходят до линии бёдер 30–40 мм (R3). Значение 35 мм выбрано как середина диапазона 30–40 мм."
+  },
+  "shoulder-ease-back": {
+    "table": "ease-back",
+    "version": "1.0.0",
+    "row": "shoulderMm",
+    "value": 6,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено; для трикотажа — 0 (cap-ease.json)",
+    "status": "provisional",
+    "derived": "Посадка плечевого шова спинки 5–7 мм (R7). Значение 6 мм выбрано как середина диапазона 5–7 мм; для трикотажа 0 — см. registry/ease-tables/cap-ease.json (knit)."
+  },
+  "collar-upper-ease": {
+    "table": "ease-collar",
+    "version": "1.0.0",
+    "row": "upperMm",
+    "value": 4,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Посадка верхнего воротника по отлёту 3–5 мм (R7). Значение 4 мм выбрано как середина диапазона 3–5 мм."
+  },
+  "buttonhole-extra": {
+    "table": "buttonhole",
+    "version": "1.0.0",
+    "row": "extraMm",
+    "value": 3,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Длина петли = Ø пуговицы + толщина + 2–3 мм (R8). Значение 3 мм выбрано как верхняя граница диапазона 2–3 мм с запасом."
+  },
+  "hem-allowance": {
+    "table": "allowance-hem",
+    "version": "1.0.0",
+    "row": "minExtraMm",
+    "value": 40,
+    "unit": "mm",
+    "sourceSystem": "Pivnick 1949, гл. IV, печатная стр. 32; «бёдра плюс 6 дюймов» → 6×25,4 = 152,4 мм, округление до 152 мм; minExtra = 40 мм (R7 hem-min).",
+    "status": "provisional",
+    "derived": "Минимальный запас подола для юбки/брюк: бёдра + 152 мм (Pivnick). Значение 40 мм — минимальный припуск на низ; точный припуск считается при построении."
+  },
+  "sleeve-hem-allowance": {
+    "table": "allowance-sleeve-hem",
+    "version": "1.0.0",
+    "row": "minMm",
+    "value": 30,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Припуск на низ рукава 30–40 мм (R7). Значение 30 мм — минимум для тканей средней плотности."
+  },
+  "faced-edge-allowance": {
+    "table": "allowance-faced",
+    "version": "1.0.0",
+    "row": "miterMm",
+    "value": 7,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Припуск на лицевые края (врезки, горловина, пройма под обтачку) 7 мм (R7)."
+  },
+  "notch-depth": {
+    "table": "notch-geometry",
+    "version": "1.0.0",
+    "row": "depthMm",
+    "value": 5,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Глубина надсечки ≤ SA−2 (R4). При SA=10 мм — глубина 5 мм; при SA=7 — 3 мм. Инвариант R4: depth ≤ SA−2."
+  },
+  "label-height": {
+    "table": "label-geometry",
+    "version": "1.0.0",
+    "row": "heightMm",
+    "value": 10,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; не сверено",
+    "status": "provisional",
+    "derived": "Высота текста на детали 8–12 мм (R9). Значение 10 мм — середина диапазона 8–12 мм."
+  },
+  "lining-pleat-cb": {
+    "table": "lining",
+    "version": "1.0.0",
+    "row": "pleatCbMm",
+    "value": 20,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; решение 64 (таблицы подкладки/подкладки/кармана); не сверено",
+    "status": "provisional",
+    "derived": "Складка подкладки по центру спинки 15–20 мм (R6). Значение 20 мм — верхняя граница диапазона 15–20 мм."
+  },
+  "lining-hem-shorter": {
+    "table": "lining",
+    "version": "1.0.0",
+    "row": "hemShorterMm",
+    "value": 15,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; решение 64 (таблицы подкладки/подкладки/кармана); не сверено",
+    "status": "provisional",
+    "derived": "Низа подкладки короче основы на 15–20 мм (R6). Значение 15 мм — нижняя граница диапазона 15–20 мм."
+  },
+  "interlining-inset": {
+    "table": "interlining",
+    "version": "1.0.0",
+    "row": "insetMm",
+    "value": 2,
+    "unit": "mm",
+    "sourceSystem": "Портновская практика; решение 64 (таблицы подкладки/подкладки/кармана); не сверено",
+    "status": "provisional",
+    "derived": "Дублерин меньше нетто на 2–3 мм (R6). Значение 2 мм — нижняя граница диапазона 2–3 мм."
   }
 }
