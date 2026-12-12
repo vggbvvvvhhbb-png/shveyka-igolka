@@ -59,6 +59,24 @@ async function collarStand(): Promise<PatternPiece> {
   return piece;
 }
 
+/**
+ * Подборт переда жакета FreeSewing — узкая полоса из реального комплекта.
+ */
+async function frontFacing(): Promise<PatternPiece> {
+  const adapter = await createFreesewingAdapter();
+  const program = {
+    supplierId: "freesewing",
+    templateId: "jaeger",
+    options: {},
+    seamAllowanceMm: 10,
+  };
+  const mapped = adapter.mapMeasurements(REFERENCE_BODY, program);
+  const bundle = adapter.compile(program, mapped);
+  const piece = bundle.pieces.find((item) => item.name === "Подборт переда");
+  if (!piece) throw new Error("Подборт переда не собрался — тест не имеет смысла");
+  return piece;
+}
+
 describe("вменяемый припуск", () => {
   it("лесенка идёт от запрошенного вниз до предела", () => {
     expect(allowanceLadder(10)).toEqual([10, 9, 8, 7, 6, 5, 4, MIN_FITTING_ALLOWANCE_MM]);
@@ -76,19 +94,32 @@ describe("вменяемый припуск", () => {
   });
 
   it("на узкой детали припуск уменьшается до помещающегося", async () => {
-    // Замеренный случай: стойка воротника жакета FreeSewing при припуске
-    // 10 мм не вмещает его (линия припуска пересекает сама себя), при 6 мм
-    // — вмещает (измерено 05.12.2026, решение 73).
-    const piece = await collarStand();
+    // Замеренный случай: подборт переда жакета FreeSewing — узкая полоса.
+    // При 10 мм линия припуска смыкается сама с собой, при 8 мм — чисто
+    // (измерено 12.12.2026, решение 82).
+    const piece = await frontFacing();
     expect(allowanceFits(piece, 10)).toBe(false);
     const fitted = fitAllowance(piece, 10);
     expect(fitted.reduced).toBe(true);
-    expect(fitted.mm).toBe(6);
+    expect(fitted.mm).toBe(8);
     expect(allowanceFits(piece, fitted.mm)).toBe(true);
-    expect(fitted.piece.seamAllowance.mm).toBe(6);
+    expect(fitted.piece.seamAllowance.mm).toBe(8);
   });
 
-  it("если ни один припуск не помещается, запрошенный остаётся", () => {
+  it("если ни один припуск не помещается, запрошенный остаётся", async () => {
+    // Стойка воротника жакета FreeSewing: острый кончик замыкает полосу
+    // припуска, и линия смыкается сама с собой при любой ширине от 3 до
+    // 10 мм. Молча уменьшать припуск до нуля нельзя — это другая выкройка,
+    // решение принимает контролёр (измерено 12.12.2026, решение 82).
+    const piece = await collarStand();
+    expect(allowanceFits(piece, 10)).toBe(false);
+    const fitted = fitAllowance(piece, 10);
+    expect(fitted.reduced).toBe(false);
+    expect(fitted.mm).toBe(10);
+    expect(fitted.piece.seamAllowance.mm).toBe(10);
+  });
+
+  it("на совсем узкой детали припуск не вменяется", () => {
     const piece = rectangle(4);
     const fitted = fitAllowance(piece, 10);
     expect(fitted.reduced).toBe(false);
