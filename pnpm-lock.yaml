@@ -143,9 +143,6 @@ importers:
       prettier:
         specifier: ^3.0.0
         version: 3.8.3
-      sharp:
-        specifier: ^0.35.6
-        version: 0.35.6(@types/node@20.19.39)
       tsx:
         specifier: ^4.23.15
         version: 4.23.15
@@ -425,6 +422,9 @@ importers:
       '@shveyka/core':
         specifier: workspace:*
         version: link:../core
+      clipper2-ts:
+        specifier: ^3.0.0
+        version: 3.0.0
       pdf-lib:
         specifier: 'catalog:'
         version: 1.17.1
@@ -2414,6 +2414,10 @@ packages:
 
   client-only@0.0.1:
     resolution: {integrity: sha512-IV3Ou0jSMzZrd3pZ48nLkT9DA7Ag1pnPzaiQhpW7c3RbcqqzvzzVu+L8gfqMp/8IM2MQtSiqaCxrrcfu8I8rMA==}
+
+  clipper2-ts@3.0.0:
+    resolution: {integrity: sha512-fpWBZ+rP3Hv7B1IfqoNZ2XI1Nc3yxbpAsd+mp+mlo7MQoj1hN83YInLSgy7JxHmUZNtn+QGehvPP9HZEZ+doKA==}
+    engines: {node: '>=14.0.0'}
 
   cliui@6.0.0:
     resolution: {integrity: sha512-t6wbgtoCXvAzst7QgXxJYqPt0usEfbgQdftEPbLL/cvv6HPE5VgvqCuAIDR0NgU52ds6rFwqrgakNLrHEjCbrQ==}
@@ -5259,6 +5263,8 @@ snapshots:
     optional: true
 
   client-only@0.0.1: {}
+
+  clipper2-ts@3.0.0: {}
 
   cliui@6.0.0:
     dependencies:

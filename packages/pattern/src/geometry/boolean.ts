@@ -1,875 +1,184 @@
 /**
  * Булева стадия припуска: объединение отложенного пути с самим собой.
  *
- * ## Зачем
+ * ## Что делает
  *
- * Припуск детали — это не «полоска вокруг детали», а **внешняя граница
- * объединения** полосы с деталью (Minkowski sum). Полоски с двух сторон узкого
- * угла (вырез горловины, острый угол в талии) накладываются друг на друга, и
- * линия припуска «складывается» сама на себя. Настоящий припуск — внешняя
- * граница объединения: лишняя петля отбрасывается, контур в точке пересечения
- * переходит с одного ребра на другое (V4.3 §3.1).
+ * Настоящий припуск — это **внешняя граница объединения** полосы с деталью
+ * (Minkowski sum). Полоски с двух сторон узкого угла (вырез горловины, острый
+ * угол в талии) накладываются друг на друга, и линия припуска «складывается»
+ * сама на себя. Настоящий припуск — внешняя граница объединения: лишняя
+ * петля отбрасывается, контур в точке пересечения переходит с одного ребра на
+ * другое.
  *
- * Раньше эта стадия искала **первое настоящее пересечение** отложенного пути и
- * отбрасывала меньшую из двух петель. Этого хватало, когда пересечение одно
- * (острый угол), и не хватало, когда полосы **накрываются** — то есть
- * пересекаются дважды либо идут встык коллинеарными рёбрами. Накрытие
- * коллинеарными рёбрами пересечением не считается: у них нет «настоящего
- * пересечения», есть общий участок.
+ * ## Почему Clipper2, а не своя арифметика
  *
- * ## Как сделано
+ * Стадия была написана вручную: разбиение пути на куски, число обхода,
+ * отсев, сшивка. Всё это quadrатично по числу кусков, а кусков стало много:
+ * после решения 80 кривые нарезаются по сагитте 0,01 мм, и полоса припуска
+ * детали жакета раздувается до двух-трёх тысяч сегментов. Объединение на
+ * такой длине шло десятки секунд на деталь, а жакет в продукте собирался
+ * семь-восемь минут.
  *
- * 1. **Разбиение.** Отложенный путь режется во всех точках, где он
- *    пересекает сам себя: и в настоящих пересечениях, и на концах коллинеарных
- *    накрытий. Получаются атомарные куски, внутри которых пересечений нет.
- * 2. **Отсев.** Кусок лежит на внешней границе объединения тогда и только
- *    тогда, когда с одной его стороны путь покрывает, а с другой — нет.
- *    Покрытие проверяется **числом обхода** (winding number) замкнутого пути:
- *    у внешней границы число обхода с внутренней стороны ненулевое, с внешней
- *    — нулевое. Важно: покрытым считается любое ненулевое число обхода, а не
- *    «число изменилось» — между двумя покрытыми сторонами границы нет.
- * 3. **Отбраковка остриёв.** Место, где путь прошёл участок дважды и сразу
- *    вернулся, убирается целиком: обе ветки совпадают, и граница идёт по этому
- *    участку один раз.
- * 4. **Сшивка.** Оставшиеся куски собираются в замкнутый контур: следующий
- *    кусок начинается в текущей точке. Кусок, оказавшийся дублем другой полосы
- *    (две полосы, накрывшие друг друга), отбрасывается: границу уже рисует
- *    другая полоса.
+ * Теперь булевы операции считает Clipper2 (`clipper2-ts` — порт эталонной
+ * библиотеки, BSL-1.0): алгоритм Вати работает за время, близкое к линейному,
+ * и на тех же двух тысячах точек отрабатывает за миллисекунды.
  *
- * Число обхода считается по **настоящей геометрии**: прямые — точно, дуги — по
- * пересечениям с горизонтальным лучом, а не по развёртке в ломаную. Развёртка
- * вносит погрешность до 0,003 мм, а проба «снаружи» сдвигается на доли
- * миллиметра, и на развёртке ответ получается неверным.
+ * ## Что остаётся нашим
+ *
+ * Clipper2 работает с многоугольниками, а припуск у нас — из прямых и дуг.
+ * Поэтому модуль делает три вещи:
+ *
+ * 1. **Полигонизация.** Дуги разворачиваются в ломаную с допуском стадии
+ *    polygonization (`registry/tolerance-budget.json`): 0,01 мм. Погрешность
+ *    этой стадии в бюджете геометрической цепочки уже учтена.
+ * 2. **Объединение.** Clipper2 считает внешнюю границу покрытой области.
+ * 3. **Возврат геометрии.** Рёбра границы, лежащие на исходном отложенном
+ *    пути, восстанавливают вид: дуга остаётся дугой, имя ребра — своим.
+ *
+ * ## Разрешение объединения
+ *
+ * Единица сетки припуска — 0,0001 мм. Две ветви отложенного пути могут
+ * пересечься на расстоянии в доли этой единицы: так выглядит микроскопический
+ * выкуп на остром углу (остриё воротника, кончик кармана). На целочисленной
+ * сетке Clipper2 такого пересечения не видит — путь остаётся «простым»,
+ * объединение возвращает его как был, и линия припуска потом пересекает сама
+ * себя. А пересечение припуска — запрет на выгрузку.
+ *
+ * Поэтому объединение считается на сетке в `UNION_RESOLUTION` раз мельче:
+ * единица сетки становится тысячей единиц, пересечение в доли единицы
+ * становится пересечением в десятки единиц, и Clipper2 находит его и строит
+ * внешнюю границу правильно. Обратно координаты округляются до единицы
+ * сетки: ошибка этого округления — 0,00005 мм, в сотни раз меньше допуска
+ * стадии объединения (0,005 мм).
  *
  * ## Границы модуля
  *
  * Модуль работает на целочисленной сетке (`grid.ts`): координаты — целые
  * единицы, пересечения считаются точно. Снаружи — миллиметры.
- *
- * Разность (Difference) в модуле не реализована: в коде нет места, где она
- * нужна, — припуск строится только как объединение. Механика (разбиение,
- * число обхода, отсев) общая, и разность добавляется на её же основе.
  */
+
+import { FillRule, union as clipperUnion, type Path64 } from "clipper2-ts";
 
 import {
   fromGridSegment,
   gridArcSweep,
-  gridCross,
-  gridIntersectLines,
+  gridSignedArea,
   toGridSegment,
   type GridPoint,
   type GridSegment,
 } from "./grid";
 import type { Segment } from "./path";
+import toleranceBudgetJson from "../../../../registry/tolerance-budget.json";
 
 /**
- * Допуск совпадения точек при сшивке: 4 единицы сетки (0,0004 мм).
+ * Допуск полигонизации из `registry/tolerance-budget.json` (стадия
+ * polygonization).
  *
- * Столкновение бывает у луча с дугой: точка пересечения округляется до сетки
- * и может лечь на пол-единицы в сторону от дуги. Такие расхождения — шум
- * округления, а не разрыв контура.
+ * Число берётся из реестра, а не пишется в коде: норма, которой потом не
+ * заметят, — не норма (конституция §13.1, инвариант 27).
  */
-const JOIN_TOLERANCE_UNITS = 4;
+const POLYGONIZATION_TOLERANCE_MM = toleranceBudgetJson.stages.polygonization;
 
 /**
- * Допуск «точка лежит на ребре»: 2 единицы сетки (0,0002 мм).
+ * Допуск «точка лежит на ребре», единицы сетки.
  *
- * Точка пересечения считается как округлённая рациональная дробь, и на
- * пол-единицы может отстоять от прямой.
+ * Точка пересечения считается Clipper2 в дробях и округляется до целого
+ * единицы, поэтому она может лечь на половину единицы в сторону от ребра.
+ * Такое расхождение — шум округления, а не разрыв контура.
  */
 const ON_SEGMENT_TOLERANCE = 2;
 
 /**
- * Отступ пробы от куска: 20 единиц сетки (0,002 мм).
+ * Шум границы объединения, единицы сетки.
  *
- * Проба — точка рядом с куском, по которой определяется, покрыта ли эта
- * сторона объединением. Отступ должен быть заметно больше шума округления
- * (пол-единицы сетки) и заметно меньше любой настоящей детали (миллиметры).
+ * Допуск стадии union из `registry/tolerance-budget.json` (0,005 мм). Всё, что
+ * мельче, — не геометрия, а шум округления: выкус отложенного пути в доли
+ * миллиметра. Такой выкус не должен попасть в линию припуска.
  */
-const PROBE_OFFSET_UNITS = 20;
-
-/** Прямая отложенного пути. */
-type LinePrimitive = { kind: "line"; a: GridPoint; b: GridPoint; name?: string };
-
-/** Дуга отложенного пути. */
-type ArcPrimitive = {
-  kind: "arc";
-  center: GridPoint;
-  r: number;
-  from: number;
-  to: number;
-  name?: string;
-};
-
-/** Примитив отложенного пути на сетке. */
-type Primitive = LinePrimitive | ArcPrimitive;
+const UNION_NOISE_UNITS = Math.round(toleranceBudgetJson.stages.union * 10_000);
 
 /**
- * Атомарный кусок отложенного пути: часть одного примитива, между
- * соседними точками пересечения.
+ * Разрешение объединения: во сколько раз мельче единицы сетки считаем.
+ *
+ * Смысл: пересечение отложенного пути может отстоять от ребра меньше чем на
+ * единицу сетки (0,0001 мм), и на сетке единицы оно не видно. Тысяча единиц
+ * на единицу сетки превращает такое пересечение в пересечение в десятки
+ * единиц — Clipper2 его находит, а внешняя граница получается правильной.
+ *
+ * Число выбрано с запасом: ошибка округления обратно на сетку припуска —
+ * половина единицы сетки (0,00005 мм), а допуск стадии объединения — 0,005 мм,
+ * то есть в сто раз больше.
  */
+const UNION_RESOLUTION = 1000;
+
+/** Полигонизированное ребро: кусок исходного ребра отложенного пути. */
+type PolyEdge = {
+  /** Начало куска. */
+  a: GridPoint;
+  /** Конец куска. */
+  b: GridPoint;
+  /** Индекс исходного ребра, из которого кусок вышел. */
+  source: number;
+};
+
+/** Кусок границы, восстановленный на исходном ребре. */
 type Piece = {
-  /** Примитив-источник. */
-  source: Primitive;
-  /** Номер примитива-источника: по нему куски собираются обратно. */
-  sourceIndex: number;
-  /** Начало куска в параметре примитива (0..1). */
+  /** Индекс исходного ребра. */
+  source: number;
+  /** Параметр начала куска на исходном ребре. */
   t0: number;
-  /** Конец куска в параметре примитива (0..1). */
+  /** Параметр конца куска на исходном ребре. */
   t1: number;
-  /** Начальная точка куска. */
-  from: GridPoint;
-  /** Конечная точка куска. */
-  to: GridPoint;
-  /** Имя ребра-источника: имя нужно для припуска по разным рёбрам. */
-  name?: string;
-  /** Обход куска: true — как в примитиве, false — наоборот. */
-  forward: boolean;
-  /** Порядковый номер куска: для сшивки и отбраковки дублей. */
-  index: number;
+  /**
+   * Концы куска, если исходное ребро не найдено.
+   *
+   * Такое ребро границы ведётся прямой: выбрасывать его нельзя — контур
+   * разорвётся, и припуск станет неконтурной ломаной.
+   */
+  from?: GridPoint;
+  to?: GridPoint;
 };
 
 /**
- * Точки разбиения примитива: параметры, в которых кусок режется.
+ * Развернуть отложенный путь в ломаную.
  *
- * Хранятся вместе с самой точкой: у прямой разбить по точке — значит
- * поставить её концом куска, и обе прямые, пересекающиеся в этой точке,
- * получат одну и ту же вершину. У дуги точка задаёт угол.
+ * Прямая даёт одно ребро, дуга — хорды по сагитте, кривая Безье — хорды по
+ * параметру. Каждое ребро ломаной помнит, из какого ребра исходного пути оно
+ * вышло: по этой памяти граница потом возвращается к настоящей геометрии.
  */
-type Split = { t: number; point: GridPoint };
+function polygonize(segments: GridSegment[]): { points: GridPoint[]; edges: PolyEdge[] } {
+  const points: GridPoint[] = [];
+  const edges: PolyEdge[] = [];
 
-/** Точки пересечения двух примитивов. */
-function intersectionPoints(first: Primitive, second: Primitive): GridPoint[] {
-  if (first.kind === "line") {
-    if (second.kind === "line") {
-      const cross = gridCross(
-        first.b.x - first.a.x,
-        first.b.y - first.a.y,
-        second.b.x - second.a.x,
-        second.b.y - second.a.y
-      );
-      // Параллельные прямые: пересечения у них нет вовсе, но они могут
-      // накрывать друг друга — это разбирается отдельно.
-      if (cross === 0) return [];
-      const point = gridIntersectLines(first.a, first.b, second.a, second.b);
-      if (!point) return [];
-      return liesOnBoth(first, second, point) ? [point] : [];
-    }
-    const roots = lineCircleRoots(first, second);
-    return roots.filter((point) => liesOnBoth(first, second, point));
-  }
-  if (second.kind === "line") {
-    const roots = lineCircleRoots(second, first);
-    return roots.filter((point) => liesOnBoth(first, second, point));
-  }
-  const roots = arcCircleRoots(first, second);
-  return roots.filter((point) => liesOnBoth(first, second, point));
-}
-
-/** Корни пересечения прямой и окружности: до двух точек. */
-function lineCircleRoots(line: LinePrimitive, arc: ArcPrimitive): GridPoint[] {
-  const dx = line.b.x - line.a.x;
-  const dy = line.b.y - line.a.y;
-  const length = Math.hypot(dx, dy);
-  if (length === 0) return [];
-  const ux = dx / length;
-  const uy = dy / length;
-  const fx = line.a.x - arc.center.x;
-  const fy = line.a.y - arc.center.y;
-  const b = 2 * (fx * ux + fy * uy);
-  const c = fx * fx + fy * fy - arc.r * arc.r;
-  const discriminant = b * b - 4 * c;
-  if (discriminant < 0) return [];
-  const root = Math.sqrt(discriminant);
-  const t1 = (-b + root) / 2;
-  const t2 = (-b - root) / 2;
-  return [
-    { x: Math.round(line.a.x + ux * t1), y: Math.round(line.a.y + uy * t1) },
-    { x: Math.round(line.a.x + ux * t2), y: Math.round(line.a.y + uy * t2) },
-  ];
-}
-
-/** Точки пересечения двух окружностей: до двух точек. */
-function arcCircleRoots(first: ArcPrimitive, second: ArcPrimitive): GridPoint[] {
-  const dx = second.center.x - first.center.x;
-  const dy = second.center.y - first.center.y;
-  const distance = Math.hypot(dx, dy);
-  if (distance === 0) return [];
-  if (distance > first.r + second.r || distance < Math.abs(first.r - second.r)) return [];
-  const along = (first.r * first.r - second.r * second.r + distance * distance) / (2 * distance);
-  const height = Math.sqrt(Math.max(0, first.r * first.r - along * along));
-  const middleX = first.center.x + (along * dx) / distance;
-  const middleY = first.center.y + (along * dy) / distance;
-  const rx = (-dy * height) / distance;
-  const ry = (dx * height) / distance;
-  return [
-    { x: Math.round(middleX + rx), y: Math.round(middleY + ry) },
-    { x: Math.round(middleX - rx), y: Math.round(middleY - ry) },
-  ];
-}
-
-/** Лежит ли точка на обоих примитивах. */
-function liesOnBoth(first: Primitive, second: Primitive, point: GridPoint): boolean {
-  return parameterOn(first, point) !== null && parameterOn(second, point) !== null;
-}
-
-/**
- * Параметр точки на примитиве (0..1) либо null, если точка не на нём.
- *
- * Для прямой параметр — доля длины, для дуги — доля размаха.
- */
-function parameterOn(primitive: Primitive, point: GridPoint): number | null {
-  if (primitive.kind === "line") return parameterOnLine(primitive, point);
-  return parameterOnArc(primitive, point);
-}
-
-/** Параметр точки на прямой. */
-function parameterOnLine(line: LinePrimitive, point: GridPoint): number | null {
-  const dx = line.b.x - line.a.x;
-  const dy = line.b.y - line.a.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return null;
-  const distance =
-    Math.abs(gridCross(dx, dy, point.x - line.a.x, point.y - line.a.y)) / Math.sqrt(lengthSquared);
-  if (distance > ON_SEGMENT_TOLERANCE) return null;
-  const t = ((point.x - line.a.x) * dx + (point.y - line.a.y) * dy) / lengthSquared;
-  if (t < -1e-9 || t > 1 + 1e-9) return null;
-  return Math.min(1, Math.max(0, t));
-}
-
-/** Параметр точки на дуге. */
-function parameterOnArc(arc: ArcPrimitive, point: GridPoint): number | null {
-  const radius = Math.hypot(point.x - arc.center.x, point.y - arc.center.y);
-  if (Math.abs(radius - arc.r) > ON_SEGMENT_TOLERANCE) return null;
-  const sweep = gridArcSweep(arc);
-  const angle = Math.atan2(point.y - arc.center.y, point.x - arc.center.x);
-  const full = Math.PI * 2;
-  let delta = sweep >= 0 ? angle - arc.from : arc.from - angle;
-  delta = ((delta % full) + full) % full;
-  const span = Math.abs(sweep);
-  if (delta > span + 1e-9) return null;
-  return Math.min(1, delta / span);
-}
-
-/**
- * Конец коллинеарного накрытия двух прямых.
- *
- * Две полосы припуска, идущие встык, не пересекаются — у них нет «настоящего
- * пересечения», есть общий участок. Но граница объединения проходит по этому
- * участку одна, и лишний кусок надо отбросить. Для этого нужно знать, где
- * накрытие начинается и кончается.
- */
-function collinearOverlap(first: LinePrimitive, second: LinePrimitive): GridPoint[] | null {
-  const dx = first.b.x - first.a.x;
-  const dy = first.b.y - first.a.y;
-  const length = Math.hypot(dx, dy);
-  if (length === 0) return null;
-  // Вторая прямая должна лежать на первой: её начало — на прямой первой.
-  if (gridCross(dx, dy, second.a.x - first.a.x, second.a.y - first.a.y) !== 0) return null;
-  const ux = dx / length;
-  const uy = dy / length;
-  const start = (second.a.x - first.a.x) * ux + (second.a.y - first.a.y) * uy;
-  const end = (second.b.x - first.a.x) * ux + (second.b.y - first.a.y) * uy;
-  const low = Math.max(0, Math.min(start, end));
-  const high = Math.min(length, Math.max(start, end));
-  if (high - low <= ON_SEGMENT_TOLERANCE) return null;
-  return [
-    { x: Math.round(first.a.x + ux * low), y: Math.round(first.a.y + uy * low) },
-    { x: Math.round(first.a.x + ux * high), y: Math.round(first.a.y + uy * high) },
-  ];
-}
-
-/**
- * Разбиения отложенного пути.
- *
- * `points` — точки, в которых путь режется; `hasOverlap` — признак того, что
- * путь накрывает сам себя и объединение нужно.
- *
- * Признак и точки — разные вещи: у накрытия, которое совпадает целиком
- * (путь, пройденный туда и обратно), резать нечего — совпадают концы, а
- * не середины, — но объединение всё равно нужно: лишний проход должен уйти
- * из припуска.
- */
-type Splits = {
-  /** Точки разбиения по примитивам. */
-  points: Map<number, Split[]>;
-  /** Путь накрывает сам себя. */
-  hasOverlap: boolean;
-};
-
-/**
- * Точки, в которых отложенный путь режется.
- *
- * Если пересечений нет вовсе, путь простой и объединение ничего не меняет —
- * тогда разбиения не вычисляются вовсе.
- */
-function findSplits(primitives: Primitive[]): Splits {
-  const splits = new Map<number, Split[]>();
-  let hasOverlap = false;
-  const add = (index: number, split: Split) => {
-    const bucket = splits.get(index);
-    if (bucket) bucket.push(split);
-    else splits.set(index, [split]);
+  const pushEdge = (a: GridPoint, b: GridPoint, source: number) => {
+    edges.push({ a, b, source });
+    points.push(a);
   };
 
-  for (let i = 0; i < primitives.length; i += 1) {
-    for (let j = i + 1; j < primitives.length; j += 1) {
-      const first = primitives[i];
-      const second = primitives[j];
-      if (first.kind === "line" && second.kind === "line") {
-        const overlap = collinearOverlap(first, second);
-        if (overlap) {
-          // Накрытие есть даже тогда, когда совпадают целые рёбра: значит
-          // путь прошёл один участок дважды, и лишний проход надо убрать.
-          hasOverlap = true;
-          for (const point of overlap) {
-            const tFirst = parameterOnLine(first, point);
-            const tSecond = parameterOnLine(second, point);
-            if (tFirst === null || tSecond === null) continue;
-            if (!isInterior(tFirst) && !isInterior(tSecond)) continue;
-            add(i, { t: tFirst, point });
-            add(j, { t: tSecond, point });
-          }
-          continue;
-        }
+  segments.forEach((segment, source) => {
+    if (segment.kind === "line") {
+      pushEdge(segment.a, segment.b, source);
+      return;
+    }
+    if (segment.kind === "arc") {
+      const sweep = gridArcSweep(segment);
+      // Шаг дуги — по сагитте: θ ≤ 2·acos(1 − tol/R). Допуск и радиус в
+      // одних единицах: радиус дуги на сетке измеряется в единицах сетки.
+      const tolerance = Math.round(POLYGONIZATION_TOLERANCE_MM * 10000);
+      const ratio = 1 - tolerance / Math.max(1, segment.r);
+      const theta = ratio >= 1 ? 0.05 : 2 * Math.acos(Math.max(-1, Math.min(1, ratio)));
+      const steps = Math.max(4, theta > 0 ? Math.ceil(Math.abs(sweep) / theta) : 4);
+      let previous: GridPoint | null = null;
+      for (let i = 0; i <= steps; i += 1) {
+        const angle = segment.from + (sweep * i) / steps;
+        const point = {
+          x: Math.round(segment.center.x + segment.r * Math.cos(angle)),
+          y: Math.round(segment.center.y + segment.r * Math.sin(angle)),
+        };
+        if (previous) pushEdge(previous, point, source);
+        previous = point;
       }
-      for (const point of intersectionPoints(first, second)) {
-        const tFirst = parameterOn(first, point);
-        const tSecond = parameterOn(second, point);
-        if (tFirst === null || tSecond === null) continue;
-        // Общая вершина соседних рёбер — это стык, а не пересечение.
-        if (!isInterior(tFirst) && !isInterior(tSecond)) continue;
-        add(i, { t: tFirst, point });
-        add(j, { t: tSecond, point });
-        hasOverlap = true;
-      }
-    }
-  }
-
-  return { points: splits, hasOverlap };
-}
-
-/** Внутренняя ли точка примитива (не конец и не начало). */
-function isInterior(t: number): boolean {
-  return t > 1e-9 && t < 1 - 1e-9;
-}
-
-/**
- * Разбить примитивы на атомарные куски.
- *
- * Кусок помнит примитив-источник и диапазон параметров: из них он
- * восстанавливается обратно — дуга режется по углу, прямая по точке.
- */
-function splitPrimitives(primitives: Primitive[], splits: Map<number, Split[]>): Piece[] {
-  const pieces: Piece[] = [];
-  primitives.forEach((primitive, sourceIndex) => {
-    const cuts = (splits.get(sourceIndex) ?? []).slice().sort((a, b) => a.t - b.t);
-    const bounds = [0, ...cuts.map((cut) => cut.t), 1];
-    for (let i = 0; i < bounds.length - 1; i += 1) {
-      const t0 = bounds[i];
-      const t1 = bounds[i + 1];
-      if (t1 - t0 <= 1e-12) continue;
-      pieces.push({
-        source: primitive,
-        sourceIndex,
-        t0,
-        t1,
-        from: pointAt(primitive, t0, cuts),
-        to: pointAt(primitive, t1, cuts),
-        name: primitive.name,
-        forward: true,
-        index: pieces.length,
-      });
-    }
-  });
-  return pieces;
-}
-
-/**
- * Точка примитива по параметру.
- *
- * У прямой берётся сама точка разбиения, если она есть: так обе прямые,
- * пересекающиеся в этой точке, получают одну и ту же вершину, и контур
- * сшивается без щелей.
- */
-function pointAt(primitive: Primitive, t: number, cuts: Split[]): GridPoint {
-  if (primitive.kind === "line") {
-    const exact = cuts.find((cut) => Math.abs(cut.t - t) < 1e-12);
-    if (exact) return exact.point;
-    return {
-      x: Math.round(primitive.a.x + (primitive.b.x - primitive.a.x) * t),
-      y: Math.round(primitive.a.y + (primitive.b.y - primitive.a.y) * t),
-    };
-  }
-  const sweep = gridArcSweep(primitive);
-  const angle = primitive.from + sweep * t;
-  return {
-    x: Math.round(primitive.center.x + primitive.r * Math.cos(angle)),
-    y: Math.round(primitive.center.y + primitive.r * Math.sin(angle)),
-  };
-}
-
-/**
- * Число обхода замкнутого пути в точке.
- *
- * Число обхода отвечает на вопрос «сколько раз путь обошёл точку»: у внешней
- * границы контура оно равно ±1, у точки вне контура — 0. Обход считается
- * лучом вправо: пересечения луча считаются со знаком — вверх со знаком
- * «плюс», вниз со знаком «минус».
- */
-function windingNumber(primitives: Primitive[], px: number, py: number): number {
-  let winding = 0;
-  for (const primitive of primitives) {
-    if (primitive.kind === "line") {
-      winding += lineWinding(primitive, px, py);
-      continue;
-    }
-    winding += arcWinding(primitive, px, py);
-  }
-  return winding;
-}
-
-/** Вклад прямой в число обхода. */
-function lineWinding(line: LinePrimitive, px: number, py: number): number {
-  const { a, b } = line;
-  // Полуоткрытое правило: нижний конец входит, верхний не входит. Так вершина
-  // не считается пересечением дважды.
-  if (a.y <= py === b.y <= py) return 0;
-  const t = (py - a.y) / (b.y - a.y);
-  const x = a.x + (b.x - a.x) * t;
-  if (x <= px) return 0;
-  return b.y > a.y ? 1 : -1;
-}
-
-/** Вклад дуги в число обхода. */
-function arcWinding(arc: ArcPrimitive, px: number, py: number): number {
-  let winding = 0;
-  for (const part of monotonicParts(arc)) {
-    const y1 = arc.center.y + arc.r * Math.sin(part.from);
-    const y2 = arc.center.y + arc.r * Math.sin(part.to);
-    if (y1 <= py === y2 <= py) continue;
-    const dy = py - arc.center.y;
-    const height = arc.r * arc.r - dy * dy;
-    if (height <= 0) continue;
-    const half = Math.sqrt(height);
-    // Ветвь окружности: дуга лежит либо справа, либо слева от центра.
-    const middle = (part.from + part.to) / 2;
-    const x = arc.center.x + (Math.cos(middle) >= 0 ? half : -half);
-    if (x <= px) continue;
-    winding += y2 > y1 ? 1 : -1;
-  }
-  return winding;
-}
-
-/**
- * Части дуги, монотонные по Y.
- *
- * Дуга делится в верхней и нижней точках: на каждой такой части высота идёт
- * только в одну сторону, и пересечение с горизонтальным лучом считается
- * как у прямой.
- */
-function monotonicParts(arc: ArcPrimitive): { from: number; to: number }[] {
-  const sweep = gridArcSweep(arc);
-  const end = arc.from + sweep;
-  const parts: { from: number; to: number }[] = [];
-  let start = arc.from;
-  for (let k = -4; k <= 4; k += 1) {
-    const theta = Math.PI / 2 + k * Math.PI;
-    if (theta <= start + 1e-12) continue;
-    if (theta >= end - 1e-12) break;
-    parts.push({ from: start, to: theta });
-    start = theta;
-  }
-  parts.push({ from: start, to: end });
-  return parts;
-}
-
-/**
- * Отбор кусков внешней границы объединения.
- *
- * Кусок принадлежит границе, если с одной его стороны путь покрывает, а с
- * другой — нет. Покрытие определяется пробой рядом с куском: число обхода
- * в пробе отлично от нуля там, где путь покрывает точку.
- *
- * Обход куска приводится к единому виду: покрытая сторона — слева. Иначе
- * контур собрался бы с кусками разной ориентации.
- */
-function selectBoundary(pieces: Piece[], primitives: Primitive[]): Piece[] {
-  const boundary: Piece[] = [];
-  for (const piece of pieces) {
-    const middle = middleOf(piece);
-    const direction = directionOf(piece);
-    const length = pieceLength(piece);
-    const offset = Math.min(PROBE_OFFSET_UNITS, Math.max(2, length / 4));
-    const normal = { x: -direction.y, y: direction.x };
-    const left = { x: middle.x + normal.x * offset, y: middle.y + normal.y * offset };
-    const right = { x: middle.x - normal.x * offset, y: middle.y - normal.y * offset };
-    const windingLeft = windingNumber(primitives, left.x, left.y);
-    const windingRight = windingNumber(primitives, right.x, right.y);
-    // Граница покрытой области: с одной стороны покрыто, с другой — нет.
-    //
-    // Важно: покрытым считается любое ненулевое число обхода, а не «число
-    // изменилось». Между двумя покрытыми сторонами (например, участком,
-    // пройденным дважды, — там покрытие вдвое) границы нет: это внутренность
-    // покрытой области, и на внешней границе ей не место. Если такие куски
-    // оставить, сшивка на перекрестье берёт не ту ветвь и контур уходит
-    // через всю деталь.
-    const coveredLeft = windingLeft !== 0;
-    const coveredRight = windingRight !== 0;
-    if (coveredLeft === coveredRight) continue;
-    if (!coveredLeft) {
-      boundary.push(reversePiece(piece));
-      continue;
-    }
-    boundary.push(piece);
-  }
-  return boundary;
-}
-
-/** Середина куска в дробных единицах сетки. */
-function middleOf(piece: Piece): { x: number; y: number } {
-  const t = (piece.t0 + piece.t1) / 2;
-  if (piece.source.kind === "line") {
-    return {
-      x: piece.source.a.x + (piece.source.b.x - piece.source.a.x) * t,
-      y: piece.source.a.y + (piece.source.b.y - piece.source.a.y) * t,
-    };
-  }
-  const sweep = gridArcSweep(piece.source);
-  const angle = piece.source.from + sweep * t;
-  return {
-    x: piece.source.center.x + piece.source.r * Math.cos(angle),
-    y: piece.source.center.y + piece.source.r * Math.sin(angle),
-  };
-}
-
-/** Направление движения по куску (единичный вектор). */
-function directionOf(piece: Piece): { x: number; y: number } {
-  const t = (piece.t0 + piece.t1) / 2;
-  const source = piece.source;
-  let direction: { x: number; y: number };
-  if (source.kind === "line") {
-    const dx = source.b.x - source.a.x;
-    const dy = source.b.y - source.a.y;
-    const length = Math.hypot(dx, dy) || 1;
-    direction = { x: dx / length, y: dy / length };
-  } else {
-    const sweep = gridArcSweep(source);
-    const angle = source.from + sweep * t;
-    const sign = sweep >= 0 ? 1 : -1;
-    direction = { x: -sign * Math.sin(angle), y: sign * Math.cos(angle) };
-  }
-  return piece.forward ? direction : { x: -direction.x, y: -direction.y };
-}
-
-/** Длина куска. */
-function pieceLength(piece: Piece): number {
-  const source = piece.source;
-  if (source.kind === "line") {
-    return Math.hypot(source.b.x - source.a.x, source.b.y - source.a.y) * (piece.t1 - piece.t0);
-  }
-  return Math.abs(gridArcSweep(source)) * source.r * (piece.t1 - piece.t0);
-}
-
-/** Кусок с обратным обходом. */
-function reversePiece(piece: Piece): Piece {
-  return {
-    ...piece,
-    t0: piece.t0,
-    t1: piece.t1,
-    from: piece.to,
-    to: piece.from,
-    forward: !piece.forward,
-  };
-}
-
-/**
- * Сшивка кусков в замкнутые контуры.
- *
- * Следующий кусок начинается в текущей точке. Если кандидатов несколько,
- * берётся самый правый поворот: граница должна идти по внешнему краю
- * объединения, иначе она уйдёт внутрь.
- */
-function buildLoops(pieces: Piece[]): Piece[][] {
-  const byStart = new Map<string, Piece[]>();
-  for (const piece of pieces) {
-    const key = cellKey(piece.from);
-    const bucket = byStart.get(key);
-    if (bucket) bucket.push(piece);
-    else byStart.set(key, [piece]);
-  }
-
-  const used = new Set<number>();
-  const loops: Piece[][] = [];
-  for (const start of pieces) {
-    if (used.has(start.index)) continue;
-    const loop: Piece[] = [];
-    let current: Piece = start;
-    // Страховка от зацикливания: кусков не больше, чем их есть.
-    for (let guard = pieces.length + 1; guard > 0; guard -= 1) {
-      loop.push(current);
-      used.add(current.index);
-      const next = findNext(byStart, current, loop[0], used);
-      if (!next) break;
-      if (next.index === loop[0].index) break;
-      current = next;
-    }
-    loops.push(loop);
-  }
-  return loops;
-}
-
-/**
- * Следующий кусок контура.
- *
- * Кандидаты — куски, начинающиеся в текущей точке (с допуском). Если их
- * несколько, выбирается самый правый поворот.
- */
-function findNext(
-  byStart: Map<string, Piece[]>,
-  current: Piece,
-  first: Piece,
-  used: Set<number>
-): Piece | null {
-  const point = current.to;
-  const { cx, cy } = cellOf(point);
-  const direction = directionOf(current);
-  let best: Piece | null = null;
-  let bestTurn = Number.POSITIVE_INFINITY;
-  let bestLength = Number.NEGATIVE_INFINITY;
-  for (let dx = -1; dx <= 1; dx += 1) {
-    for (let dy = -1; dy <= 1; dy += 1) {
-      const bucket = byStart.get(`${cx + dx},${cy + dy}`);
-      if (!bucket) continue;
-      for (const candidate of bucket) {
-        // Первый кусок контура пропускаем: он замыкает контур.
-        if (candidate.index !== first.index && used.has(candidate.index)) continue;
-        if (!near(candidate.from, point)) continue;
-        const turn = turnAngle(direction, directionOf(candidate));
-        const length = pieceLength(candidate);
-        if (turn < bestTurn - 1e-9) {
-          best = candidate;
-          bestTurn = turn;
-          bestLength = length;
-          continue;
-        }
-        if (Math.abs(turn - bestTurn) <= 1e-9 && length > bestLength) {
-          best = candidate;
-          bestLength = length;
-        }
-      }
-    }
-  }
-  return best;
-}
-
-/** Знаковый угол поворота между направлениями: от −π до π. */
-function turnAngle(from: { x: number; y: number }, to: { x: number; y: number }): number {
-  const dot = from.x * to.x + from.y * to.y;
-  const cross = from.x * to.y - from.y * to.x;
-  return Math.atan2(cross, dot);
-}
-
-/** Ячейка пространственного хеша точек. */
-function cellOf(point: GridPoint): { cx: number; cy: number } {
-  return {
-    cx: Math.floor(point.x / JOIN_TOLERANCE_UNITS),
-    cy: Math.floor(point.y / JOIN_TOLERANCE_UNITS),
-  };
-}
-
-/** Ключ ячейки хеша. */
-function cellKey(point: GridPoint): string {
-  const { cx, cy } = cellOf(point);
-  return `${cx},${cy}`;
-}
-
-/** Совпадают ли точки (с допуском). */
-function near(first: GridPoint, second: GridPoint): boolean {
-  return (
-    Math.abs(first.x - second.x) <= JOIN_TOLERANCE_UNITS &&
-    Math.abs(first.y - second.y) <= JOIN_TOLERANCE_UNITS
-  );
-}
-
-/**
- * Отбраковка острий: путь, прошедший один участок дважды.
- *
- * Острие — место, где отложенный путь идёт по участку и возвращается
- * обратно. Две ветки совпадают, и граница покрытой области проходит по
- * этому участку один раз: обе ветки лишние. Оставить одну — значит оставить
- * тупик, из которого контур не выходит.
- *
- * Острие ищется по порядку пути, а не по совпадению точек: две ветки могут
- * совпасть и на расстоянии (стенки выреза припуска с двух сторон идут по
- * одной прямой), но острием называется только то место, где путь сразу
- * возвращается назад.
- *
- * Ветки сравниваются с допуском: точка пересечения округляется до сетки, и
- * одна и та же точка у двух веток может лечь на единицу в сторону.
- */
-function dropSpurs(pieces: Piece[]): Piece[] {
-  const firstOfSource = new Map<number, Piece>();
-  const lastOfSource = new Map<number, Piece>();
-  for (const piece of pieces) {
-    const first = firstOfSource.get(piece.sourceIndex);
-    if (!first || piece.t0 < first.t0) firstOfSource.set(piece.sourceIndex, piece);
-    const last = lastOfSource.get(piece.sourceIndex);
-    if (!last || piece.t1 > last.t1) lastOfSource.set(piece.sourceIndex, piece);
-  }
-
-  const sourceCount = new Set(pieces.map((piece) => piece.sourceIndex)).size;
-  const dropped = new Set<number>();
-  for (const [sourceIndex, last] of lastOfSource) {
-    if (last.t1 < 1) continue;
-    // Следующий кусок пути: первый кусок следующего примитива.
-    const next = firstOfSource.get((sourceIndex + 1) % sourceCount);
-    if (!next || next.t0 > 0) continue;
-    if (!near(last.to, next.from)) continue;
-    if (!near(next.to, last.from)) continue;
-    dropped.add(last.index);
-    dropped.add(next.index);
-  }
-  return pieces.filter((piece) => !dropped.has(piece.index));
-}
-
-/**
- * Отбраковка дублей: две полосы, накрывшие друг друга, дают два куска с
- * одинаковыми концами. Границу рисует один из них — второй лишний.
- */
-function dropDuplicates(pieces: Piece[]): Piece[] {
-  const result: Piece[] = [];
-  for (const piece of pieces) {
-    const duplicate = result.find(
-      (other) =>
-        other.source.kind === piece.source.kind &&
-        near(other.from, piece.from) &&
-        near(other.to, piece.to)
-    );
-    if (duplicate) continue;
-    result.push(piece);
-  }
-  return result;
-}
-
-/**
- * Склейка коллинеарных кусков одного ребра.
- *
- * После объединения на границе остаются лишние вершины там, где кусок
- * разрезали из-за пересечения. Если куски лежат на одной прямой и зовутся
- * одинаково, их склеивают обратно: вершина без причины — лишняя, а имя ребра
- * при склейке не теряется.
- */
-function mergeCollinear(loop: Piece[]): Piece[] {
-  const merged: Piece[] = [];
-  for (const piece of loop) {
-    const previous = merged[merged.length - 1];
-    if (previous && canMerge(previous, piece)) {
-      merged[merged.length - 1] = {
-        ...previous,
-        t1: piece.t1,
-        to: piece.to,
-      };
-      continue;
-    }
-    merged.push(piece);
-  }
-  // Замыкание контура: последний кусок может продолжить первый.
-  const first = merged[0];
-  const last = merged[merged.length - 1];
-  if (first && last && merged.length > 1 && canMerge(last, first)) {
-    merged[0] = { ...first, t0: last.t0, from: last.from };
-    merged.pop();
-  }
-  return merged;
-}
-
-/** Можно ли склеить два куска в один. */
-function canMerge(first: Piece, second: Piece): boolean {
-  if (first.source.kind !== "line" || second.source.kind !== "line") return false;
-  if (first.name !== second.name) return false;
-  if (!near(first.to, second.from)) return false;
-  const a = directionOf(first);
-  const b = directionOf(second);
-  // Направления должны совпадать: склеиваются продолжения одного ребра.
-  return Math.abs(turnAngle(a, b)) < 1e-9;
-}
-
-/** Кусок обратно в ребро контура. */
-function pieceToSegment(piece: Piece): GridSegment {
-  if (piece.source.kind === "line") {
-    return { kind: "line", a: piece.from, b: piece.to, name: piece.name };
-  }
-  const sweep = gridArcSweep(piece.source);
-  const start = piece.source.from + sweep * piece.t0;
-  const end = piece.source.from + sweep * piece.t1;
-  const from = piece.forward ? start : end;
-  const to = piece.forward ? end : start;
-  return {
-    kind: "arc",
-    center: piece.source.center,
-    r: piece.source.r,
-    from,
-    to,
-    name: piece.name,
-  };
-}
-
-/**
- * Объединение замкнутого пути с самим собой: внешняя граница покрытой
- * области.
- *
- * Возвращает новый контур. Если путь простой (пересечений нет), он
- * возвращается без изменений: объединение ничего не меняет, и трогать его
- * незачем.
- *
- * Если собрать границу не удалось, возвращается исходный путь: лучше
- * припуск с наложением, который поймает проверка контролёра, чем молча
- * неверная геометрия.
- */
-export function unionSelfGrid(segments: GridSegment[]): GridSegment[] {
-  const primitives = toPrimitives(segments);
-  if (primitives.length < 2) return segments;
-  const splits = findSplits(primitives);
-  if (!splits.hasOverlap) return segments;
-  const pieces = splitPrimitives(primitives, splits.points);
-  // Острия отбрасываем до отбора границы: у острия обе ветки совпадают, и
-  // проба рядом с веткой попадает в узкую щель между ними — сторону, от
-  // которой ветка идёт. По той же причине ветка оказывалась бы «границей»
-  // с покрытой стороной не с той.
-  const withoutSpurs = dropSpurs(pieces);
-  const boundary = dropDuplicates(selectBoundary(withoutSpurs, primitives));
-  if (boundary.length === 0) return segments;
-  const loops = buildLoops(boundary);
-  if (loops.length === 0) return segments;
-  // Контуров может оказаться несколько: берём самый крупный — внешнюю
-  // границу. Дыры в покрытой области (бывают у изделий с отверстиями)
-  // в плоский контур не помещаются.
-  let main = loops[0];
-  for (const loop of loops) {
-    if (Math.abs(loopArea(loop)) > Math.abs(loopArea(main))) main = loop;
-  }
-  return mergeCollinear(main).map(pieceToSegment);
-}
-
-/**
- * Объединение замкнутого пути с самим собой (в миллиметрах).
- *
- * Наружная обёртка над сеточной стадией: тот же результат, но для
- * вызывающего кода — в привычных единицах.
- */
-export function unionSelf(segments: Segment[]): Segment[] {
-  return unionSelfGrid(segments.map(toGridSegment)).map(fromGridSegment);
-}
-
-/** Примитивы отложенного пути: кривые Безье разворачиваются в ломаную. */ function toPrimitives(
-  segments: GridSegment[]
-): Primitive[] {
-  const primitives: Primitive[] = [];
-  for (const segment of segments) {
-    if (segment.kind === "line" || segment.kind === "arc") {
-      primitives.push(segment);
-      continue;
+      return;
     }
     // Кривая Безье в отложенном пути не встречается: припуск разворачивает
     // её в ломаную. Но на случай чужого вызова — разворачиваем здесь.
@@ -892,28 +201,506 @@ export function unionSelf(segments: Segment[]): Segment[] {
             t * t * t * segment.b.y
         ),
       };
-      if (previous) {
-        primitives.push({ kind: "line", a: previous, b: point, name: segment.name });
-      }
+      if (previous) pushEdge(previous, point, source);
       previous = point;
     }
-  }
-  return primitives;
+  });
+
+  return { points, edges };
 }
 
-/** Знаковая площадь контура из кусков. */
-function loopArea(loop: Piece[]): number {
-  let doubled = 0;
-  for (const piece of loop) {
-    if (piece.source.kind !== "line") {
-      // Дуга: площадь сектора считается приблизительно, для выбора контура
-      // этого хватает.
-      const sweep = gridArcSweep(piece.source);
-      const r = piece.source.r;
-      doubled += (r * r * (sweep * (piece.t1 - piece.t0))) / 2;
-      continue;
+/** Ключ точки. */
+function pointKey(point: GridPoint): string {
+  return `${point.x},${point.y}`;
+}
+
+/** Ключ ребра: порядок концов не важен. */
+function edgeKey(a: GridPoint, b: GridPoint): string {
+  const first = pointKey(a);
+  const second = pointKey(b);
+  return first < second ? `${first}|${second}` : `${second}|${first}`;
+}
+
+/**
+ * Равномерная сетка по рамкам рёбер: поиск ребра, содержащего точку.
+ *
+ * Обход всех рёбер на каждую точку границы — это то же квадратичное
+ * умножение, ради которого булева стадия и была переписана. Сетка сводит
+ * поиск к кандидатам в одной ячейке.
+ */
+type EdgeGrid = {
+  /** Размер ячейки в единицах сетки. */
+  cell: number;
+  /** Левая граница сетки. */
+  minX: number;
+  /** Нижняя граница сетки. */
+  minY: number;
+  /** Ячейки с номерами рёбер. */
+  buckets: Map<string, number[]>;
+};
+
+/** Построить сетку по рёбрам ломаной. */
+function buildEdgeGrid(edges: PolyEdge[]): EdgeGrid {
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  let maxX = Number.NEGATIVE_INFINITY;
+  let maxY = Number.NEGATIVE_INFINITY;
+  for (const edge of edges) {
+    minX = Math.min(minX, edge.a.x, edge.b.x);
+    minY = Math.min(minY, edge.a.y, edge.b.y);
+    maxX = Math.max(maxX, edge.a.x, edge.b.x);
+    maxY = Math.max(maxY, edge.a.y, edge.b.y);
+  }
+  if (!Number.isFinite(minX)) {
+    return { cell: 1, minX: 0, minY: 0, buckets: new Map() };
+  }
+  // Ячейка по геометрии: сторона ≈ корень из площади на число рёбер.
+  const area = Math.max(1, (maxX - minX) * (maxY - minY));
+  const cell = Math.max(1, Math.ceil(Math.sqrt(area / Math.max(1, edges.length))));
+  const buckets = new Map<string, number[]>();
+  edges.forEach((edge, index) => {
+    const x0 = Math.floor((Math.min(edge.a.x, edge.b.x) - minX) / cell);
+    const x1 = Math.floor((Math.max(edge.a.x, edge.b.x) - minX) / cell);
+    const y0 = Math.floor((Math.min(edge.a.y, edge.b.y) - minY) / cell);
+    const y1 = Math.floor((Math.max(edge.a.y, edge.b.y) - minY) / cell);
+    for (let x = x0; x <= x1; x += 1) {
+      for (let y = y0; y <= y1; y += 1) {
+        const key = `${x},${y}`;
+        const bucket = buckets.get(key);
+        if (bucket) bucket.push(index);
+        else buckets.set(key, [index]);
+      }
     }
-    doubled += piece.from.x * piece.to.y - piece.to.x * piece.from.y;
+  });
+  return { cell, minX, minY, buckets };
+}
+
+/** Номера рёбер, чьи рамки накрывают ячейку точки. */
+function edgesNear(grid: EdgeGrid, point: GridPoint): number[] {
+  const x = Math.floor((point.x - grid.minX) / grid.cell);
+  const y = Math.floor((point.y - grid.minY) / grid.cell);
+  const bucket = grid.buckets.get(`${x},${y}`);
+  return bucket ?? [];
+}
+
+/** Лежит ли точка на ребре (с допуском). */
+function pointOnEdge(edge: PolyEdge, point: GridPoint): boolean {
+  const dx = edge.b.x - edge.a.x;
+  const dy = edge.b.y - edge.a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  if (lengthSquared === 0) {
+    return (
+      Math.abs(point.x - edge.a.x) <= ON_SEGMENT_TOLERANCE &&
+      Math.abs(point.y - edge.a.y) <= ON_SEGMENT_TOLERANCE
+    );
+  }
+  const distance =
+    Math.abs(dx * (point.y - edge.a.y) - dy * (point.x - edge.a.x)) / Math.sqrt(lengthSquared);
+  if (distance > ON_SEGMENT_TOLERANCE) return false;
+  const along = (point.x - edge.a.x) * dx + (point.y - edge.a.y) * dy;
+  if (along < 0) return false;
+  return along <= lengthSquared;
+}
+
+/** Параметр точки на исходном ребре: 0 — начало, 1 — конец. */
+function parameterAt(segment: GridSegment, point: GridPoint): number | null {
+  if (segment.kind === "line") {
+    const dx = segment.b.x - segment.a.x;
+    const dy = segment.b.y - segment.a.y;
+    const lengthSquared = dx * dx + dy * dy;
+    if (lengthSquared === 0) return null;
+    return ((point.x - segment.a.x) * dx + (point.y - segment.a.y) * dy) / lengthSquared;
+  }
+  if (segment.kind === "arc") {
+    const radius = Math.hypot(point.x - segment.center.x, point.y - segment.center.y);
+    if (Math.abs(radius - segment.r) > ON_SEGMENT_TOLERANCE) return null;
+    const sweep = gridArcSweep(segment);
+    const angle = Math.atan2(point.y - segment.center.y, point.x - segment.center.x);
+    const full = Math.PI * 2;
+    let delta = sweep >= 0 ? angle - segment.from : segment.from - angle;
+    delta = ((delta % full) + full) % full;
+    if (delta > Math.abs(sweep) + 1e-9) return null;
+    return delta / Math.abs(sweep);
+  }
+  return null;
+}
+
+/** Точка исходного ребра по параметру. */
+function pointAtParameter(segment: GridSegment, t: number): GridPoint {
+  if (segment.kind === "line") {
+    return {
+      x: Math.round(segment.a.x + (segment.b.x - segment.a.x) * t),
+      y: Math.round(segment.a.y + (segment.b.y - segment.a.y) * t),
+    };
+  }
+  if (segment.kind === "arc") {
+    const sweep = gridArcSweep(segment);
+    const angle = segment.from + sweep * t;
+    return {
+      x: Math.round(segment.center.x + segment.r * Math.cos(angle)),
+      y: Math.round(segment.center.y + segment.r * Math.sin(angle)),
+    };
+  }
+  const u = 1 - t;
+  return {
+    x: Math.round(
+      u * u * u * segment.a.x +
+        3 * u * u * t * segment.c1.x +
+        3 * u * t * t * segment.c2.x +
+        t * t * t * segment.b.x
+    ),
+    y: Math.round(
+      u * u * u * segment.a.y +
+        3 * u * u * t * segment.c1.y +
+        3 * u * t * t * segment.c2.y +
+        t * t * t * segment.b.y
+    ),
+  };
+}
+
+/** Знаковая площадь контура (замкнутого). */
+function contourArea(points: GridPoint[]): number {
+  let doubled = 0;
+  for (let i = 0; i < points.length; i += 1) {
+    const a = points[i];
+    const b = points[(i + 1) % points.length];
+    doubled += a.x * b.y - b.x * a.y;
   }
   return doubled / 2;
+}
+
+/**
+ * Тот же контур, что и исходный, — с точностью до поворота и направления.
+ *
+ * Если граница объединения совпала с исходным путём, объединение ничего не
+ * изменило: значит, отложенный путь простой и возвращать нужно его самого,
+ * а не результат обратной сборки. Так в припуске сохраняются дуги и имена
+ * рёбер в исходном виде.
+ */
+function sameContour(first: GridPoint[], second: GridPoint[]): boolean {
+  if (first.length !== second.length) return false;
+  if (first.length === 0) return true;
+  const index = new Map<string, number>();
+  second.forEach((point, position) => index.set(pointKey(point), position));
+  const start = index.get(pointKey(first[0]));
+  if (start === undefined) return false;
+  const count = second.length;
+  let forward = true;
+  for (let k = 0; k < count; k += 1) {
+    const a = first[k];
+    const b = second[(start + k) % count];
+    if (a.x !== b.x || a.y !== b.y) {
+      forward = false;
+      break;
+    }
+  }
+  if (forward) return true;
+  for (let k = 0; k < count; k += 1) {
+    const a = first[k];
+    const b = second[(start - k + count * 2) % count];
+    if (a.x !== b.x || a.y !== b.y) return false;
+  }
+  return true;
+}
+
+/**
+ * Сшить контуры, касающиеся вершиной, в один.
+ *
+ * Две части покрытой области, соприкасающиеся в одной точке, — это одна
+ * фигура с острой вершиной: контур должен проходить через неё дважды.
+ * Clipper2 такие части отдаёт отдельными контурами, а припуск должен быть
+ * одним замкнутым контуром.
+ *
+ * Возвращает `null`, если сшить нечего: контуры нигде не касаются.
+ */
+function spliceContours(contours: GridPoint[][]): GridPoint[] | null {
+  if (contours.length < 2) return null;
+  const vertices = new Map<string, number[]>();
+  contours.forEach((contour, index) => {
+    for (const point of contour) {
+      const key = pointKey(point);
+      const bucket = vertices.get(key);
+      if (bucket) bucket.push(index);
+      else vertices.set(key, [index]);
+    }
+  });
+  for (const bucket of vertices.values()) {
+    if (bucket.length < 2) continue;
+    const [first, second] = bucket;
+    if (first === second) continue;
+    const a = contours[first];
+    const b = contours[second];
+    // Место касания: вершина, общая для обоих контуров.
+    const shared = a.find((point) => b.some((other) => other.x === point.x && other.y === point.y));
+    if (!shared) continue;
+    const indexA = a.findIndex((point) => point.x === shared.x && point.y === shared.y);
+    const indexB = b.findIndex((point) => point.x === shared.x && point.y === shared.y);
+    const rotatedA = [...a.slice(indexA + 1), ...a.slice(0, indexA + 1)];
+    const rotatedB = [...b.slice(indexB + 1), ...b.slice(0, indexB + 1)];
+    return [...rotatedA, ...rotatedB];
+  }
+  return null;
+}
+
+/**
+ * Вернуть границу объединения к исходным рёбрам.
+ *
+ * Каждое ребро границы лежит на каком-то ребре отложенного пути: Clipper2
+ * не придумывает новых рёбер, он только убирает лишние куски и обрезает
+ * старые по точкам пересечения. Поэтому источник находится геометрически, а
+ * вид ребра (дуга остаётся дугой) и его имя восстанавливаются из источника.
+ */
+function restorePieces(
+  contour: GridPoint[],
+  edges: PolyEdge[],
+  grid: EdgeGrid,
+  sources: GridSegment[]
+): Piece[] {
+  const byKey = new Map<string, PolyEdge>();
+  for (const edge of edges) byKey.set(edgeKey(edge.a, edge.b), edge);
+
+  const pieces: Piece[] = [];
+  for (let i = 0; i < contour.length; i += 1) {
+    const from = contour[i];
+    const to = contour[(i + 1) % contour.length];
+    const direct = byKey.get(edgeKey(from, to));
+    if (direct) {
+      const source = sources[direct.source];
+      const t0 = parameterAt(source, from);
+      const t1 = parameterAt(source, to);
+      if (t0 !== null && t1 !== null) {
+        pieces.push({ source: direct.source, t0, t1 });
+        continue;
+      }
+    }
+    // Ребро не совпало ни с одним куском: значит, это пересечение — новый
+    // участок границы. Ищем ребро, на котором лежат оба его конца.
+    let found: PolyEdge | null = null;
+    for (const index of edgesNear(grid, from)) {
+      const edge = edges[index];
+      if (pointOnEdge(edge, from) && pointOnEdge(edge, to)) {
+        found = edge;
+        break;
+      }
+    }
+    if (found) {
+      const source = sources[found.source];
+      const t0 = parameterAt(source, from);
+      const t1 = parameterAt(source, to);
+      if (t0 !== null && t1 !== null) {
+        pieces.push({ source: found.source, t0, t1 });
+        continue;
+      }
+    }
+    // Не нашли: ведём ребро прямой. Геометрия верна (граница ломаная), но
+    // имя ребра взять неоткуда — оставляем без имени. Само ребро выбрасывать
+    // нельзя: контур разорвётся.
+    pieces.push({ source: -1, t0: 0, t1: 0, from, to });
+  }
+  return pieces;
+}
+
+/**
+ * Убрать совпадающие подряд точки контура.
+ *
+ * Точка пересечения после округления может совпасть со своим соседом: ребро
+ * границы схлопывается в точку. Восстанавливать геометрию по такому ребру
+ * нечего — оно вырожденное.
+ */
+function dedupePoints(points: GridPoint[]): GridPoint[] {
+  const result: GridPoint[] = [];
+  for (const point of points) {
+    const previous = result[result.length - 1];
+    if (previous && previous.x === point.x && previous.y === point.y) continue;
+    result.push(point);
+  }
+  while (
+    result.length > 1 &&
+    result[0].x === result[result.length - 1].x &&
+    result[0].y === result[result.length - 1].y
+  ) {
+    result.pop();
+  }
+  return result;
+}
+
+/** Склеить куски одного ребра, идущие подряд. */
+function mergePieces(pieces: Piece[]): Piece[] {
+  const merged: Piece[] = [];
+  for (const piece of pieces) {
+    const previous = merged[merged.length - 1];
+    if (previous && previous.source === piece.source && piece.source !== -1) {
+      const contiguous = Math.abs(previous.t1 - piece.t0) < 1e-6;
+      const sameDirection = previous.t1 >= previous.t0 === piece.t1 >= piece.t0;
+      if (contiguous && sameDirection) {
+        merged[merged.length - 1] = { ...previous, t1: piece.t1 };
+        continue;
+      }
+    }
+    merged.push(piece);
+  }
+  return merged;
+}
+
+/** Кусок обратно в ребро контура. */
+function pieceToSegment(piece: Piece, sources: GridSegment[]): GridSegment | null {
+  if (piece.source === -1) {
+    // Исходное ребро не нашлось: ведём ребро прямой, по найденным концам.
+    if (!piece.from || !piece.to) return null;
+    return { kind: "line", a: piece.from, b: piece.to };
+  }
+  const source = sources[piece.source];
+  const low = Math.min(piece.t0, piece.t1);
+  const high = Math.max(piece.t0, piece.t1);
+  if (source.kind === "line") {
+    const a = pointAtParameter(source, low);
+    const b = pointAtParameter(source, high);
+    return {
+      kind: "line",
+      a: piece.t0 <= piece.t1 ? a : b,
+      b: piece.t0 <= piece.t1 ? b : a,
+      name: source.name,
+    };
+  }
+  if (source.kind === "arc") {
+    const sweep = gridArcSweep(source);
+    const first = source.from + sweep * low;
+    const second = source.from + sweep * high;
+    return {
+      kind: "arc",
+      center: source.center,
+      r: source.r,
+      from: piece.t0 <= piece.t1 ? first : second,
+      to: piece.t0 <= piece.t1 ? second : first,
+      name: source.name,
+    };
+  }
+  const a = pointAtParameter(source, low);
+  const b = pointAtParameter(source, high);
+  return {
+    kind: "bezier",
+    a: piece.t0 <= piece.t1 ? a : b,
+    c1: source.c1,
+    c2: source.c2,
+    b: piece.t0 <= piece.t1 ? b : a,
+    name: source.name,
+  };
+}
+
+/**
+ * Объединение замкнутого пути с самим собой: внешняя граница покрытой
+ * области.
+ *
+ * Возвращает новый контур. Если путь простой (пересечений нет), он
+ * возвращается без изменений: объединение ничего не меняет, и трогать его
+ * незачем.
+ *
+ * Если собрать границу не удалось, возвращается исходный путь: лучше
+ * припуск с наложением, который поймает проверка контролёра, чем молча
+ * неверная геометрия.
+ */
+export function unionSelfGrid(segments: GridSegment[]): GridSegment[] {
+  if (segments.length < 3) return segments;
+
+  const { points, edges } = polygonize(segments);
+  if (points.length < 3) return segments;
+
+  // Clipper2 работает на целых координатах. Объединение считается на сетке в
+  // UNION_RESOLUTION раз мельче: пересечение отложенного пути может отстоять
+  // от ребра меньше чем на единицу сетки, и на сетке единицы оно не видно —
+  // тогда объединение вернёт путь как был, и линия припуска пересечёт сама
+  // себя.
+  const path: Path64 = points.map((point) => ({
+    x: point.x * UNION_RESOLUTION,
+    y: point.y * UNION_RESOLUTION,
+  }));
+  const solution = clipperUnion([path], FillRule.NonZero);
+  if (solution.length === 0) return segments;
+
+  // Обратно на сетку припуска: ошибка округления — половина единицы сетки,
+  // в сотни раз меньше допуска стадии объединения.
+  const contours = solution
+    .map((contour) =>
+      dedupePoints(
+        contour.map((point) => ({
+          x: Math.round(point.x / UNION_RESOLUTION),
+          y: Math.round(point.y / UNION_RESOLUTION),
+        }))
+      )
+    )
+    .filter((contour) => contour.length >= 3);
+  if (contours.length === 0) return segments;
+
+  // Контуров может оказаться несколько: внешняя граница покрытой области,
+  // её дыры и микроскопические «языки», приставшие к границе в одной точке.
+  // В линию припуска входит только внешняя граница: дыры в припуске быть не
+  // может, а язык мельче допуска стадии — это шум, а не геометрия.
+  const noiseArea = UNION_NOISE_UNITS * UNION_NOISE_UNITS;
+  const substantial = contours.filter((contour) => Math.abs(contourArea(contour)) > noiseArea);
+  const usable = substantial.length > 0 ? substantial : contours;
+
+  // Части покрытой области, соприкасающиеся в одной точке, — одна фигура:
+  // контур должен проходить через неё дважды.
+  let contour = spliceContours(usable);
+  if (!contour) {
+    let largest = usable[0];
+    for (const candidate of usable) {
+      if (Math.abs(contourArea(candidate)) > Math.abs(contourArea(largest))) largest = candidate;
+    }
+    contour = largest;
+  }
+
+  // Объединение ничего не изменило: возвращаем исходный путь целиком.
+  if (sameContour(contour, points)) return segments;
+
+  const grid = buildEdgeGrid(edges);
+  const pieces = mergePieces(restorePieces(contour, edges, grid, segments));
+  const restored = pieces
+    .map((piece) => pieceToSegment(piece, segments))
+    .filter((segment): segment is GridSegment => segment !== null);
+  if (restored.length < 3) return segments;
+
+  // Направление обхода: припуск должен идти так же, как исходный путь, —
+  // от него зависит, с какой стороны ткань.
+  const before = gridSignedArea(segments);
+  const after = gridSignedArea(restored);
+  if (before * after < 0) {
+    return restored.reverse().map((segment) => reverseSegment(segment));
+  }
+  return restored;
+}
+
+/** Ребро контура в обратном порядке. */
+function reverseSegment(segment: GridSegment): GridSegment {
+  if (segment.kind === "line") {
+    return { kind: "line", a: segment.b, b: segment.a, name: segment.name };
+  }
+  if (segment.kind === "arc") {
+    return {
+      kind: "arc",
+      center: segment.center,
+      r: segment.r,
+      from: segment.to,
+      to: segment.from,
+      name: segment.name,
+    };
+  }
+  return {
+    kind: "bezier",
+    a: segment.b,
+    c1: segment.c2,
+    c2: segment.c1,
+    b: segment.a,
+    name: segment.name,
+  };
+}
+
+/**
+ * Объединение замкнутого пути с самим собой (в миллиметрах).
+ *
+ * Наружная обёртка над сеточной стадией: тот же результат, но для
+ * вызывающего кода — в привычных единицах.
+ */
+export function unionSelf(segments: Segment[]): Segment[] {
+  return unionSelfGrid(segments.map(toGridSegment)).map(fromGridSegment);
 }

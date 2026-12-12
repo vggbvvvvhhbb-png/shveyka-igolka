@@ -995,6 +995,146 @@ function ownersAreNeighbours(first: number, second: number, count: number): bool
 }
 
 /**
+ * Сетка кандидатов на пересечение.
+ *
+ * ## Зачем
+ *
+ * Проверка самопересечения перебирала все пары рёбер. Полоса припуска
+ * детали жакета разворачивается в две тысячи рёбер (решение 80: кривые
+ * режутся по сагитте 0,01 мм), и перебор давал миллионы пар, из которых
+ * пересекаются единицы. Проверка шла секунды на деталь, а вменение
+ * припуска перебирает лесенку значений — и на жакете это были минуты.
+ *
+ * ## Как устроено
+ *
+ * Рёбра раскладываются по равномерной сетке: в ячейку попадает ребро, чья
+ * рамка её накрывает. Две рамки, которые пересекаются, обязательно делят
+ * ячейку, поэтому пара-кандидат всегда находится. Рамки расширяются на
+ * допуск сближения: «касание» тоже считается наложением, а касаться могут
+ * и рёбра, чьи рамки не пересекаются.
+ *
+ * Длинные рёбра (прямые стороны детали) в сетку не кладутся: они накрывают
+ * слишком много ячеек. Их немного, и их перебирают со всеми.
+ */
+type CrossGrid = {
+  /** Сторона ячейки в единицах сетки. */
+  cell: number;
+  /** Левая граница сетки. */
+  minX: number;
+  /** Нижняя граница сетки. */
+  minY: number;
+  /** Ячейка → номера рёбер в ней. */
+  buckets: Map<string, number[]>;
+  /** Номера рёбер, не поместившихся в сетку. */
+  long: Set<number>;
+  /** Рамка каждого ребра с допуском. */
+  boxes: { minX: number; minY: number; maxX: number; maxY: number }[];
+};
+
+/** Сколько ячеек ребро может накрыть, прежде чем его признать длинным. */
+const MAX_CELLS_PER_EDGE = 16;
+
+/** Построить сетку кандидатов по рёбрам ломаной. */
+function buildCrossGrid(edges: PolygonEdge[], tolerance: number): CrossGrid {
+  const boxes = edges.map((edge) => ({
+    minX: Math.min(edge.a.x, edge.b.x) - tolerance,
+    minY: Math.min(edge.a.y, edge.b.y) - tolerance,
+    maxX: Math.max(edge.a.x, edge.b.x) + tolerance,
+    maxY: Math.max(edge.a.y, edge.b.y) + tolerance,
+  }));
+
+  // Сторона ячейки — медианная длина ребра: она не зависит от одного
+  // длинного ребра, в отличие от средней.
+  const lengths = edges
+    .map((edge) => Math.hypot(edge.b.x - edge.a.x, edge.b.y - edge.a.y))
+    .sort((first, second) => first - second);
+  const median = lengths[Math.floor(lengths.length / 2)] ?? 1;
+  const cell = Math.max(1, Math.ceil(median));
+
+  let minX = Number.POSITIVE_INFINITY;
+  let minY = Number.POSITIVE_INFINITY;
+  for (const box of boxes) {
+    minX = Math.min(minX, box.minX);
+    minY = Math.min(minY, box.minY);
+  }
+  if (!Number.isFinite(minX)) {
+    return { cell: 1, minX: 0, minY: 0, buckets: new Map(), long: new Set(), boxes };
+  }
+
+  const buckets = new Map<string, number[]>();
+  const long = new Set<number>();
+  boxes.forEach((box, index) => {
+    const x0 = Math.floor((box.minX - minX) / cell);
+    const x1 = Math.floor((box.maxX - minX) / cell);
+    const y0 = Math.floor((box.minY - minY) / cell);
+    const y1 = Math.floor((box.maxY - minY) / cell);
+    if ((x1 - x0 + 1) * (y1 - y0 + 1) > MAX_CELLS_PER_EDGE) {
+      long.add(index);
+      return;
+    }
+    for (let x = x0; x <= x1; x += 1) {
+      for (let y = y0; y <= y1; y += 1) {
+        const key = `${x},${y}`;
+        const bucket = buckets.get(key);
+        if (bucket) bucket.push(index);
+        else buckets.set(key, [index]);
+      }
+    }
+  });
+
+  return { cell, minX, minY, buckets, long, boxes };
+}
+
+/**
+ * Есть ли пара рёбер, для которой предикат истинен.
+ *
+ * Предикат — то же, что проверялось перебором: соседние рёбра (общая
+ * вершина по построению) пропускаются, остальные проверяются по-настоящему.
+ */
+function anyEdgePair(
+  edges: PolygonEdge[],
+  ownerCount: number,
+  grid: CrossGrid,
+  predicate: (first: PolygonEdge, second: PolygonEdge) => boolean
+): boolean {
+  for (let i = 0; i < edges.length; i += 1) {
+    const seen = new Set<number>();
+    const check = (j: number) => {
+      if (j <= i || seen.has(j)) return false;
+      seen.add(j);
+      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, ownerCount)) return false;
+      return predicate(edges[i], edges[j]);
+    };
+
+    if (grid.long.has(i)) {
+      for (let j = i + 1; j < edges.length; j += 1) {
+        if (check(j)) return true;
+      }
+      continue;
+    }
+
+    const box = grid.boxes[i];
+    const x0 = Math.floor((box.minX - grid.minX) / grid.cell);
+    const x1 = Math.floor((box.maxX - grid.minX) / grid.cell);
+    const y0 = Math.floor((box.minY - grid.minY) / grid.cell);
+    const y1 = Math.floor((box.maxY - grid.minY) / grid.cell);
+    for (let x = x0; x <= x1; x += 1) {
+      for (let y = y0; y <= y1; y += 1) {
+        const bucket = grid.buckets.get(`${x},${y}`);
+        if (!bucket) continue;
+        for (const j of bucket) {
+          if (check(j)) return true;
+        }
+      }
+    }
+    for (const j of grid.long) {
+      if (check(j)) return true;
+    }
+  }
+  return false;
+}
+
+/**
  * Допуск сближения двух рёбер полосы припуска, мм.
  *
  * Это не тот же допуск, что у построения полосы: построение пользуется
@@ -1044,13 +1184,10 @@ function segmentsTouch(a1: GridPoint, a2: GridPoint, b1: GridPoint, b2: GridPoin
 export function pathSelfIntersects(segments: Segment[]): boolean {
   const edges = polygonEdges(segments.map(toGridSegment));
   if (edges.length < 3) return false;
-  for (let i = 0; i < edges.length; i += 1) {
-    for (let j = i + 1; j < edges.length; j += 1) {
-      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
-      if (gridSegmentsProperlyCross(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) return true;
-    }
-  }
-  return false;
+  const grid = buildCrossGrid(edges, toGridUnits(OVERLAP_DETECT_TOLERANCE_MM));
+  return anyEdgePair(edges, segments.length, grid, (first, second) =>
+    gridSegmentsProperlyCross(first.a, first.b, second.a, second.b)
+  );
 }
 
 /**
@@ -1064,11 +1201,8 @@ export function pathSelfIntersects(segments: Segment[]): boolean {
 export function pathTouchesItself(segments: Segment[]): boolean {
   const edges = polygonEdges(segments.map(toGridSegment));
   if (edges.length < 3) return false;
-  for (let i = 0; i < edges.length; i += 1) {
-    for (let j = i + 1; j < edges.length; j += 1) {
-      if (ownersAreNeighbours(edges[i].owner, edges[j].owner, segments.length)) continue;
-      if (segmentsTouch(edges[i].a, edges[i].b, edges[j].a, edges[j].b)) return true;
-    }
-  }
-  return false;
+  const grid = buildCrossGrid(edges, toGridUnits(OVERLAP_DETECT_TOLERANCE_MM));
+  return anyEdgePair(edges, segments.length, grid, (first, second) =>
+    segmentsTouch(first.a, first.b, second.a, second.b)
+  );
 }
