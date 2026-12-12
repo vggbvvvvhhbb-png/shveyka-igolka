@@ -23,6 +23,16 @@ import { REFERENCE_BODY } from "../src/supplier/fixtures/reference-body";
 import { DEFAULT_SEAM_ALLOWANCE_MM } from "../src/norms";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 
+/**
+ * Пробник меряет покрытие **с выводом графа швов** — иначе он мерял бы
+ * объявленные швы и повторял бы реестр от 08.12.
+ *
+ * Вывод включается явно: пока булева стадия объединения полос припуска не
+ * переписана, его можно выключить флагом (решение 81), и реестр покрытия
+ * должен отражать то, что вывод даёт.
+ */
+process.env.SHVEYKA_DERIVED_SEAM_GRAPH = "1";
+
 /** Спецификация формы поставщика по шаблону. */
 function specFor(templateId: string): DesignSpec {
   return {

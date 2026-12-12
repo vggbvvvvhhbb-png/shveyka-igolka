@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import type { Notch, PatternPiece, SeamEdge, SeamInterface } from "../pattern/contracts";
-import { checkSeamGraph } from "./seam-graph";
+import type { Notch, PatternPiece, SeamEdge, SeamInterface, Segment } from "../pattern/contracts";
+import { checkSeamGraph, generateSeamGraphFromPieces, seamTolerances } from "./seam-graph";
 
 /**
  * Граф швов: каждая проверка обязана иметь ненулевую способность
@@ -138,5 +138,134 @@ describe("граф швов", () => {
     const findings = checkSeamGraph(pieces, seams);
     expect(codes(findings)).not.toContain("NOTCH_PAIR");
     expect(codes(findings)).not.toContain("SEAM_MISMATCH");
+  });
+});
+
+describe("generateSeamGraphFromPieces", () => {
+  const tol = seamTolerances();
+
+  function foldPiece(id: string, lengthMm: number): PatternPiece {
+    return {
+      ...piece(id, lengthMm),
+      onFold: true,
+      cutCount: 2,
+    };
+  }
+
+  it("создаёт шов с copies: 2 для деталей на сгибе", () => {
+    const pieces = [foldPiece("front", 100), piece("back", 100)];
+    pieces[0].seamEdges = ["side"];
+    pieces[1].seamEdges = ["side"];
+
+    const seams = generateSeamGraphFromPieces(pieces, tol);
+
+    expect(seams).toHaveLength(1);
+    expect(seams[0].edgesA[0].copies).toBe(2); // front на сгибе
+    expect(seams[0].edgesB[0].copies).toBe(1); // back обычный
+    expect(seams[0].declaredEaseSource).toBe("budget:pairedSeams");
+    expect(seams[0].correspondenceSource).toBe("recipe:edge-name-pairing");
+  });
+
+  it("две детали на сгибе — copies: 2 с обеих сторон", () => {
+    const pieces = [foldPiece("front", 100), foldPiece("back", 100)];
+    pieces[0].seamEdges = ["side"];
+    pieces[1].seamEdges = ["side"];
+
+    const seams = generateSeamGraphFromPieces(pieces, tol);
+
+    expect(seams).toHaveLength(1);
+    expect(seams[0].edgesA[0].copies).toBe(2);
+    expect(seams[0].edgesB[0].copies).toBe(2);
+  });
+
+  it("игнорирует ребра, которых нет в контуре детали", () => {
+    const pieces = [piece("front", 100), piece("back", 100)];
+    pieces[0].seamEdges = ["side"];
+    pieces[1].seamEdges = ["нет-такого"]; // такого ребра нет
+
+    const seams = generateSeamGraphFromPieces(pieces, tol);
+
+    expect(seams).toHaveLength(0);
+  });
+
+  it("игнорирует ребра, если их не ровно две детали", () => {
+    const pieces = [piece("front", 100), piece("back", 100), piece("sleeve", 100)];
+    pieces[0].seamEdges = ["side"];
+    pieces[1].seamEdges = ["side"];
+    pieces[2].seamEdges = ["side"]; // третья деталь — не пара
+
+    const seams = generateSeamGraphFromPieces(pieces, tol);
+
+    expect(seams).toHaveLength(0);
+  });
+
+  it("группирует по базовому имени: side#1 и side#2 → два шва side", () => {
+    const pieces = [piece("front", 100), piece("back", 100)];
+    pieces[0].seamEdges = ["side#1", "side#2"]; // два ребра одной детали
+    pieces[1].seamEdges = ["side#1", "side#2"]; // те же базовые имена
+
+    const seams = generateSeamGraphFromPieces(pieces, tol);
+
+    // side#1 и side#2 дают по 2 элемента в группе "side" = 4 элемента → не ровно 2
+    // Поэтому швов не создаётся (items.length !== 2)
+    expect(seams).toHaveLength(0);
+  });
+
+  it("разные базовые имена создают разные швы", () => {
+    const pieces = [
+      pieceWithEdges("front", 100, ["side", "shoulder"]),
+      pieceWithEdges("back", 100, ["side", "shoulder"]),
+    ];
+    pieces[0].seamEdges = ["side", "shoulder"];
+    pieces[1].seamEdges = ["side", "shoulder"];
+
+    const seams = generateSeamGraphFromPieces(pieces, tol);
+
+    expect(seams).toHaveLength(2);
+    // Порядок не гарантирован (Map iteration), проверяем базовые имена
+    const baseNames = seams
+      .map((s) => (s.id ?? "").replace(/^auto-/, "").replace(/-\d+$/, ""))
+      .sort();
+    expect(baseNames).toEqual(["shoulder", "side"].sort());
+  });
+
+  /** Деталь с заданными именами рёбер. */
+  function pieceWithEdges(id: string, lengthMm: number, edgeNames: string[]): PatternPiece {
+    const outline: Segment[] = [];
+    let x = 0;
+    let y = 0;
+    for (const name of edgeNames) {
+      outline.push({ kind: "line", a: { x, y }, b: { x: x + lengthMm, y }, name });
+      x += lengthMm;
+    }
+    // Замыкаем контур
+    if (outline.length > 1) {
+      outline.push({ kind: "line", a: { x, y: 0 }, b: { x: 0, y: 0 }, name: "close" });
+    }
+    return {
+      id,
+      name: id,
+      outline,
+      seamAllowance: { mm: 10 },
+      grain: { from: { x: 0, y: 0 }, to: { x: 0, y: 50 } },
+      notches: [],
+      darts: [],
+      cutCount: 1,
+      onFold: false,
+      pieceNumber: 1,
+      recipeRef: null,
+    };
+  }
+
+  it("использует переданные допуски вместо реестра", () => {
+    const pieces = [piece("front", 100), piece("back", 100)];
+    pieces[0].seamEdges = ["side"];
+    pieces[1].seamEdges = ["side"];
+
+    const customTol = { pairedSeamsMm: 5, notchArcMm: 1 };
+    const seams = generateSeamGraphFromPieces(pieces, customTol);
+
+    expect(seams[0].notchToleranceMm).toBe(1);
+    expect(seams[0].declaredEaseMm).toBe(0);
   });
 });

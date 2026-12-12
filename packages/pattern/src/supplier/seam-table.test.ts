@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { SupplierProgram } from "@shveyka/core/supplier/contract";
 import { checkSeamGraph, seamSideLength } from "@shveyka/core/supplier/seam-graph";
 import { createFreesewingAdapter } from "./freesewing";
+import { DERIVED_SEAM_CORRESPONDENCE_SOURCE } from "./seam-graph-publish";
 import { REFERENCE_BODY } from "./fixtures/reference-body";
 
 /**
@@ -30,15 +31,30 @@ async function buildCornelius() {
 }
 
 describe("Таблица соответствия Cornelius", () => {
-  it("выводит ровно те швы, которые объявлены", async () => {
+  it("выводит объявленные швы и выведенные, сверенные измерением", async () => {
     const { bundle } = await buildCornelius();
-    expect(bundle.seams.map((seam) => seam.id).sort()).toEqual([
-      "cornelius:fly",
-      "cornelius:inside",
-      "cornelius:legband-back",
-      "cornelius:legband-front",
-      "cornelius:pocket",
-    ]);
+    const ids = bundle.seams.map((seam) => seam.id);
+
+    // Объявленные таблицей швы — все на месте и ни один не подменён.
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        "cornelius:fly",
+        "cornelius:inside",
+        "cornelius:legband-back",
+        "cornelius:legband-front",
+        "cornelius:pocket",
+      ])
+    );
+
+    // Швы, выведенные по точкам конструкции, помечены своим источником: их
+    // соответствие точек не заявлено, а выведено, и подтверждено измерением
+    // (следующая проверка сводит стороны каждого шва по длине).
+    const derived = bundle.seams.filter((seam) => (seam.id ?? "").startsWith("cornelius:derived:"));
+    expect(derived.length).toBeGreaterThan(0);
+    for (const seam of derived) {
+      expect(seam.correspondenceSource).toBe(DERIVED_SEAM_CORRESPONDENCE_SOURCE);
+    }
+
     // Ни у одного шва нет «проверять нечем»: у каждого назван источник
     // прибавки и источник соответствия точек.
     for (const seam of bundle.seams) {
@@ -107,9 +123,10 @@ describe("Таблица соответствия Cornelius", () => {
     const unattached = findings.find((finding) => finding.code === "PIECE_UNATTACHED");
     expect(unattached).toBeDefined();
     expect(unattached?.kind).toBe("note");
-    // Пояс и обтачка кармана не входят ни в один объявленный шов — это
-    // должно быть видно, а не спрятано.
+    // Пояс входит ни в один шов — это должно быть видно, а не спрятано.
     expect(unattached?.human).toContain("waistband");
-    expect(unattached?.human).toContain("pocketFacing");
+    // Обтачка кармана теперь связана: шов выведен по точкам конструкции и
+    // подтверждён измерением сторон, поэтому в заметке её уже нет.
+    expect(unattached?.human).not.toContain("pocketFacing");
   });
 });

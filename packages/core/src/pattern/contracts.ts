@@ -450,6 +450,13 @@ export const DesignSpecSchema = z.object({
       templateId: z.string().min(1),
     })
     .optional(),
+  // Граф швов: явные пары сторон со заявленной прибавкой.
+  // Ключевой контракт §2: "Пара шва — это явная пара сторон. Значение прибавки
+  // обязано прийти извне (из бюджета прибавок или из режима шитья), а не из
+  // разности длин: иначе проверка '|L1-L2| <= declaredEase' всегда выполняется
+  // и ничего не проверяет." Источник прибавки (declaredEaseSource) обязателен
+  // для error-гейта 1 (SEAM_MISMATCH).
+  seams: z.array(z.lazy(() => SeamInterfaceSchema)).optional(),
 });
 
 export type DesignSpec = z.infer<typeof DesignSpecSchema>;
@@ -836,6 +843,13 @@ export interface PatternSet {
   pieces: PatternPiece[];
   version: number;
   qc: QcReport;
+  /**
+   * Граф швов: явные пары сторон со заявленной прибавкой.
+   *
+   * Генерируется автоматически из piece.seamEdges, если не задан в спеке.
+   * Нужен для гейта 1 (SEAM_MISMATCH) и для UI инспектора.
+   */
+  seams: SeamInterface[];
   /**
    * Откуда взята выкройка (§3.3).
    *

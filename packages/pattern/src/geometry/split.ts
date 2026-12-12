@@ -148,6 +148,142 @@ export function segmentTAtPoint(
 }
 
 /**
+ * Рамка сегмента: прямоугольник, внутри которого лежит весь сегмент.
+ *
+ * Для кривой это рамка контрольных точек — внешняя, но верная: кривая Безье
+ * всегда внутри выпуклой оболочки своих контрольных точек. Для дуги — рамка
+ * круга. Обе дают заведомо внешнюю рамку, и на этом основании строится сетка.
+ */
+function segmentBounds(segment: Segment): {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+} {
+  if (segment.kind === "line") {
+    return {
+      minX: Math.min(segment.a.x, segment.b.x),
+      minY: Math.min(segment.a.y, segment.b.y),
+      maxX: Math.max(segment.a.x, segment.b.x),
+      maxY: Math.max(segment.a.y, segment.b.y),
+    };
+  }
+  if (segment.kind === "arc") {
+    return {
+      minX: segment.center.x - segment.r,
+      minY: segment.center.y - segment.r,
+      maxX: segment.center.x + segment.r,
+      maxY: segment.center.y + segment.r,
+    };
+  }
+  return {
+    minX: Math.min(segment.a.x, segment.c1.x, segment.c2.x, segment.b.x),
+    minY: Math.min(segment.a.y, segment.c1.y, segment.c2.y, segment.b.y),
+    maxX: Math.max(segment.a.x, segment.c1.x, segment.c2.x, segment.b.x),
+    maxY: Math.max(segment.a.y, segment.c1.y, segment.c2.y, segment.b.y),
+  };
+}
+
+/** Найденный сегмент: его индекс в контуре и параметр точки на нём. */
+export type SegmentHit = {
+  /** Индекс сегмента в контуре. */
+  segmentIndex: number;
+  /** Параметр точки на сегменте, 0..1. */
+  t: number;
+};
+
+/**
+ * Поиск сегмента, на котором лежит точка.
+ *
+ * Перебор всех сегментов контура — дорогая операция: для кривой поиск идёт
+ * выборкой по 64 шагам. Вывод графа швов ищет на контуре каждую точку
+ * конструкции, а точек на детали сотни, и перебор превращает сборку формы в
+ * минуты вместо секунд.
+ *
+ * Поэтому сегменты раскладываются по равномерной сетке: у каждого сегмента
+ * заранее известна рамка, и в ячейку попадают только те сегменты, рамка
+ * которых её накрывает. Поиск идёт по кандидатам ячейки, а не по всем
+ * сегментам. Ответ тот же — сегмент с наименьшим параметром `t`, — потому
+ * что рамка сегмента всегда шире самого сегмента, и истинное совпадение
+ * кандидатом не теряется.
+ */
+export type SegmentLookup = {
+  /** Сегмент, на котором лежит точка, и параметр точки на нём. */
+  find: (point: Point, tolerance?: number) => SegmentHit | null;
+};
+
+/** Число ячеек сетки по стороне: больше — точнее, но больше памяти. */
+const LOOKUP_GRID_CELLS = 64;
+
+/** Строит сетку сегментов для поиска точки на контуре. */
+export function buildSegmentLookup(segments: Segment[]): SegmentLookup {
+  // Сегментов мало — сетка не окупится, ищем перебором.
+  if (segments.length <= 16) {
+    return {
+      find: (point, tolerance = SPLIT_TOLERANCE_MM) => {
+        let best: SegmentHit | null = null;
+        for (let index = 0; index < segments.length; index += 1) {
+          const t = segmentTAtPoint(segments[index], point, tolerance);
+          if (t === null) continue;
+          if (!best || t < best.t) best = { segmentIndex: index, t };
+        }
+        return best;
+      },
+    };
+  }
+
+  const boxes = segments.map((segment) => segmentBounds(segment));
+  const minX = Math.min(...boxes.map((box) => box.minX));
+  const minY = Math.min(...boxes.map((box) => box.minY));
+  const maxX = Math.max(...boxes.map((box) => box.maxX));
+  const maxY = Math.max(...boxes.map((box) => box.maxY));
+  const width = Math.max(maxX - minX, 1);
+  const height = Math.max(maxY - minY, 1);
+  const cellWidth = width / LOOKUP_GRID_CELLS;
+  const cellHeight = height / LOOKUP_GRID_CELLS;
+
+  /** Ячейка сетки → индексы сегментов, чья рамка её накрывает. */
+  const cells = new Map<string, number[]>();
+  const cellKey = (column: number, row: number): string => `${column}:${row}`;
+
+  boxes.forEach((box, index) => {
+    const firstColumn = Math.max(0, Math.floor((box.minX - minX) / cellWidth));
+    const lastColumn = Math.min(LOOKUP_GRID_CELLS - 1, Math.floor((box.maxX - minX) / cellWidth));
+    const firstRow = Math.max(0, Math.floor((box.minY - minY) / cellHeight));
+    const lastRow = Math.min(LOOKUP_GRID_CELLS - 1, Math.floor((box.maxY - minY) / cellHeight));
+    for (let column = firstColumn; column <= lastColumn; column += 1) {
+      for (let row = firstRow; row <= lastRow; row += 1) {
+        const key = cellKey(column, row);
+        const bucket = cells.get(key);
+        if (bucket) bucket.push(index);
+        else cells.set(key, [index]);
+      }
+    }
+  });
+
+  return {
+    find: (point, tolerance = SPLIT_TOLERANCE_MM) => {
+      const column = Math.min(
+        LOOKUP_GRID_CELLS - 1,
+        Math.max(0, Math.floor((point.x - minX) / cellWidth))
+      );
+      const row = Math.min(
+        LOOKUP_GRID_CELLS - 1,
+        Math.max(0, Math.floor((point.y - minY) / cellHeight))
+      );
+      const candidates = cells.get(cellKey(column, row)) ?? [];
+      let best: SegmentHit | null = null;
+      for (const index of candidates) {
+        const t = segmentTAtPoint(segments[index], point, tolerance);
+        if (t === null) continue;
+        if (!best || t < best.t) best = { segmentIndex: index, t };
+      }
+      return best;
+    },
+  };
+}
+
+/**
  * Разрезает контур в перечисленных точках.
  *
  * `remap` нужен, чтобы не потерять надсечки: надсечка задаётся долей `t` на

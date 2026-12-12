@@ -3,6 +3,18 @@ import { segmentLength } from "../pattern/geometry";
 import { readRegistry } from "../registry/paths";
 
 /**
+ * Базовое имя ребра.
+ *
+ * Разрезанное ребро состоит из кусков «waist», «waist#2», «waist#3». Для
+ * контролёра это всё ещё одно ребро — длины надо складывать, — поэтому группировка
+ * идёт по базовому имени.
+ */
+function baseEdgeName(name: string): string {
+  const marker = name.indexOf("#");
+  return marker < 0 ? name : name.slice(0, marker);
+}
+
+/**
  * Граф швов: единственное место, где решается, сойдутся ли швы.
  *
  * Модуль отвечает на три вопроса, и ответы на них должны быть одни и те же
@@ -648,4 +660,70 @@ function checkNotchPairs(
   }
 
   return findings;
+}
+
+/**
+ * Генерирует граф швов из деталей собственной базы.
+ *
+ * Для наших рецептов нет таблицы соответствия поставщика, но детали имеют
+ * `seamEdges` — имена рёбер, которые должны сшиваться. Эта функция группирует
+ * рёбра по базовому имени (как `walkSeams`) и создаёт явные пары швов.
+ *
+ * Источники норм:
+ * - `declaredEaseMm` / `declaredEaseSource`: бюджет `pairedSeams` (гейт 1)
+ * - `notchToleranceMm` / `notchToleranceSource`: бюджет `notchArcPosition` (CT-3)
+ * - `correspondenceSource`: «recipe:edge-name-pairing» — парность по имени ребра
+ *
+ * Это позволяет гейту 1 (SEAM_MISMATCH) работать и для собственной базы.
+ */
+export function generateSeamGraphFromPieces(
+  pieces: PatternPiece[],
+  tolerances?: SeamTolerances
+): SeamInterface[] {
+  const tol = tolerances ?? seamTolerances();
+  const byBaseName = new Map<string, Array<{ piece: PatternPiece; edge: string }>>();
+
+  // Группируем рёбра по базовому имени (как в walkSeams)
+  for (const piece of pieces) {
+    for (const edgeName of piece.seamEdges ?? []) {
+      const base = baseEdgeName(edgeName);
+      const list = byBaseName.get(base) ?? [];
+      list.push({ piece, edge: edgeName });
+      byBaseName.set(base, list);
+    }
+  }
+
+  const seams: SeamInterface[] = [];
+  let seamIndex = 0;
+
+  for (const [baseName, items] of byBaseName) {
+    // Только пары: если ровно 2 детали имеют это ребро — это шов
+    if (items.length !== 2) continue;
+
+    const [itemA, itemB] = items;
+
+    // Проверяем, что рёбра реально существуют в контурах
+    const hasEdgeA = hasEdge(itemA.piece, itemA.edge);
+    const hasEdgeB = hasEdge(itemB.piece, itemB.edge);
+    if (!hasEdgeA || !hasEdgeB) continue;
+
+    seamIndex += 1;
+    const seamId = `auto-${baseName}-${seamIndex}`;
+
+    seams.push({
+      id: seamId,
+      edgesA: [{ piece: itemA.piece.id, edge: itemA.edge, copies: itemA.piece.onFold ? 2 : 1 }],
+      edgesB: [{ piece: itemB.piece.id, edge: itemB.edge, copies: itemB.piece.onFold ? 2 : 1 }],
+      declaredEaseMm: 0, // посадка равна 0 для обычных швов; прибавка считается в рецепте
+      declaredEaseSource: "budget:pairedSeams",
+      declaredEaseFraction: null,
+      notchToleranceMm: tol.notchArcMm,
+      notchToleranceSource: "budget:notchArcPosition",
+      seamType: "plain",
+      mode: "arc-length",
+      correspondenceSource: "recipe:edge-name-pairing",
+    });
+  }
+
+  return seams;
 }
