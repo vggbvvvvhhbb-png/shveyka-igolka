@@ -11,8 +11,8 @@
  */
 
 import { mkdirSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
 import { resolve } from "node:path";
+import sharp from "sharp";
 import type { DesignSpec, PatternPiece, Segment } from "@shveyka/core/pattern/contracts";
 import { buildPatternSet } from "../src/build";
 import { bezierPoints, type P } from "../src/base/curves";
@@ -291,9 +291,6 @@ ${body}
   console.log(`\nSVG: ${svgPath}`);
 
   try {
-    // sharp лежит в корне монорепозитория: pnpm не поднимает его в пакет.
-    const rootRequire = createRequire(resolve("../../package.json"));
-    const sharp = rootRequire("sharp");
     const png = await sharp(Buffer.from(svg)).png().toBuffer();
     const pngPath = resolve(outDir, `${key}.png`);
     writeFileSync(pngPath, png);

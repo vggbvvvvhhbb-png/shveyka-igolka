@@ -1,0 +1,25 @@
+{
+  "model": "gpt-6-luna@relay.fast",
+  "calibratedAt": "2026-12-09T18:45:00.000Z",
+  "status": "decorative",
+  "protocol": "2.0.0",
+  "fpr": 0.235,
+  "fprThreshold": 0.02,
+  "excludedFromReleaseGate": true,
+  "reason": "FPR 23.5% exceeds §6.2 threshold (2%) by 12x; gate cannot be release-blocking per §6.2 (detectionRate)",
+  "visualGateEfficacySummary": {
+    "triangle-notches": { "n": 68, "dr": 1.0, "fpr": 0.235 },
+    "no-darts": { "n": 8, "dr": 1.0, "fpr": 0.0 },
+    "mirrored-piece": { "n": 8, "dr": 1.0, "fpr": 0.235 },
+    "chord-instead-curve": { "n": 14, "dr": 1.0, "fpr": 0.0 },
+    "label-overlap": { "n": 17, "dr": 1.0, "fpr": 0.0 }
+  },
+  "codeOraclesActivated": ["hasCrossingLine", "dartCount", "dashedOutsideSolid", "labelOverlaps"],
+  "vlmScope": ["pieceClass"],
+  "nextSteps": [
+    "Raise n ≥ 48 per class via parametrization (currently 8-68)",
+    "Fix pieceClass normalization (Russian labels → enum) to measure VLM accuracy",
+    "Add reference images (Irina's photos) to test set",
+    "Re-evaluate eye status after n ≥ 48 and pieceClass fixed"
+  ]
+}

@@ -12,6 +12,14 @@ out/
 .turbo/
 dev-log.txt
 
+# Кэш и рабочие артефакты прогонов: ускоряют работу, но не часть репозитория.
+# Кэш собранных якорей стенда (content-addressed), картинки визуальной сверки,
+# промежуточные папки ревью.
+.cache/
+artifacts/visual-review/
+tmp-visual-review/
+packages/tmp-visual-review/
+
 # Служебные файлы IDE и агентов
 .tsbuildinfo
 *.tsbuildinfo

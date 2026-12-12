@@ -1,12 +1,13 @@
 /**
  * Клиентская генерация графа швов.
  *
- * В браузере нет доступа к реестру бюджетов и node:path, поэтому используется
- * упрощённая версия с фоллбэками допусков. Это позволяет превью в студии
- * показывать граф швов до отправки на сервер.
+ * В браузере нет доступа к реестру через `node:fs`, поэтому нормы берутся из
+ * того же JSON-реестра, что и на сервере, — прямым импортом. Так клиент и
+ * сервер считают по одним и тем же допускам, и разойтись они молча не могут.
  */
 
 import type { PatternPiece, SeamInterface } from "@shveyka/core/pattern/contracts";
+import { NOTCH_ARC_TOLERANCE_MM, SEAM_TOLERANCE_MM } from "./norms";
 
 /** Базовое имя ребра (клиентская версия). */
 export function baseEdgeName(name: string): string {
@@ -19,17 +20,23 @@ export function hasEdge(piece: PatternPiece, edge: string): boolean {
   return piece.outline.some((segment) => segment.name === edge);
 }
 
-/** Допуски клиента (фоллбэк, так как реестр недоступен в браузере). */
+/**
+ * Допуски клиента — те же, что в реестре.
+ *
+ * Раньше здесь стояли числа, вписанные руками: они могли разойтись с
+ * `registry/budgets.json`, и расхождение никто не замечал.
+ */
 const CLIENT_TOLERANCES = {
-  pairedSeamsMm: 2,
-  notchArcMm: 0.5,
+  pairedSeamsMm: SEAM_TOLERANCE_MM,
+  notchArcMm: NOTCH_ARC_TOLERANCE_MM,
 };
 
 /**
  * Генерирует граф швов из деталей для клиентского превью.
  *
- * В браузере нет доступа к реестру бюджетов, поэтому используются фоллбэки.
- * Это позволяет SeamGraphInspector показывать граф швов в превью до отправки на сервер.
+ * Допуски берутся из того же реестра, что и на сервере, — прямой импорт JSON
+ * работает и в браузере. Так клиент и сервер считают по одним и тем же
+ * величинам, и разойтись они молча не могут.
  */
 export function generateSeamGraphClient(pieces: PatternPiece[]): SeamInterface[] {
   const byBaseName = new Map<string, Array<{ piece: PatternPiece; edge: string }>>();
