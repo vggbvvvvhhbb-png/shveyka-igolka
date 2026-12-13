@@ -190,7 +190,7 @@ export default function TruthPage() {
             <p className="mt-3 text-sm text-ink-2">Покрытие не измерено.</p>
           )}
 
-          <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <div className="mt-4 grid gap-4 md:grid-cols-2 lg:grid-cols-4">
             <div>
               <p className="text-xs text-ink-3">Дефекты, которые никто не поймал</p>
               {gates.blindSpots.length === 0 ? (
@@ -231,6 +231,26 @@ export default function TruthPage() {
                     </li>
                   ))}
                 </ul>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-ink-3">Измерить нечем — классы дефектов без замера</p>
+              {gates.unmeasuredMutations.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Таких нет.</p>
+              ) : (
+                <>
+                  <p className="mt-1 text-xs text-ink-3">
+                    Слепых пятен выше — это про пойманные и непойманные дефекты. А эти классы не
+                    измерялись вовсе: их ни видно, ни поймать пока нечем.
+                  </p>
+                  <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                    {gates.unmeasuredMutations.map((item) => (
+                      <li key={item.id}>
+                        {item.label}: {item.note}
+                      </li>
+                    ))}
+                  </ul>
+                </>
               )}
             </div>
           </div>

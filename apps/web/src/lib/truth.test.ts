@@ -53,6 +53,32 @@ describe("витрина правды", () => {
     expect(snapshot.unverifiedCount).toBeGreaterThan(0);
   });
 
+  it("классы дефектов без замера опубликованы с причиной", () => {
+    // «Слепых пятен нет» читается как «мы всё проверяем». Если часть классов
+    // дефектов не измерена вовсе, витрина обязана говорить и об этом — иначе
+    // счётчик DR выглядит лучше, чем он есть.
+    const registry = readRegistry<{
+      method?: {
+        mutations?: { id: string; measured?: boolean; note?: string }[];
+      };
+    }>("gate-efficacy.json");
+    const unmeasuredInRegistry = (registry.method?.mutations ?? []).filter(
+      (mutation) => mutation.measured === false
+    );
+    const snapshot = gatesSnapshot();
+
+    expect(snapshot.unmeasuredMutations.length).toBe(unmeasuredInRegistry.length);
+    expect(snapshot.unmeasuredMutations.length).toBeGreaterThan(0);
+    for (const item of snapshot.unmeasuredMutations) {
+      expect(item.note.length).toBeGreaterThan(0);
+      expect(item.label.length).toBeGreaterThan(0);
+    }
+    const ids = snapshot.unmeasuredMutations.map((item) => item.id);
+    for (const mutation of unmeasuredInRegistry) {
+      expect(ids).toContain(mutation.id);
+    }
+  });
+
   it("визуальный контроль показан со своим статусом и порогом", () => {
     const visual = visualSnapshot();
     if (!visual.measured) {

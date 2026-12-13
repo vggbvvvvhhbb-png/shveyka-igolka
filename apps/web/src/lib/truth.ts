@@ -57,6 +57,22 @@ type EfficacyRegistry = {
     coverageGaps?: { id: string; count: number; witness: string }[];
     /** Покрытие предметом: сколько изделий гейту есть что проверять. */
     coverage?: { anchors: number; anchorsWithDeclaredPairs: number; declaredPairs: number };
+    /**
+     * Каталог мутаций целиком — с признаком «измерить нечем».
+     *
+     * Нужен ради одного класса: мутации, у которой нет измеримого гейта
+     * или которая не дефект вменяемости. Такая мутация не попадает ни в
+     * знаменатель DR, ни в слепые пятна — и без отдельного списка витрина
+     * сказала бы «слепых пятен нет», а на деле часть дефектов не проверяется
+     * вовсе. Причина не измеримости лежит в `note` и обязана быть видна.
+     */
+    mutations?: {
+      id: string;
+      label: string;
+      gate?: number | null;
+      measured?: boolean;
+      note?: string;
+    }[];
   };
   gates: Record<string, MeasuredGate>;
 };
@@ -114,6 +130,14 @@ export type GatesSnapshot = {
   legalVariants: { id: string; count: number; witness: string }[];
   /** Пробелы покрытия: дефект есть, а свойство его не видит. */
   coverageGaps: { id: string; count: number; witness: string }[];
+  /**
+   * Классы дефектов, для которых замера нет: измерить нечем.
+   *
+   * Отдельный список, а не сноска: «слепых пятен нет» читается как «мы всё
+   * проверяем», и это неправда, пока часть классов дефектов не измерена
+   * вовсе. У каждой записи есть причина — почему замера нет.
+   */
+  unmeasuredMutations: { id: string; label: string; gate: number | null; note: string }[];
   /** Покрытие предметом: сколько изделий гейту есть что проверять. */
   coverage: { anchors: number; anchorsWithDeclaredPairs: number; declaredPairs: number } | null;
 };
@@ -182,6 +206,14 @@ export function gatesSnapshot(): GatesSnapshot {
     blindSpots: efficacy.method?.blindSpots ?? [],
     legalVariants: efficacy.method?.legalVariants ?? [],
     coverageGaps: efficacy.method?.coverageGaps ?? [],
+    unmeasuredMutations: (efficacy.method?.mutations ?? [])
+      .filter((mutation) => mutation.measured === false)
+      .map((mutation) => ({
+        id: mutation.id,
+        label: mutation.label,
+        gate: mutation.gate ?? null,
+        note: mutation.note ?? "причина не измеримости не записана",
+      })),
     coverage: efficacy.method?.coverage ?? null,
   };
 }
