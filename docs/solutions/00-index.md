@@ -87,6 +87,7 @@
 | 80  | [Сагитта припуска: кривую режем по допуску, а не двенадцатью отрезками](80-sagitta-offset-tolerance.md)                    | §5.7        | `packages/pattern/src/geometry/offset`                                                                                                                     |
 | 81  | [Гейт 18 как физическое свойство, детектор наложения, скорость сборки](81-gate18-and-speed.md)                             | §8.6 §5.7   | `packages/pattern/src/qc/allowance` + `packages/pattern/src/geometry/offset` + `packages/pattern/src/geometry/split`                                       |
 | 82  | [Булева стадия на Clipper2, честный стенд DR/FPR, золотой набор припуска](82-clipper2-union-stand-golden.md)               | §8.6 §5.7   | `packages/pattern/src/geometry/boolean` + `packages/pattern/src/qc/efficacy` + `packages/core/src/registry`                                                |
+| 83  | [Пары надсечек по координатам, честная мера съеденного припуска](83-notch-pairs-and-eaten-allowance.md)                    | §8.6 §5.7   | `packages/core/src/supplier/seam-graph` + `packages/pattern/src/qc/allowance` + `packages/pattern/src/geometry/boolean`                                    |
 
 Решение 25 заменено решением 26: пазловые листы с волнистой рамкой сняты с
 печати, формат `a4-puzzle` удалён из словаря ядра. Решение 25 остаётся в
