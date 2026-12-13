@@ -61,6 +61,8 @@ import {
 } from "../geometry/path";
 import { baseEdgeName } from "../geometry/split";
 import { DEFAULT_MITER_LIMIT, offsetPathPerEdge } from "../geometry/offset";
+import { coveredAreaMm } from "../geometry/boolean";
+import { toGridSegment } from "../geometry/grid";
 import { buildPieceAllowance, hasAllowance, notchSegments } from "../export/svg";
 import {
   ALLOWANCE_AREA_TOLERANCE_FRACTION,
@@ -336,10 +338,16 @@ function checkMiterOfConcaveVertices(piece: PatternPiece, allowance: Segment[]):
  * Расхождение означает, что полоса где-то смыкается сама с собой и припуск
  * теряется: на бумаге припуск один, а ткани в обрезке меньше.
  *
- * Ожидаемая площадь считается независимо: полоса заявленной ширины до
- * булевой стадии (`union: false`), то есть без объединения полос с деталью.
- * Объединение только заполняет дыры, поэтому разница — это ровно то, что
- * было съедено.
+ * Съеденное считается двумя правилами заливки одного и того же отложенного
+ * пути: по ненулевому — объединение (то, что напечатано), по чётному — только
+ * ткань, покрытая один раз. Разница между ними и есть та ткань, которую
+ * объединение съело.
+ *
+ * Раньше ожидаемая площадь считалась как алгебраическая площадь отложенного
+ * пути. Путь самопересекается (в этом и смысл объединения), и алгебраическая
+ * площадь такого пути ничего не значит: на одной детали она уходила в минус,
+ * на другой считала срез угла за «съеденную ткань». Сравнивать пришлось
+ * несуществующие величины, и гейт ругался на верные выкройки.
  */
 function checkAllowanceStripArea(piece: PatternPiece, allowance: Segment[]): QcIssue[] {
   const issues: QcIssue[] = [];
@@ -356,7 +364,6 @@ function checkAllowanceStripArea(piece: PatternPiece, allowance: Segment[]): QcI
 
   const pieceArea = pathArea(piece.outline);
   const drawn = pathArea(allowance) - pieceArea;
-  const expected = pathArea(declared) - pieceArea;
 
   // Припуск добавляет ткань, а не отнимает её. Если полоса ушла внутрь детали,
   // напечатанная деталь окажется больше, чем вырезанная, — это уже другой
@@ -375,22 +382,28 @@ function checkAllowanceStripArea(piece: PatternPiece, allowance: Segment[]): QcI
     return issues;
   }
 
-  const difference = Math.abs(drawn - expected);
+  // Съеденное объединением: ткань, покрытая отложенным путём дважды.
+  // Объединение (то, что напечатано) считается по правилу «ненулевое», а
+  // полоса, покрытая один раз, — по правилу «чётности». Разница между ними и
+  // есть та ткань, которую объединение съело: деталь в полосе сокращается,
+  // и кусок детали, покрытый дважды, в площадь полосы не входит.
+  const grid = declared.map(toGridSegment);
+  const singleCovered = coveredAreaMm(grid, true) - pieceArea;
+  const eaten = drawn - singleCovered;
   const tolerance = Math.max(
     ALLOWANCE_AREA_TOLERANCE_MM2,
-    ALLOWANCE_AREA_TOLERANCE_FRACTION * Math.abs(expected)
+    ALLOWANCE_AREA_TOLERANCE_FRACTION * Math.abs(drawn)
   );
-  if (difference <= tolerance) return issues;
+  if (eaten <= tolerance) return issues;
 
   const width = Math.max(piece.seamAllowance.mm, 0);
   issues.push({
     level: "error",
     code: "ALLOWANCE_AREA",
     human:
-      `У детали «${piece.name}» полоса припуска не совпадает с заявленной: ` +
-      `вместо примерно ${expected.toFixed(0)} мм² полоса занимает ${drawn.toFixed(0)} мм² ` +
-      `(расхождение ${difference.toFixed(0)} мм²). Полоса смыкается сама с собой ` +
-      `и припуск теряется: ткани в обрезке будет меньше, чем на чертеже. ` +
+      `У детали «${piece.name}» объединение полос припуска съело ${eaten.toFixed(0)} мм² ткани: ` +
+      `полосы смыкаются сами с собой, и в обрезке ткани будет меньше, чем на чертеже ` +
+      `(напечатанная полоса ${drawn.toFixed(0)} мм², допуск ${tolerance.toFixed(0)} мм²). ` +
       `Уменьшите припуск (сейчас ${width} мм) или сделайте деталь шире.`,
     pieces: [piece.id],
   });

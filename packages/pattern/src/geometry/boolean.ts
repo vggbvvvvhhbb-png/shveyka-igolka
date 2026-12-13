@@ -61,6 +61,7 @@ import { FillRule, union as clipperUnion, type Path64 } from "clipper2-ts";
 
 import {
   fromGridSegment,
+  GRID_SCALE,
   gridArcSweep,
   gridSignedArea,
   toGridSegment,
@@ -668,6 +669,37 @@ export function unionSelfGrid(segments: GridSegment[]): GridSegment[] {
     return restored.reverse().map((segment) => reverseSegment(segment));
   }
   return restored;
+}
+
+/**
+ * Площадь области, покрытой путём один раз, мм².
+ *
+ * Правило «чётности» (`EvenOdd`) исключает область, покрытую дважды: остаётся
+ * ровно та ткань, которую путь покрывает один раз. Разница с объединением
+ * («ненулевое» правило) — та ткань, которую объединение съело.
+ *
+ * Обе величины считаются из одного и того же пути, поэтому разница не зависит
+ * от того, как путь обойдён и с какой стороны.
+ */
+export function coveredAreaMm(segments: GridSegment[], evenOdd: boolean): number {
+  if (segments.length < 3) return 0;
+  const { points } = polygonize(segments);
+  if (points.length < 3) return 0;
+
+  const path: Path64 = points.map((point) => ({
+    x: point.x * UNION_RESOLUTION,
+    y: point.y * UNION_RESOLUTION,
+  }));
+  const solution = clipperUnion([path], evenOdd ? FillRule.EvenOdd : FillRule.NonZero);
+  if (solution.length === 0) return 0;
+
+  // Знаковая площадь: внешний контур и дыры считаются навстречу друг другу,
+  // и их сумма — это площадь покрытой области, а не сумма площадей кусков.
+  let doubled = 0;
+  for (const contour of solution) {
+    doubled += contourArea(contour);
+  }
+  return Math.abs(doubled) / (UNION_RESOLUTION * UNION_RESOLUTION) / (GRID_SCALE * GRID_SCALE);
 }
 
 /** Ребро контура в обратном порядке. */
