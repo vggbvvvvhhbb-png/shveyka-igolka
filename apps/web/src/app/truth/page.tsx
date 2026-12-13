@@ -5,8 +5,10 @@ import {
   coverageSnapshot,
   efficacyTrendSnapshot,
   gatesSnapshot,
+  passportSnapshot,
   visualSnapshot,
 } from "@/lib/truth";
+import type { PassportGate } from "@shveyka/pattern/qc/passport";
 
 export const metadata: Metadata = {
   title: "Что проверено — Швейка",
@@ -80,11 +82,33 @@ const GATE_STATUS_LABELS: Record<string, string> = {
   "not-measured": "не измерено",
 };
 
+/** Число по-русски: 0,93 вместо 0.9293. */
+function decimal(value: number | null): string {
+  return value === null ? "—" : value.toFixed(2).replace(".", ",");
+}
+
+/**
+ * Строки паспорта: гейт, его числа и вердикт.
+ *
+ * Числа показаны рядом с названием гейта, а не в отдельной колонке: читать
+ * «DR 0,41» без названия гейта бессмысленно, а «проверено слабо» без числа —
+ * голословно.
+ */
+function passportRows(items: PassportGate[]) {
+  return items.map((item) => (
+    <li key={item.gate}>
+      {item.name}: DR {decimal(item.dr)}, FPR {decimal(item.fpr)} (примеров {item.n})
+      {item.note ? <span className="block text-ink-3">{item.note}</span> : null}
+    </li>
+  ));
+}
+
 export default function TruthPage() {
   const gates = gatesSnapshot();
   const coverage = coverageSnapshot();
   const visual = visualSnapshot();
   const trend = efficacyTrendSnapshot();
+  const passport = passportSnapshot();
 
   return (
     <PageShell
@@ -255,6 +279,59 @@ export default function TruthPage() {
             </div>
           </div>
         </div>
+
+        {/* ---------- Паспорт проверок ---------- */}
+        <Card title="Паспорт проверок">
+          <p className="text-ink-2">
+            Паспорт отвечает на вопрос «что можно считать проверенным» — и отвечает по-человечески:
+            что проверено, что проверено слабо, а что не проверено вовсе. Та же страница печатается
+            в PDF выкройки — перед калибровочным квадратом, чтобы человек увидел её, когда уже решил
+            кроить.
+          </p>
+          <p className="mt-2 text-ink-2">{passport.summary}</p>
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <div>
+              <p className="text-xs text-ink-3">Проверено</p>
+              {passport.verified.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Таких нет.</p>
+              ) : (
+                <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                  {passportRows(passport.verified)}
+                </ul>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-ink-3">Проверено слабо</p>
+              {passport.weak.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Таких нет.</p>
+              ) : (
+                <ul className="mt-1 space-y-1 text-xs text-ink-2">{passportRows(passport.weak)}</ul>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-ink-3">Не проверено</p>
+              {passport.unmeasured.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Таких нет.</p>
+              ) : (
+                <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                  {passportRows(passport.unmeasured)}
+                </ul>
+              )}
+            </div>
+          </div>
+          {passport.falsification.length > 0 ? (
+            <div className="mt-4">
+              <p className="text-xs text-ink-3">
+                План опровержения — чем это проверяется, если замера нет или он слабый
+              </p>
+              <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                {passport.falsification.map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+        </Card>
 
         {/* ---------- Тренд DR ---------- */}
         <div>
