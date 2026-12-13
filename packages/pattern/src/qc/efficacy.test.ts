@@ -106,6 +106,27 @@ describe("прогон gate-efficacy", () => {
         expect(gate.fpr as number, `гейт ${gate.gate}`).toBeLessThanOrEqual(GATE_FPR_MAX);
       }
     }
+
+    // Слепые пятна, законные изменения и пробелы покрытия — разные списки, и
+    // ни один из них не должен пересекаться: иначе одно и то же названо двумя
+    // разными словами — либо дефект записан как законное изменение (и выпал из
+    // DR), либо законное изменение записано как дефект (и попало в слепые
+    // пятна).
+    const blind = new Set(report.blindSpots);
+    for (const legal of report.legalVariants ?? []) {
+      expect(blind.has(legal.id), legal.id).toBe(false);
+      // Свидетельство обязательно: «изделие годное» без объяснения — не ответ.
+      expect(legal.witness.length, legal.id).toBeGreaterThan(0);
+    }
+    for (const gap of report.coverageGaps ?? []) {
+      expect(blind.has(gap.id), gap.id).toBe(false);
+      expect(gap.witness.length, gap.id).toBeGreaterThan(0);
+    }
+    // Законных изменений и пробелов покрытия быть должно: иначе классификатор
+    // молчит, и DR снова считает по всему подряд.
+    expect(
+      (report.legalVariants ?? []).length + (report.coverageGaps ?? []).length
+    ).toBeGreaterThan(0);
   });
 
   it("мутации из каталога §8.6 заведены все", () => {
