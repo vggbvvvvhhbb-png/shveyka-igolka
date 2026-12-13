@@ -604,6 +604,10 @@ function checkParity(
  *   координатам. Отсчёт по дуге от «начала ребра» здесь даёт сотни
  *   миллиметров там, где расхождения нет: сшиваемые рёбра обходятся навстречу
  *   друг другу, и «начало» у них разное.
+ *
+ * Допуск в обоих случаях один (бюджет `notchArcPosition`), и в обоих случаях
+ * это миллиметры: у объявленного шва — к расстоянию по дуге, у выведенного — к
+ * расстоянию между точками. Величина разная по смыслу, число одно.
  */
 function checkNotchPairs(
   byId: Map<string, PatternPiece>,
@@ -676,6 +680,23 @@ function checkNotchPairs(
     const shift = derived
       ? pointShiftMm(byId, notchA, partner)
       : Math.abs(notchA.arcMm - partner.arcMm);
+    if (shift === null) {
+      // Точку надсечки построить не удалось: мерить нечем. Мера по дуге для
+      // выведенного шва здесь не годится — она даёт сотни миллиметров на
+      // заведомо совпадающих деталях, то есть ровно ту ложную тревогу, которую
+      // починка и убирает.
+      findings.push({
+        code: "NOTCH_PAIR",
+        check: "notches",
+        kind: "unverifiable",
+        human:
+          `Шов ${label}: пара «${notchA.pair}» — сверить детали по надсечке нельзя: ` +
+          "точка надсечки не строится по контуру детали.",
+        pieces,
+        seamId: seam.id ?? null,
+      });
+      continue;
+    }
     if (shift > tolerance) {
       findings.push({
         code: "NOTCH_PAIR",
@@ -700,15 +721,25 @@ function checkNotchPairs(
  *
  * Для выведенного шва это честная мера: стороны ограничены общими точками
  * конструкции, и пара надсечек стоит в одной точке — координаты совпадают.
- * Если точку построить не удалось (ребра нет в контуре), возвращается разница
- * по дуге: мера хуже, но не бессмысленная.
+ *
+ * Мера требует, чтобы детали стояли в сборочном положении: у форм
+ * поставщика они стоят (выкройка строится по общим точкам конструкции), а у
+ * разнесённых по листу детальлей расстояние между надсечками ничего бы не
+ * значило.
+ *
+ * Если точку построить не удалось (ребра нет в контуре), возвращается `null`:
+ * мерить нечем, и подменять это мерой по дуге нельзя — она для выведенного
+ * шва даёт сотни миллиметров там, где расхождения нет. На практике сюда не
+ * дойти: шов, ссылающийся на несуществующее ребро, ловится раньше — как
+ * висячий шов, — и до сверки надсечек не доходит. Но если дойдёт, сказать
+ * «сверить нечем» честнее, чем выдать чужую меру за эту.
  */
-function pointShiftMm(byId: Map<string, PatternPiece>, a: SideNotch, b: SideNotch): number {
+function pointShiftMm(byId: Map<string, PatternPiece>, a: SideNotch, b: SideNotch): number | null {
   const pieceA = byId.get(a.piece);
   const pieceB = byId.get(b.piece);
   const pointA = pieceA ? pointOnEdge(pieceA, a.edge, a.t) : null;
   const pointB = pieceB ? pointOnEdge(pieceB, b.edge, b.t) : null;
-  if (!pointA || !pointB) return Math.abs(a.arcMm - b.arcMm);
+  if (!pointA || !pointB) return null;
   return Math.hypot(pointA.x - pointB.x, pointA.y - pointB.y);
 }
 

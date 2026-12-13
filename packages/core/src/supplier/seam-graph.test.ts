@@ -64,7 +64,8 @@ function reversedPiece(id: string, lengthMm: number, notches: Notch[] = []): Pat
   };
 }
 
-/** Шов одной пары рёбер. */ function seam(
+/** Шов одной пары рёбер. */
+function seam(
   id: string,
   a: SeamEdge,
   b: SeamEdge,
@@ -223,6 +224,32 @@ describe("граф швов", () => {
       "unverifiable"
     );
     // Объявленный шов — нарушение: пара объявлена, а второй надсечки нет.
+    const declared = [seam("a:b", { piece: "a", edge: "side" }, { piece: "b", edge: "side" })];
+    const declaredFindings = checkSeamGraph(pieces, declared);
+    expect(declaredFindings.find((finding) => finding.code === "NOTCH_PAIR")?.kind).toBe("fail");
+  });
+
+  it("выведенный шов: парной надсечки нет, а сторона размечена — предупреждение", () => {
+    // Надсечка на стороне A есть, на стороне B — надсечка с другой парой. Пары
+    // «p1» тут не объявлено, и сказать «детали сядут не с той стороны» нельзя:
+    // сказать нечего. Но и «проверено» — тоже нельзя.
+    const pieces = [
+      piece("a", 100, [{ edge: "side", t: 0.5, pair: "p1" }]),
+      piece("b", 100, [{ edge: "side", t: 0.5, pair: "p2" }]),
+    ];
+    const derived = [
+      seam(
+        "a:b",
+        { piece: "a", edge: "side" },
+        { piece: "b", edge: "side" },
+        { origin: "derived" }
+      ),
+    ];
+    const derivedFindings = checkSeamGraph(pieces, derived);
+    expect(derivedFindings.find((finding) => finding.code === "NOTCH_PAIR")?.kind).toBe(
+      "unverifiable"
+    );
+    // Объявленный шов — нарушение: пара объявлена, а парной надсечки нет.
     const declared = [seam("a:b", { piece: "a", edge: "side" }, { piece: "b", edge: "side" })];
     const declaredFindings = checkSeamGraph(pieces, declared);
     expect(declaredFindings.find((finding) => finding.code === "NOTCH_PAIR")?.kind).toBe("fail");
