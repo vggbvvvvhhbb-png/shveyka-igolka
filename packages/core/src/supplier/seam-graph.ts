@@ -744,16 +744,86 @@ function pointShiftMm(byId: Map<string, PatternPiece>, a: SideNotch, b: SideNotc
 }
 
 /**
+ * Сторона объявленного шва: деталь и её рёбра.
+ *
+ * Рёбер может быть несколько: разрезанное ребро («waist», «waist#2») — это
+ * один шов, и длина стороны складывается из кусков.
+ */
+export type DeclaredSeamSide = {
+  /** Деталь стороны. */
+  piece: PatternPiece;
+  /** Рёбра стороны, по порядку объявления. */
+  edges: string[];
+};
+
+/**
+ * Пара объявленных швов: две стороны, которые сшиваются друг с другом.
+ */
+export type DeclaredSeamPair = {
+  /** Базовое имя ребра — общее имя шва. */
+  base: string;
+  /** Первая сторона. */
+  a: DeclaredSeamSide;
+  /** Вторая сторона. */
+  b: DeclaredSeamSide;
+};
+
+/**
+ * Объявленные пары швов: единственный источник правды о том, что с чем сшивается.
+ *
+ * Пара — это **объявление**, а не совпадение имён. Проверка парности идёт по
+ * `seamEdges` детали: ребро, которое рецепт назвал швом, и ребро с тем же
+ * именем у другой детали, — это один шов.
+ *
+ * Почему не по совпадению имён: имя ребра — это подпись, а не приговор. Две
+ * детали могут называть разные края одинаково («waist» на талии переда и на
+ * талии спинки — разные края разных деталей), и сравнивать их длины —
+ * значит сравнивать несравнимое. Именно так рождались ложные ошибки гейта 1:
+ * каждая восьмая хорошая выкройка получала ошибку шва там, где шва нет.
+ *
+ * Пара образуется, когда одно базовое имя объявлено ровно двумя деталями. Три
+ * и больше — не пара: такой шов (клин в круговой юбке, панель в клиньях) не
+ * выражается парой, и молчать о нём честнее, чем сравнивать наугад.
+ */
+export function declaredSeamPairs(pieces: PatternPiece[]): DeclaredSeamPair[] {
+  /** Базовое имя → деталь → её рёбра с этим именем. */
+  const byBase = new Map<string, Map<string, DeclaredSeamSide>>();
+
+  for (const piece of pieces) {
+    for (const edgeName of piece.seamEdges ?? []) {
+      const base = baseEdgeName(edgeName);
+      const byPiece = byBase.get(base) ?? new Map<string, DeclaredSeamSide>();
+      const existing = byPiece.get(piece.id);
+      if (existing) existing.edges.push(edgeName);
+      else byPiece.set(piece.id, { piece, edges: [edgeName] });
+      byBase.set(base, byPiece);
+    }
+  }
+
+  const pairs: DeclaredSeamPair[] = [];
+  for (const [base, byPiece] of byBase) {
+    if (byPiece.size !== 2) continue;
+    const [a, b] = [...byPiece.values()];
+    // Ребро объявлено швом, но в контуре его нет: пара не проверяема.
+    if (!a.edges.every((edge) => hasEdge(a.piece, edge))) continue;
+    if (!b.edges.every((edge) => hasEdge(b.piece, edge))) continue;
+    pairs.push({ base, a, b });
+  }
+
+  return pairs;
+}
+
+/**
  * Генерирует граф швов из деталей собственной базы.
  *
  * Для наших рецептов нет таблицы соответствия поставщика, но детали имеют
- * `seamEdges` — имена рёбер, которые должны сшиваться. Эта функция группирует
- * рёбра по базовому имени (как `walkSeams`) и создаёт явные пары швов.
+ * `seamEdges` — имена рёбер, которые должны сшиваться. Пары собирает
+ * `declaredSeamPairs`: единственное место, где решается, какие рёбра — шов.
  *
  * Источники норм:
  * - `declaredEaseMm` / `declaredEaseSource`: бюджет `pairedSeams` (гейт 1)
  * - `notchToleranceMm` / `notchToleranceSource`: бюджет `notchArcPosition` (CT-3)
- * - `correspondenceSource`: «recipe:edge-name-pairing» — парность по имени ребра
+ * - `correspondenceSource`: «recipe:edge-name-pairing» — парность по объявлению
  *
  * Это позволяет гейту 1 (SEAM_MISMATCH) работать и для собственной базы.
  */
@@ -762,49 +832,26 @@ export function generateSeamGraphFromPieces(
   tolerances?: SeamTolerances
 ): SeamInterface[] {
   const tol = tolerances ?? seamTolerances();
-  const byBaseName = new Map<string, Array<{ piece: PatternPiece; edge: string }>>();
 
-  // Группируем рёбра по базовому имени (как в walkSeams)
-  for (const piece of pieces) {
-    for (const edgeName of piece.seamEdges ?? []) {
-      const base = baseEdgeName(edgeName);
-      const list = byBaseName.get(base) ?? [];
-      list.push({ piece, edge: edgeName });
-      byBaseName.set(base, list);
-    }
-  }
-
-  const seams: SeamInterface[] = [];
-  let seamIndex = 0;
-
-  for (const [baseName, items] of byBaseName) {
-    // Только пары: если ровно 2 детали имеют это ребро — это шов
-    if (items.length !== 2) continue;
-
-    const [itemA, itemB] = items;
-
-    // Проверяем, что рёбра реально существуют в контурах
-    const hasEdgeA = hasEdge(itemA.piece, itemA.edge);
-    const hasEdgeB = hasEdge(itemB.piece, itemB.edge);
-    if (!hasEdgeA || !hasEdgeB) continue;
-
-    seamIndex += 1;
-    const seamId = `auto-${baseName}-${seamIndex}`;
-
-    seams.push({
-      id: seamId,
-      edgesA: [{ piece: itemA.piece.id, edge: itemA.edge, copies: itemA.piece.onFold ? 2 : 1 }],
-      edgesB: [{ piece: itemB.piece.id, edge: itemB.edge, copies: itemB.piece.onFold ? 2 : 1 }],
-      declaredEaseMm: 0, // посадка равна 0 для обычных швов; прибавка считается в рецепте
-      declaredEaseSource: "budget:pairedSeams",
-      declaredEaseFraction: null,
-      notchToleranceMm: tol.notchArcMm,
-      notchToleranceSource: "budget:notchArcPosition",
-      seamType: "plain",
-      mode: "arc-length",
-      correspondenceSource: "recipe:edge-name-pairing",
-    });
-  }
-
-  return seams;
+  return declaredSeamPairs(pieces).map((pair, index) => ({
+    id: `auto-${pair.base}-${index + 1}`,
+    edgesA: pair.a.edges.map((edge) => ({
+      piece: pair.a.piece.id,
+      edge,
+      copies: pair.a.piece.onFold ? 2 : 1,
+    })),
+    edgesB: pair.b.edges.map((edge) => ({
+      piece: pair.b.piece.id,
+      edge,
+      copies: pair.b.piece.onFold ? 2 : 1,
+    })),
+    declaredEaseMm: 0, // посадка равна 0 для обычных швов; прибавка считается в рецепте
+    declaredEaseSource: "budget:pairedSeams",
+    declaredEaseFraction: null,
+    notchToleranceMm: tol.notchArcMm,
+    notchToleranceSource: "budget:notchArcPosition",
+    seamType: "plain",
+    mode: "arc-length",
+    correspondenceSource: "recipe:edge-name-pairing",
+  }));
 }

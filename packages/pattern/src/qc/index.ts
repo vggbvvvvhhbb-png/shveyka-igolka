@@ -7,7 +7,12 @@ import type {
   Segment,
   SizeLimits,
 } from "@shveyka/core/pattern/contracts";
-import { checkSeamGraph } from "@shveyka/core/supplier/seam-graph";
+import {
+  checkSeamGraph,
+  declaredSeamPairs,
+  seamSideLength,
+  type DeclaredSeamSide,
+} from "@shveyka/core/supplier/seam-graph";
 import { checkContourHealth } from "@shveyka/core/pattern/contour";
 import {
   RIGHT_ANGLE_DEG,
@@ -109,67 +114,57 @@ export function checkClosed(pieces: PatternPiece[]): QcIssue[] {
 }
 
 /**
- * Проверка равенства стачиваемых швов по **именам рёбер**.
+ * Проверка равенства стачиваемых швов по **объявленным парам**.
  *
- * Рёбра с одинаковым именем («бок», «спинка») должны иметь одну длину: это
- * те швы, которые потом сшивают друг с другом. Сравниваются длины кривых, а не
+ * Пара швов — это объявление рецепта: ребро, которое деталь назвала швом
+ * (`seamEdges`), и то же имя у другой детали. Проверяются длины кривых, а не
  * хорды: у скруглённого шва хорда короче дуги на миллиметры.
  *
  * Механизм — запасной. Если у выкройки есть граф швов, парность считает он
  * (`checkSeamGraph`), и эта проверка не запускается: две правды о швах
  * разойдутся, и одна из них станет молчащей. Граф — единственный источник
  * истины, когда он есть.
+ *
+ * Правило «пара по объявлению», а не «пара по совпадению имени»: имя ребра —
+ * подпись, а не приговор. Сравнение по совпадению давало ложные ошибки там,
+ * где шва нет вовсе (каждая восьмая хорошая выкройка получала ошибку шва),
+ * и молчало там, где шов есть, но назван по-разному.
  */
 export function walkSeams(pieces: PatternPiece[]): QcIssue[] {
   const issues: QcIssue[] = [];
-  // Шов → деталь → длина. Ребро может состоять из нескольких сегментов
-  // (кривая талии, разрезанное ребро «side#2»), поэтому длины сначала
-  // складываются внутри детали, а потом сравниваются между деталями.
-  const byName = new Map<string, Map<string, { piece: PatternPiece; length: number }>>();
+  const byId = new Map(pieces.map((piece) => [piece.id, piece]));
 
-  for (const piece of pieces) {
-    for (const segment of piece.outline) {
-      const name = segment.name;
-      if (!name) continue;
-      // Разрезанное ребро состоит из кусков «side», «side#2» — для контролёра
-      // это всё ещё один шов, поэтому группируем по базовому имени.
-      const base = baseEdgeName(name);
-      const piecesForName = byName.get(base) ?? new Map();
-      const current = piecesForName.get(piece.id);
-      if (current) {
-        current.length += segmentLength(segment);
-      } else {
-        piecesForName.set(piece.id, { piece, length: segmentLength(segment) });
-      }
-      byName.set(base, piecesForName);
-    }
-  }
-
-  for (const [name, piecesForName] of byName) {
-    const list = [...piecesForName.values()];
-    // Сравниваем только ровно две детали: если ребро с таким именем есть у трёх
-    // и больше деталей (например, «waist-front», «waist-back» и «waistband-waist»
-    // превращаются в «waist»), это не пара, и сравнение даёт ложные срабатывания.
-    // Так починен высокий FPR гейта 1.
-    if (list.length !== 2) continue;
-    const lengths = list.map((item) => item.length);
-    const min = Math.min(...lengths);
-    const max = Math.max(...lengths);
+  for (const pair of declaredSeamPairs(pieces)) {
+    const lengthA = seamSideLength(byId, sideRefs(pair.a));
+    const lengthB = seamSideLength(byId, sideRefs(pair.b));
+    const min = Math.min(lengthA, lengthB);
+    const max = Math.max(lengthA, lengthB);
     if (max - min > SEAM_TOLERANCE_MM) {
       issues.push({
         level: "error",
         code: "SEAM_MISMATCH",
         human:
-          `Швы «${name}» разной длины: ` +
-          list.map((item) => `${item.piece.name} — ${item.length.toFixed(1)} мм`).join("; ") +
-          ". Деталь с такой разницей не сойдётся.",
-        pieces: list.map((item) => item.piece.id),
+          `Швы «${pair.base}» разной длины: ` +
+          `${pair.a.piece.name} — ${lengthA.toFixed(1)} мм; ${pair.b.piece.name} — ${lengthB.toFixed(1)} мм. ` +
+          "Деталь с такой разницей не сойдётся.",
+        pieces: [pair.a.piece.id, pair.b.piece.id],
         source: { book: "Pivnick 1949", page: 5 },
       });
     }
   }
 
   return issues;
+}
+
+/**
+ * Ссылки на рёбра стороны шва — в том же виде, что и в графе швов.
+ *
+ * Сторона детали, кроющейся по сгибу, встречается в изделии дважды: кратность
+ * берётся та же, что и в графе, иначе запасной путь и граф считали бы разное.
+ */
+function sideRefs(side: DeclaredSeamSide): { piece: string; edge: string; copies: number }[] {
+  const copies = side.piece.onFold ? 2 : 1;
+  return side.edges.map((edge) => ({ piece: side.piece.id, edge, copies }));
 }
 
 /**
@@ -573,6 +568,40 @@ export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
 }
 
 /**
+ * Посадка оката: окат минус проймы, мм.
+ *
+ * Считается по **интерфейсу**: окат рукава сшивается с проймами переда и
+ * спинки вместе, поэтому пройма — это сумма обеих сторон, а не одна деталь.
+ * Именно поэтому «двухшовный рукав = сумма»: окат в 20 мм и пройма в 20 мм
+ * при одностороннем сравнении дают посадку 0 мм, а по факту рукав не влезет.
+ *
+ * `null` — посадку считать нечем: нет оката или нет проймы.
+ */
+export function sleeveEaseMm(
+  pieces: PatternPiece[]
+): { ease: number; cap: number; armhole: number } | null {
+  let cap = 0;
+  let armhole = 0;
+  let hasCap = false;
+  let hasArmhole = false;
+
+  for (const piece of pieces) {
+    for (const segment of piece.outline) {
+      if (segment.name === "sleeveCap") {
+        cap += segmentLength(segment);
+        hasCap = true;
+      } else if (segment.name && segment.name.startsWith("armhole")) {
+        armhole += segmentLength(segment);
+        hasArmhole = true;
+      }
+    }
+  }
+
+  if (!hasCap || !hasArmhole) return null;
+  return { ease: cap - armhole, cap, armhole };
+}
+
+/**
  * Проверка посадки оката.
  *
  * По Pivnick (гл. X, стр. 115): посадка рукава — от 1¼ до 2 дюймов
@@ -585,21 +614,8 @@ export function checkDartLegs(pieces: PatternPiece[]): QcIssue[] {
 export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIssue[] {
   const issues: QcIssue[] = [];
 
-  const capLengths: { piece: PatternPiece; length: number }[] = [];
-  const armholeLengths: { piece: PatternPiece; length: number }[] = [];
-  for (const piece of pieces) {
-    for (const segment of piece.outline) {
-      if (segment.name === "sleeveCap") {
-        capLengths.push({ piece, length: segmentLength(segment) });
-      } else if (segment.name && segment.name.startsWith("armhole")) {
-        // Пройма полочки и пройма спинки сшиты окатом рукава, поэтому
-        // сравнивать надо их сумму, а не каждую по отдельности.
-        armholeLengths.push({ piece, length: segmentLength(segment) });
-      }
-    }
-  }
-
-  if (capLengths.length === 0 || armholeLengths.length === 0) return issues;
+  const measured = sleeveEaseMm(pieces);
+  if (!measured) return issues;
 
   // Норма посадки — по классу ткани из registry/ease-tables/cap-ease.json:
   // жёсткая ткань не тянется, поэтому окат в неё влезает с меньшей посадкой.
@@ -608,13 +624,15 @@ export function checkSleeveEase(pieces: PatternPiece[], spec: DesignSpec): QcIss
   const easeNorm = capEaseFor(stretch);
   const minEase = easeNorm.minMm;
 
-  // Окат может состоять из нескольких кусков (прямая пройма переда, посадка
-  // на плече, пройма спинки) — считаем всю длину шва.
-  const cap = capLengths.reduce((sum, item) => sum + item.length, 0);
-  const armhole = armholeLengths.reduce((sum, item) => sum + item.length, 0);
-  const ease = cap - armhole;
-  const capPieces = capLengths.map((item) => item.piece.id);
-  const armholePieces = armholeLengths.map((item) => item.piece.id);
+  const { ease } = measured;
+  const capPieces: string[] = [];
+  const armholePieces: string[] = [];
+  for (const piece of pieces) {
+    for (const segment of piece.outline) {
+      if (segment.name === "sleeveCap") capPieces.push(piece.id);
+      else if (segment.name && segment.name.startsWith("armhole")) armholePieces.push(piece.id);
+    }
+  }
 
   if (ease < minEase) {
     issues.push({
