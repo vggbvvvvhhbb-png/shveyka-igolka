@@ -281,6 +281,10 @@ export function seamTolerances(): SeamTolerances {
 type SideNotch = {
   pair: string;
   edge: string;
+  /** Деталь, которой принадлежит ребро. */
+  piece: string;
+  /** Доля длины ребра, где стоит надсечка. */
+  t: number;
   /** Расстояние по дуге от начала ребра, мм. */
   arcMm: number;
 };
@@ -307,7 +311,13 @@ function collectNotches(
       if (notch.edge !== item.edge) continue;
       const fromEnd = notch.arcFrom === "end";
       const fraction = fromEnd ? 1 - notch.t : notch.t;
-      result.push({ pair: notch.pair, edge: item.edge, arcMm: fraction * length });
+      result.push({
+        pair: notch.pair,
+        edge: item.edge,
+        piece: item.piece,
+        t: notch.t,
+        arcMm: fraction * length,
+      });
     }
   }
   return result;
@@ -584,6 +594,16 @@ function checkParity(
  *
  * Пара надсечек названа одинаково с обеих сторон шва; сравниваются расстояния
  * по дуге от соответствующего края ребра.
+ *
+ * Способ сверки зависит от происхождения шва:
+ *
+ * — **объявленный** шов: таблица соответствия говорит, с какого края ребра
+ *   считать расстояние, и стороны сравниваются по дуге;
+ * — **выведенный** шов: пары никто не объявлял, стороны ограничены общими
+ *   точками конструкции, и пара надсечек стоит в одной точке. Её видно по
+ *   координатам. Отсчёт по дуге от «начала ребра» здесь даёт сотни
+ *   миллиметров там, где расхождения нет: сшиваемые рёбра обходятся навстречу
+ *   друг другу, и «начало» у них разное.
  */
 function checkNotchPairs(
   byId: Map<string, PatternPiece>,
@@ -614,15 +634,22 @@ function checkNotchPairs(
 
   const tolerance = seam.notchToleranceMm ?? tolerances.notchArcMm;
   const findings: SeamGraphFinding[] = [];
+  // Выведенный шов: пары надсечек никто не объявлял, и «с одной стороны» — не
+  // дефект, а факт разметки поставщика (подкладка воротника, например, надсечек
+  // не имеет вовсе). Такое — предупреждение: сверить детали по надсечке нельзя,
+  // но и «детали сядут не с той стороны» сказать нельзя: пара не объявлена.
+  const derived = seam.origin === "derived";
 
   if (notchesA.length === 0 || notchesB.length === 0) {
     findings.push({
       code: "NOTCH_PAIR",
       check: "notches",
-      kind: "fail",
-      human:
-        `Шов ${label}: надсечки есть только с одной стороны (${notchesA.length} и ${notchesB.length}) — ` +
-        "детали сядут не с той стороны.",
+      kind: derived ? "unverifiable" : "fail",
+      human: derived
+        ? `Шов ${label}: надсечки есть только с одной стороны (${notchesA.length} и ${notchesB.length}) — ` +
+          "пара не объявлена, сверить детали по надсечке нельзя."
+        : `Шов ${label}: надсечки есть только с одной стороны (${notchesA.length} и ${notchesB.length}) — ` +
+          "детали сядут не с той стороны.",
       pieces,
       seamId: seam.id ?? null,
     });
@@ -635,24 +662,30 @@ function checkNotchPairs(
       findings.push({
         code: "NOTCH_PAIR",
         check: "notches",
-        kind: "fail",
-        human:
-          `Шов ${label}: надсечка пары «${notchA.pair}» есть на ребре «${notchA.edge}», ` +
-          "но парной надсечки на другой стороне шва нет.",
+        kind: derived ? "unverifiable" : "fail",
+        human: derived
+          ? `Шов ${label}: надсечка пары «${notchA.pair}» есть на ребре «${notchA.edge}», ` +
+            "а парной надсечки на другой стороне шва нет — пара не объявлена."
+          : `Шов ${label}: надсечка пары «${notchA.pair}» есть на ребре «${notchA.edge}», ` +
+            "но парной надсечки на другой стороне шва нет.",
         pieces,
         seamId: seam.id ?? null,
       });
       continue;
     }
-    const shift = Math.abs(notchA.arcMm - partner.arcMm);
+    const shift = derived
+      ? pointShiftMm(byId, notchA, partner)
+      : Math.abs(notchA.arcMm - partner.arcMm);
     if (shift > tolerance) {
       findings.push({
         code: "NOTCH_PAIR",
         check: "notches",
         kind: "fail",
-        human:
-          `Шов ${label}: пара «${notchA.pair}» — расхождение по дуге ${shift.toFixed(2)} мм ` +
-          `(допуск ${tolerance.toFixed(2)} мм). Надсечки стоят не напротив друг друга.`,
+        human: derived
+          ? `Шов ${label}: пара «${notchA.pair}» — расхождение ${shift.toFixed(2)} мм ` +
+            `(допуск ${tolerance.toFixed(2)} мм). Надсечки стоят не напротив друг друга.`
+          : `Шов ${label}: пара «${notchA.pair}» — расхождение по дуге ${shift.toFixed(2)} мм ` +
+            `(допуск ${tolerance.toFixed(2)} мм). Надсечки стоят не напротив друг друга.`,
         pieces,
         seamId: seam.id ?? null,
       });
@@ -660,6 +693,23 @@ function checkNotchPairs(
   }
 
   return findings;
+}
+
+/**
+ * Расхождение пары надсечек по координатам, мм.
+ *
+ * Для выведенного шва это честная мера: стороны ограничены общими точками
+ * конструкции, и пара надсечек стоит в одной точке — координаты совпадают.
+ * Если точку построить не удалось (ребра нет в контуре), возвращается разница
+ * по дуге: мера хуже, но не бессмысленная.
+ */
+function pointShiftMm(byId: Map<string, PatternPiece>, a: SideNotch, b: SideNotch): number {
+  const pieceA = byId.get(a.piece);
+  const pieceB = byId.get(b.piece);
+  const pointA = pieceA ? pointOnEdge(pieceA, a.edge, a.t) : null;
+  const pointB = pieceB ? pointOnEdge(pieceB, b.edge, b.t) : null;
+  if (!pointA || !pointB) return Math.abs(a.arcMm - b.arcMm);
+  return Math.hypot(pointA.x - pointB.x, pointA.y - pointB.y);
 }
 
 /**

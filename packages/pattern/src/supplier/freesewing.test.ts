@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { runContractKit, type ContractFixture } from "@shveyka/core/supplier/contract-kit";
 import { readBranchMap, lipschitzFor } from "@shveyka/core/supplier/branch-map";
+import { checkSeamGraph } from "@shveyka/core/supplier/seam-graph";
 import type { SupplierProgram } from "@shveyka/core/supplier/contract";
 import { segmentLength } from "../geometry/path";
 import { createFreesewingAdapter } from "./freesewing";
@@ -266,5 +267,21 @@ describe("Адаптер FreeSewing", () => {
     const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
     expect(bundle.droppedParts ?? []).toEqual([]);
     expect(bundle.pieces.some((p) => p.id.endsWith(".pocketSlashShield"))).toBe(true);
+  });
+
+  it("жакет jaeger: парные надсечки не дают нарушений", async () => {
+    // Подкладка воротника у поставщика надсечек не имеет вовсе (проверено по
+    // исходникам jaeger 4.10.2: `undercollar.mjs` не зовёт sprinkle). Швы
+    // воротника выведены по общим точкам конструкции, и пары сверяются по
+    // координатам: отсчёт по дуге от «начала ребра» давал бы расхождение в
+    // сотни миллиметров там, где расхождения нет.
+    const adapter = await createFreesewingAdapter();
+    const program: SupplierProgram = { ...PROGRAM, templateId: "jaeger" };
+    const bundle = adapter.compile(program, adapter.mapMeasurements(REFERENCE_BODY, program));
+    const findings = checkSeamGraph(bundle.pieces, bundle.seams);
+    const broken = findings.filter(
+      (finding) => finding.kind === "fail" && finding.code === "NOTCH_PAIR"
+    );
+    expect(broken).toEqual([]);
   });
 });

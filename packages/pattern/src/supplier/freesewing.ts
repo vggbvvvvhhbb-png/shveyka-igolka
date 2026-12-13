@@ -1784,6 +1784,9 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
             declaredEaseMm: seam.declaredEaseMm,
             declaredEaseSource: seam.declaredEaseSource,
             correspondenceSource: seam.correspondenceSource,
+            // Шов выведен по общим точкам конструкции, а не объявлен таблицей:
+            // пары надсечек никто не объявлял, и сверять их надо по координатам.
+            origin: "derived",
             seamType: "plain",
             mode: seam.mode ?? "arc-length",
           });
