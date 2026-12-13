@@ -1,5 +1,6 @@
 import type { DesignSpec, GarmentId, SeamConstruction } from "@shveyka/core";
 import { PIVNICK_MEASUREMENTS, inchToMm, mmToInch } from "@shveyka/core";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 
 /**
  * Общие параметры студии.
@@ -122,7 +123,7 @@ export function studioSpec(input: StudioSpecInput): DesignSpec {
     closure: "none",
     lengthMm: input.lengthMm,
     easeProfile: input.easeProfile,
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
   return spec;
 }

@@ -9,6 +9,7 @@ import {
   type SeamInterface,
 } from "@shveyka/core/pattern/contracts";
 import type { MockupPlan } from "@shveyka/core/mockup/contracts";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 import { btnCls, btnGhostCls, Card, NumberField, SelectField } from "@/components/ui";
 import { PatternCanvas } from "../PatternCanvas";
 import { SeamGraphInspector } from "../SeamGraphInspector";
@@ -558,7 +559,7 @@ export function MockupStudio() {
                   closure: "none" as const,
                   lengthMm: 600,
                   easeProfile: "classic" as const,
-                  seamAllowanceMm: 10,
+                  seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
                 }}
                 pieces={kit.pieces}
                 qcIssues={planStatusToQcIssues(plan)}

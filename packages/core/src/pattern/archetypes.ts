@@ -15,6 +15,8 @@
  * миллиметры.
  */
 
+import { PIECE_ALLOWANCE_MM } from "../registry/norms";
+
 /** Способы связать параметр детали с мерками. */
 export type BindingKind = "measurement" | "profile" | "ratio" | "count" | "enum" | "preset";
 
@@ -884,7 +886,7 @@ export const BLUEPRINTS: Record<string, Blueprint> = {
         role: "Пояс брюк",
         archetype: "trousers-waistband",
         cutCount: 1,
-        seamAllowanceMm: 15,
+        seamAllowanceMm: PIECE_ALLOWANCE_MM.trousersWaistband,
         params: {
           waistMm: { kind: "measurement", of: "waist" },
           widthMm: { kind: "preset", name: "trousers-band-width" },
@@ -894,7 +896,7 @@ export const BLUEPRINTS: Record<string, Blueprint> = {
         role: "Карман брюк",
         archetype: "trousers-pocket",
         cutCount: 2,
-        seamAllowanceMm: 15,
+        seamAllowanceMm: PIECE_ALLOWANCE_MM.trousersPocket,
         params: {
           widthMm: { kind: "preset", name: "trousers-pocket-welt-width" },
           heightMm: { kind: "preset", name: "trousers-pocket-welt-height" },

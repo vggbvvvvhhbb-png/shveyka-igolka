@@ -21,6 +21,7 @@ import {
 } from "@shveyka/core/pattern/program";
 import { withDerivedTrouserMeasures } from "@shveyka/core/pattern/trousers";
 import { ownBaseProvenance, type Provenance } from "@shveyka/core/pattern/provenance";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 import { MissingMeasurementsError, runProgram, runQc } from "@shveyka/pattern";
 import {
   missingTrouserMeasurements,
@@ -170,7 +171,7 @@ export function customSpec(label: string, options: ProgramBuildOptions): DesignS
     closure: "none",
     lengthMm: 600,
     easeProfile: options.easeProfile ?? "classic",
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
   const merged: DesignSpec = { ...base, ...(options.spec ?? {}) };
   // Каталожные изделия здесь не участвуют: программа всегда строится по замыслу.

@@ -1,4 +1,5 @@
 import { readRegistry } from "@shveyka/core/registry/registry";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 import { buildSupplierPattern } from "@shveyka/pattern/supplier/build";
 import { buildMockupKit } from "@shveyka/pattern/mockup/kit";
 import { freesewingMeasurementForms } from "@shveyka/pattern/supplier/form";
@@ -100,7 +101,7 @@ function specFor(templateId: string, label: string) {
     closure: "none" as const,
     lengthMm: 600,
     easeProfile: "classic" as const,
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
     supplier: { supplierId: "freesewing", templateId },
   };
 }

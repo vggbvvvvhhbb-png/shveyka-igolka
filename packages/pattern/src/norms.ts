@@ -86,8 +86,11 @@ export const WAIST_SUM_TOLERANCE_MM = budgets.norms.waistSum.value;
  * Единый припуск по умолчанию: и пробники, и мутационный стенд, и сборка
  * на форме поставщика берут его отсюда. Число в коде — это норма, которой
  * позже могут не заметить.
+ *
+ * Значение живёт в `core` (`@shveyka/core/registry/norms`), потому что
+ * спецификацию изделия собирают и в браузере студии: там до диска не дойти.
  */
-export const DEFAULT_SEAM_ALLOWANCE_MM = budgets.norms.defaultSeamAllowance.value;
+export { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 
 /**
  * Припуск на швы по классу детали, мм.
@@ -97,7 +100,7 @@ export const DEFAULT_SEAM_ALLOWANCE_MM = budgets.norms.defaultSeamAllowance.valu
  * лежит в реестре, а не в коде: литерал, привязанный к одной детали,
  * размножается по рецептам и правит одну выкройку, не трогая остальные.
  */
-export const PIECE_ALLOWANCE_MM = budgets.norms.pieceAllowance.value;
+export { PIECE_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 
 /** Допуск равенства шаговых швов брюк, мм (Pivnick 1949, стр. 268). */
 export const TROUSERS_INSEAM_TOLERANCE_MM = budgets.norms.trousers.value.inseamMm;

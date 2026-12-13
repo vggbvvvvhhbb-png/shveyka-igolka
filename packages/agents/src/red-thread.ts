@@ -26,6 +26,7 @@ import { buildBookQueries, type BookCitation } from "@shveyka/core/pattern/bookS
 import { MEASUREMENT_LABELS, type MeasurementKey } from "@shveyka/core/pattern/measurements";
 import { withDerivedTrouserMeasures } from "@shveyka/core/pattern/trousers";
 import { ownBaseProvenance, type Provenance } from "@shveyka/core/pattern/provenance";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 import { MissingMeasurementsError, runProgram } from "@shveyka/pattern";
 import { CONTROLLER_AGENT, CONSTRUCTOR_AGENT } from "./orchestrator";
 import { buildRedThreadMessages, buildRedThreadRepairMessages } from "./red-thread-prompt";
@@ -296,7 +297,7 @@ export function buildRedThreadSpec(
     closure: "none",
     lengthMm: 600,
     easeProfile: input.easeProfile ?? "classic",
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
   const merged: DesignSpec = { ...base, ...(input.spec ?? {}) };
   // Каталожные изделия здесь не участвуют: программа всегда строится по замыслу.

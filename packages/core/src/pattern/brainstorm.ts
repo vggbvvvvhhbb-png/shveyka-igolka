@@ -1,4 +1,5 @@
 import { GARMENT_CATALOG, type DesignSpec, type GarmentId } from "./contracts";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../registry/norms";
 
 /**
  * Подбор изделия по желанию человека: агент «Дизайнер».
@@ -414,7 +415,7 @@ export function brainstorm(
         closure: "none",
         lengthMm: defaultLengthMm(garment),
         easeProfile: "classic",
-        seamAllowanceMm: 10,
+        seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
         ...variant.patch,
       };
       const reasons = [...variant.reasons];
