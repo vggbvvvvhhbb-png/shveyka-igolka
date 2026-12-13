@@ -33,6 +33,7 @@ import type { DesignSpec, PatternPiece, Segment } from "@shveyka/core/pattern/co
 import { buildPatternSet } from "../build";
 import { buildPieceAllowance } from "../export/svg";
 import { closestPointOnPath, segmentLength, segmentPointAt } from "./path";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "../norms";
 
 /** Мерки корпуса — те, что форма студии спрашивает для жакета и рубашки. */
 const TORSO_MEASURES: Record<string, number> = {
@@ -70,7 +71,7 @@ function spec(garment: DesignSpec["garment"], lengthMm: number): DesignSpec {
     closure: "none",
     lengthMm,
     easeProfile: "classic",
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
 }
 

@@ -89,6 +89,16 @@ export const WAIST_SUM_TOLERANCE_MM = budgets.norms.waistSum.value;
  */
 export const DEFAULT_SEAM_ALLOWANCE_MM = budgets.norms.defaultSeamAllowance.value;
 
+/**
+ * Припуск на швы по классу детали, мм.
+ *
+ * Узкие детали (воротник) в общий припуск не помещаются: полоса смыкается
+ * сама с собой, и гейт 18 справедливо ругается. Припуск для них свой, и он
+ * лежит в реестре, а не в коде: литерал, привязанный к одной детали,
+ * размножается по рецептам и правит одну выкройку, не трогая остальные.
+ */
+export const PIECE_ALLOWANCE_MM = budgets.norms.pieceAllowance.value;
+
 /** Допуск равенства шаговых швов брюк, мм (Pivnick 1949, стр. 268). */
 export const TROUSERS_INSEAM_TOLERANCE_MM = budgets.norms.trousers.value.inseamMm;
 
