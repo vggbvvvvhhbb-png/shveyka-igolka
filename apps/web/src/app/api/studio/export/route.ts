@@ -16,6 +16,7 @@ import { buildSupplierPattern } from "@shveyka/pattern/supplier/build";
 import { buildDxf } from "@shveyka/pattern/export/dxf";
 import { buildPatternPdf } from "@shveyka/pattern/export/pdf";
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
+import { passportSnapshot } from "@/lib/truth";
 
 /**
  * Выгрузка выкройки.
@@ -186,6 +187,9 @@ export async function POST(request: Request) {
       ...(attribution ? { attribution } : {}),
       ...(instructionsUrl ? { instructionsUrl } : {}),
       ...(steps ? { steps } : {}),
+      // Паспорт проверок: что в этой выкройке измерено, а что нет. Без него
+      // файл выглядит проверенным — а это неправда.
+      passport: passportSnapshot(),
     });
 
     return new NextResponse(Buffer.from(pdf.bytes), {

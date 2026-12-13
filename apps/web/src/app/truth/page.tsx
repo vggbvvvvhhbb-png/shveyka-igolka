@@ -125,6 +125,7 @@ export default function TruthPage() {
                   <th className="py-1 pr-3">DR</th>
                   <th className="py-1 pr-3">FPR</th>
                   <th className="py-1 pr-3">Примеров</th>
+                  <th className="py-1 pr-3">Норматив</th>
                   <th className="py-1">Статус</th>
                 </tr>
               </thead>
@@ -137,6 +138,13 @@ export default function TruthPage() {
                     <td className="py-1 pr-3 text-ink-2">{share(gate.dr)}</td>
                     <td className="py-1 pr-3 text-ink-2">{share(gate.fpr)}</td>
                     <td className="py-1 pr-3 text-ink-3">{gate.n > 0 ? gate.n : "—"}</td>
+                    <td className="py-1 pr-3 text-ink-2">
+                      {gate.status === "not-measured"
+                        ? "не измерено"
+                        : gate.holdsNorm
+                          ? "держит"
+                          : "не держит"}
+                    </td>
                     <td className="py-1 text-ink-2">
                       {GATE_STATUS_LABELS[gate.status] ?? gate.status}
                       {gate.demoted && ", уровень понижен"}
@@ -149,6 +157,7 @@ export default function TruthPage() {
           </div>
           <p className="mt-3 text-sm text-ink-2">
             {`Измерено гейтов: ${gates.measuredCount} из ${gates.totalCount}. ` +
+              `Несущих гейтов, держащих норматив: ${gates.holdsNormCount} из ${gates.bearingCount}. ` +
               (gates.drMin !== null && gates.fprMax !== null
                 ? `Уровень понижают до метрики там, где норматив DoD не держится: DR ниже ${percent(
                     gates.drMin
@@ -165,6 +174,66 @@ export default function TruthPage() {
               gates.measuredAt
             )}. Названия и уровни гейтов — registry/manifest.json.`}
           </p>
+        </div>
+
+        {/* ---------- Покрытие и слепые пятна ---------- */}
+        <div>
+          <SectionLabel>Чего система не видит</SectionLabel>
+          {gates.coverage ? (
+            <p className="mt-3 max-w-2xl text-ink-2">
+              {`Объявленных пар швов на ${gates.coverage.anchors} изделиях: ${
+                gates.coverage.declaredPairs
+              }. Проверять пары есть на ${gates.coverage.anchorsWithDeclaredPairs} изделиях. ` +
+                "Высокий DR при узком предмете означает не «много дефектов ловим», а «мало изделий проверяем» — эти два числа читаются вместе."}
+            </p>
+          ) : (
+            <p className="mt-3 text-sm text-ink-2">Покрытие не измерено.</p>
+          )}
+
+          <div className="mt-4 grid gap-4 md:grid-cols-3">
+            <div>
+              <p className="text-xs text-ink-3">Дефекты, которые никто не поймал</p>
+              {gates.blindSpots.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Слепых пятен нет.</p>
+              ) : (
+                <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                  {gates.blindSpots.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-ink-3">Законные изменения — гейт молчал правильно</p>
+              {gates.legalVariants.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Таких нет.</p>
+              ) : (
+                <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                  {gates.legalVariants.map((item) => (
+                    <li key={item.id}>
+                      {item.id}: {item.witness}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+            <div>
+              <p className="text-xs text-ink-3">
+                Пробелы покрытия — дефект есть, свойство его не видит
+              </p>
+              {gates.coverageGaps.length === 0 ? (
+                <p className="mt-1 text-sm text-ink-2">Таких нет.</p>
+              ) : (
+                <ul className="mt-1 space-y-1 text-xs text-ink-2">
+                  {gates.coverageGaps.map((item) => (
+                    <li key={item.id}>
+                      {item.id}: {item.witness}
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+          </div>
         </div>
 
         {/* ---------- Тренд DR ---------- */}

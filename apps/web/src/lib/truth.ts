@@ -1,5 +1,6 @@
 import { readRegistry } from "@shveyka/core/registry/registry";
 import { FREESEWING_TEMPLATES } from "@shveyka/pattern/supplier/freesewing";
+import { buildPassport, type VerificationPassport } from "@shveyka/pattern/qc/passport";
 import { coverageVerdict, type CoverageVerdict } from "./coverage";
 
 /**
@@ -50,6 +51,12 @@ type EfficacyRegistry = {
     description?: string;
     limitations?: string;
     blindSpots?: string[];
+    /** Законные изменения: изделие осталось годным, гейт молчал правильно. */
+    legalVariants?: { id: string; count: number; witness: string }[];
+    /** Пробелы покрытия: дефект есть, а заявленное свойство его не видит. */
+    coverageGaps?: { id: string; count: number; witness: string }[];
+    /** Покрытие предметом: сколько изделий гейту есть что проверять. */
+    coverage?: { anchors: number; anchorsWithDeclaredPairs: number; declaredPairs: number };
   };
   gates: Record<string, MeasuredGate>;
 };
@@ -59,6 +66,8 @@ export type GateMeasurement = {
   id: number;
   name: string;
   level: string;
+  /** Несущий гейт: его результат входит в решение о выдаче. */
+  bearing: boolean;
   /** Доля найденных поломок: `null` — замера не было. */
   dr: number | null;
   /** Доля зря забракованных исправных выкроек: `null` — замера не было. */
@@ -69,6 +78,8 @@ export type GateMeasurement = {
   status: string;
   /** Гейт понижен по уровню после замера. */
   demoted: boolean;
+  /** Держит норматив §8.6: DR не ниже нормы и FPR не выше. */
+  holdsNorm: boolean;
   /** Почему замер предварительный или почему гейт не измерен. */
   note: string | null;
 };
@@ -93,7 +104,37 @@ export type GatesSnapshot = {
   measuredCount: number;
   /** Сколько гейтов всего. */
   totalCount: number;
+  /** Сколько несущих гейтов держат норматив. */
+  holdsNormCount: number;
+  /** Сколько несущих гейтов всего. */
+  bearingCount: number;
+  /** Дефекты, которые никто не поймал. */
+  blindSpots: string[];
+  /** Законные изменения: гейт молчал правильно. */
+  legalVariants: { id: string; count: number; witness: string }[];
+  /** Пробелы покрытия: дефект есть, а свойство его не видит. */
+  coverageGaps: { id: string; count: number; witness: string }[];
+  /** Покрытие предметом: сколько изделий гейту есть что проверять. */
+  coverage: { anchors: number; anchorsWithDeclaredPairs: number; declaredPairs: number } | null;
 };
+
+/**
+ * Держит ли гейт норматив §8.6.
+ *
+ * Гейт без замера норматив не держит: неизвестное — не «проверено». Гейт с
+ * малой выборкой — тоже: при n < 139 решение об уровне не принимается.
+ */
+function gateHoldsNorm(
+  gate: { dr: number | null; fpr: number | null; status: string },
+  drMin: number | null,
+  fprMax: number | null
+): boolean {
+  if (gate.dr === null || gate.status === "not-measured") return false;
+  if (gate.status === "provisional") return false;
+  if (drMin !== null && gate.dr < drMin) return false;
+  if (fprMax !== null && gate.fpr !== null && gate.fpr > fprMax) return false;
+  return true;
+}
 
 /** Свод по гейтам качества. */
 export function gatesSnapshot(): GatesSnapshot {
@@ -104,10 +145,11 @@ export function gatesSnapshot(): GatesSnapshot {
   const fprMax = budgets.settings.gateEfficacy?.fprMax;
   const gates = manifest.gates.map((gate) => {
     const measured = efficacy.gates[String(gate.id)];
-    return {
+    const row = {
       id: gate.id,
       name: gate.name,
       level: gate.level,
+      bearing: gate.bearing,
       dr: measured?.dr ?? null,
       fpr: measured?.fpr ?? null,
       n: measured?.n ?? 0,
@@ -115,7 +157,16 @@ export function gatesSnapshot(): GatesSnapshot {
       demoted: measured?.demoted ?? false,
       note: measured?.note ?? null,
     };
+    return {
+      ...row,
+      holdsNorm: gateHoldsNorm(
+        row,
+        typeof drMin === "number" ? drMin : null,
+        typeof fprMax === "number" ? fprMax : null
+      ),
+    };
   });
+  const bearing = gates.filter((gate) => gate.bearing);
   return {
     version: efficacy.version,
     measuredAt: efficacy.measuredAt,
@@ -126,7 +177,44 @@ export function gatesSnapshot(): GatesSnapshot {
     gates,
     measuredCount: gates.filter((gate) => gate.n > 0).length,
     totalCount: gates.length,
+    holdsNormCount: bearing.filter((gate) => gate.holdsNorm).length,
+    bearingCount: bearing.length,
+    blindSpots: efficacy.method?.blindSpots ?? [],
+    legalVariants: efficacy.method?.legalVariants ?? [],
+    coverageGaps: efficacy.method?.coverageGaps ?? [],
+    coverage: efficacy.method?.coverage ?? null,
   };
+}
+
+/* ── Паспорт проверок ──────────────────────────────────────────────────────── */
+
+/**
+ * Паспорт проверок изделия: что проверено, что проверено слабо, что не
+ * проверено вовсе.
+ *
+ * Считается из тех же реестров, что и витрина правды, и по тому же
+ * нормативу §8.6. Функция живёт на сервере: реестры лежат на диске, а
+ * браузерный бандл не должен тянуть за собой файловую систему.
+ */
+export function passportSnapshot(): VerificationPassport {
+  const gates = gatesSnapshot();
+  return buildPassport(
+    gates.gates.map((gate) => ({
+      id: gate.id,
+      name: gate.name,
+      level: gate.level,
+      bearing: gate.bearing,
+      dr: gate.dr,
+      fpr: gate.fpr,
+      n: gate.n,
+      status: gate.status,
+      ...(gate.note ? { note: gate.note } : {}),
+    })),
+    {
+      drMin: gates.drMin ?? 0.9,
+      fprMax: gates.fprMax ?? 0.02,
+    }
+  );
 }
 
 /* ── Тренд DR ─────────────────────────────────────────────────────────────── */
