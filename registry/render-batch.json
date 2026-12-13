@@ -5,7 +5,7 @@
   "note": "Результат пакетного рендера: по каждому изделию — сколько деталей, сколько контуров в нашем канвасе, сколько страниц в нашем PDF, строка происхождения, коды контролёра и выгружаемость. Изделие с ошибкой контролёра выгружаемым не считается: гейты стоят на границе выгрузки.",
   "dod": {
     "itemsRequired": 20,
-    "itemsPrintable": 23,
+    "itemsPrintable": 21,
     "itemsTotal": 28
   },
   "items": {
@@ -16,7 +16,7 @@
       "pieces": 2,
       "canvasPaths": 12,
       "pdfPages": 12,
-      "pdfBytes": 258062,
+      "pdfBytes": 570635,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -68,7 +68,7 @@
       "pieces": 6,
       "canvasPaths": 24,
       "pdfPages": 25,
-      "pdfBytes": 741466,
+      "pdfBytes": 741467,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -81,7 +81,7 @@
       "pieces": 1,
       "canvasPaths": 5,
       "pdfPages": 10,
-      "pdfBytes": 75010,
+      "pdfBytes": 134837,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -94,7 +94,7 @@
       "pieces": 3,
       "canvasPaths": 14,
       "pdfPages": 19,
-      "pdfBytes": 304605,
+      "pdfBytes": 900485,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -109,7 +109,7 @@
       "pieces": 2,
       "canvasPaths": 9,
       "pdfPages": 10,
-      "pdfBytes": 175358,
+      "pdfBytes": 406503,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [
         "SEAM_MISMATCH",
@@ -127,7 +127,7 @@
       "pieces": 10,
       "canvasPaths": 39,
       "pdfPages": 40,
-      "pdfBytes": 15798479,
+      "pdfBytes": 23429819,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -142,7 +142,7 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 36,
-      "pdfBytes": 1653077,
+      "pdfBytes": 6434733,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -157,7 +157,7 @@
       "pieces": 3,
       "canvasPaths": 16,
       "pdfPages": 20,
-      "pdfBytes": 330686,
+      "pdfBytes": 330683,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -170,7 +170,7 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 24,
-      "pdfBytes": 915499,
+      "pdfBytes": 1767146,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -185,7 +185,7 @@
       "pieces": 2,
       "canvasPaths": 9,
       "pdfPages": 13,
-      "pdfBytes": 288018,
+      "pdfBytes": 636229,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [
         "SEAM_MISMATCH",
@@ -204,16 +204,14 @@
       "pieces": 3,
       "canvasPaths": 13,
       "pdfPages": 76,
-      "pdfBytes": 1502993,
+      "pdfBytes": 3317968,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [
-        "SEAM_MISMATCH",
-        "SEAM_MISMATCH",
         "WAIST_SUM"
       ],
       "qcWarnings": [],
       "downloadable": false,
-      "blockedBy": "SEAM_MISMATCH, SEAM_MISMATCH, WAIST_SUM"
+      "blockedBy": "WAIST_SUM"
     },
     "own:trousers-pivnick": {
       "id": "own:trousers-pivnick",
@@ -222,7 +220,7 @@
       "pieces": 9,
       "canvasPaths": 30,
       "pdfPages": 34,
-      "pdfBytes": 1700866,
+      "pdfBytes": 3435902,
       "attribution": "Основа: собственная база Швейки, kernel-v0, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -238,10 +236,12 @@
       "pieces": 3,
       "canvasPaths": 14,
       "pdfPages": 19,
-      "pdfBytes": 490581,
+      "pdfBytes": 2308530,
       "attribution": "Основа: FreeSewing Рубашка (Brian) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": [],
+      "qcWarnings": [
+        "ALLOWANCE_TOUCH"
+      ],
       "downloadable": true
     },
     "freesewing:jaeger": {
@@ -249,12 +249,15 @@
       "label": "FreeSewing: Жакет (Jaeger)",
       "source": "freesewing",
       "pieces": 17,
-      "canvasPaths": 54,
+      "canvasPaths": 58,
       "pdfPages": 36,
-      "pdfBytes": 5917992,
+      "pdfBytes": 27398370,
       "attribution": "Основа: FreeSewing Жакет (Jaeger) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": [],
+      "qcWarnings": [
+        "ALLOWANCE_TOUCH",
+        "NOTCH_PAIR"
+      ],
       "downloadable": true
     },
     "freesewing:bent": {
@@ -264,10 +267,11 @@
       "pieces": 4,
       "canvasPaths": 16,
       "pdfPages": 18,
-      "pdfBytes": 635888,
+      "pdfBytes": 3385997,
       "attribution": "Основа: FreeSewing Корпусной блок (Bent) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
+        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
       "downloadable": true
@@ -279,7 +283,7 @@
       "pieces": 2,
       "canvasPaths": 6,
       "pdfPages": 29,
-      "pdfBytes": 456455,
+      "pdfBytes": 1933780,
       "attribution": "Основа: FreeSewing Брючный блок (Titan) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -294,7 +298,7 @@
       "pieces": 7,
       "canvasPaths": 29,
       "pdfPages": 24,
-      "pdfBytes": 1058447,
+      "pdfBytes": 4794567,
       "attribution": "Основа: FreeSewing Велосипедные брюки (Cornelius) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [],
@@ -305,9 +309,9 @@
       "label": "FreeSewing: Рубашка с реглином (Shelly)",
       "source": "freesewing",
       "pieces": 4,
-      "canvasPaths": 15,
+      "canvasPaths": 18,
       "pdfPages": 18,
-      "pdfBytes": 372574,
+      "pdfBytes": 1439634,
       "attribution": "Основа: FreeSewing Рубашка с реглином (Shelly) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
@@ -322,10 +326,11 @@
       "pieces": 3,
       "canvasPaths": 12,
       "pdfPages": 13,
-      "pdfBytes": 427410,
+      "pdfBytes": 2633955,
       "attribution": "Основа: FreeSewing Приталенный топ (Toni) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
+        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
       "downloadable": true
@@ -337,10 +342,12 @@
       "pieces": 5,
       "canvasPaths": 20,
       "pdfPages": 28,
-      "pdfBytes": 840206,
+      "pdfBytes": 3487928,
       "attribution": "Основа: FreeSewing Свитер (Sven) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
-      "qcWarnings": [],
+      "qcWarnings": [
+        "ALLOWANCE_TOUCH"
+      ],
       "downloadable": true
     },
     "freesewing:teagan": {
@@ -348,12 +355,13 @@
       "label": "FreeSewing: Футболка (Teagan)",
       "source": "freesewing",
       "pieces": 3,
-      "canvasPaths": 12,
+      "canvasPaths": 14,
       "pdfPages": 18,
-      "pdfBytes": 506034,
+      "pdfBytes": 2792283,
       "attribution": "Основа: FreeSewing Футболка (Teagan) v4.10.2, MIT, мерки ваши",
       "qcErrors": [],
       "qcWarnings": [
+        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
       "downloadable": true
@@ -365,13 +373,18 @@
       "pieces": 8,
       "canvasPaths": 24,
       "pdfPages": 22,
-      "pdfBytes": 1577393,
+      "pdfBytes": 8346197,
       "attribution": "Основа: FreeSewing Жилет (Wahid) v4.10.2, MIT, мерки ваши",
-      "qcErrors": [],
+      "qcErrors": [
+        "ALLOWANCE_AREA",
+        "ALLOWANCE_AREA"
+      ],
       "qcWarnings": [
+        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
-      "downloadable": true
+      "downloadable": false,
+      "blockedBy": "ALLOWANCE_AREA, ALLOWANCE_AREA"
     },
     "freesewing:sarah": {
       "id": "freesewing:sarah",
@@ -380,20 +393,21 @@
       "pieces": 2,
       "canvasPaths": 6,
       "pdfPages": 28,
-      "pdfBytes": 1390398,
+      "pdfBytes": 1388575,
       "attribution": "Основа: FreeSewing Юбка (Sarah) v4.10.2, MIT, мерки ваши",
       "qcErrors": [
+        "ALLOWANCE_AREA",
         "ALLOWANCE_TOO_WIDE",
         "ALLOWANCE_TOO_WIDE",
         "ALLOWANCE_TOO_WIDE",
+        "ALLOWANCE_AREA",
         "SEAM_GRAPH_INCOMPLETE"
       ],
       "qcWarnings": [
-        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
       "downloadable": false,
-      "blockedBy": "ALLOWANCE_TOO_WIDE, ALLOWANCE_TOO_WIDE, ALLOWANCE_TOO_WIDE, SEAM_GRAPH_INCOMPLETE"
+      "blockedBy": "ALLOWANCE_AREA, ALLOWANCE_TOO_WIDE, ALLOWANCE_TOO_WIDE, ALLOWANCE_TOO_WIDE, ALLOWANCE_AREA, SEAM_GRAPH_INCOMPLETE"
     },
     "freesewing:penelope": {
       "id": "freesewing:penelope",
@@ -402,14 +416,18 @@
       "pieces": 3,
       "canvasPaths": 11,
       "pdfPages": 14,
-      "pdfBytes": 567057,
+      "pdfBytes": 1278271,
       "attribution": "Основа: FreeSewing Юбка-карандаш (Penelope) v4.10.2, MIT, мерки ваши",
-      "qcErrors": [],
+      "qcErrors": [
+        "ALLOWANCE_AREA",
+        "ALLOWANCE_AREA"
+      ],
       "qcWarnings": [
         "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
-      "downloadable": true
+      "downloadable": false,
+      "blockedBy": "ALLOWANCE_AREA, ALLOWANCE_AREA"
     },
     "freesewing:opal": {
       "id": "freesewing:opal",
@@ -418,16 +436,18 @@
       "pieces": 12,
       "canvasPaths": 36,
       "pdfPages": 31,
-      "pdfBytes": 2343636,
+      "pdfBytes": 4193979,
       "attribution": "Основа: FreeSewing Комбинезон (Opal) v4.10.2, MIT, мерки ваши",
       "qcErrors": [
+        "ALLOWANCE_AREA",
         "SEAM_GRAPH_INCOMPLETE"
       ],
       "qcWarnings": [
+        "ALLOWANCE_TOUCH",
         "SEAM_GRAPH_EMPTY"
       ],
       "downloadable": false,
-      "blockedBy": "SEAM_GRAPH_INCOMPLETE"
+      "blockedBy": "ALLOWANCE_AREA, SEAM_GRAPH_INCOMPLETE"
     }
   }
 }
