@@ -71,9 +71,14 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # Режим релиза (SHVEYKA_RELEASE=1) задан на весь джоб: provisional-нормы →
+      # error (гейт 21), пропорции без статуса → error (гейт 21), provenance
+      # обязательна (гейт 26). Поэтому тесты идут в режиме релиза.
+      #
+      # Лимит теста задаёт сам скрипт test (`turbo run test -- --testTimeout=
+      # 30000`). Второй раз передавать его нельзя: turbo такого ключа не
+      # знает и падает с «Unknown option: 'testTimeout'» — а на push в main
+      # эта джоба запускается впервые, и красный CI был бы не про код.
+      - name: тесты в режиме релиза (SHVEYKA_RELEASE=1)
+        run: pnpm test
       - run: pnpm build
-      # Режим релиза (SHVEYKA_RELEASE=1): provisional-нормы → error (гейт 21),
-      # пропорции без статуса → error (гейт 21), provenance обязательна (гейт 26).
-      - name: рейтинг релиза (SHVEYKA_RELEASE=1)
-        run: pnpm test -- --testTimeout=30000
