@@ -25,6 +25,20 @@ packages/tmp-visual-review/
 # бэкап-каталога — решение владельца. В репозитории остаются только числа
 # замеров.
 fixtures/visual-review/
+# Артефакт Human-DoD кладёт рядом с нашим чертежом то же фото эталона —
+# значит, в публичный репозиторий он попасть не должен.
+artifacts/human-dod/
+
+# Служебное состояние автономных прогонов: очередь, журнал, чекпойнты.
+# Это рабочее состояние машины, а не реестр проекта: в репозитории таких
+# файлов нет, иначе сверка чисел конституции (20 файлов реестра) перестанет
+# сходиться.
+registry/night-*.json
+registry/night-*.jsonl
+registry/night-checkpoints/
+registry/test-count-baseline.json
+registry/visual-review.json
+registry/vlm-calibration-snapshot.json
 
 # Служебные файлы IDE и агентов
 .tsbuildinfo
