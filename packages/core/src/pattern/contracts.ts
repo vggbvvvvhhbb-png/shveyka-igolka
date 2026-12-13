@@ -207,6 +207,36 @@ export const GARMENT_CATALOG = [
     difficulty: "сложное",
     source: { book: "Pivnick 1949", chapter: "XX", page: 261 },
   },
+  {
+    id: "pencil-skirt",
+    label: "Юбка-карандаш",
+    stage: 4,
+    // Сужающаяся полочка и спинка с вытачками по талии, пояс.
+    // Класс pencil-skirt требует: пояс + вытачки/сужение по талии.
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 88 },
+  },
+  {
+    id: "a-line-dress",
+    label: "Платье А-силуэта",
+    stage: 4,
+    // Прямые полочка и спинка с расклешем от талии, рукава, воротник/стойка, застёжка.
+    // Класс a-line-dress требует: расклешение подола ≥ 1.2× талии.
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Pivnick 1949", chapter: "IX", page: 101 },
+  },
+  {
+    id: "shirt-dress",
+    label: "Платье-рубашка",
+    stage: 4,
+    // Прямые полочка и спинка, рукава с манжетами, стойка воротника/воротник, застёжка на планке.
+    // Класс shirt-dress требует: рукав, воротник/стойка, застёжка, минимум 2 детали (перед/зад).
+    status: "ready",
+    difficulty: "среднее",
+    source: { book: "Blair 1897", chapter: "Plain Waist", page: 57 },
+  },
 ] as const;
 
 export type GarmentId = (typeof GARMENT_CATALOG)[number]["id"];
@@ -231,6 +261,9 @@ export const GARMENT_CUTTING_TYPE: Record<GarmentId, GarmentType> = {
   jacket: "jacket",
   nightgown: "dress",
   trousers: "pants",
+  "pencil-skirt": "skirt",
+  "a-line-dress": "dress",
+  "shirt-dress": "dress",
 };
 
 /** Изделия, для которых в ядре есть построение. */
@@ -377,6 +410,7 @@ export const DesignSpecSchema = z.object({
       "pillowcase",
       "curtains",
       "bedding",
+      "trousers",
     ])
     .optional(),
   silhouette: SilhouetteSchema,
@@ -416,6 +450,13 @@ export const DesignSpecSchema = z.object({
       templateId: z.string().min(1),
     })
     .optional(),
+  // Граф швов: явные пары сторон со заявленной прибавкой.
+  // Ключевой контракт §2: "Пара шва — это явная пара сторон. Значение прибавки
+  // обязано прийти извне (из бюджета прибавок или из режима шитья), а не из
+  // разности длин: иначе проверка '|L1-L2| <= declaredEase' всегда выполняется
+  // и ничего не проверяет." Источник прибавки (declaredEaseSource) обязателен
+  // для error-гейта 1 (SEAM_MISMATCH).
+  seams: z.array(z.lazy(() => SeamInterfaceSchema)).optional(),
 });
 
 export type DesignSpec = z.infer<typeof DesignSpecSchema>;
@@ -710,6 +751,23 @@ export const SeamInterfaceSchema = z.object({
    * несравнимые точки. Такой шов получает статус `unverifiable`.
    */
   correspondenceSource: z.string().nullable().optional(),
+  /**
+   * Откуда взят сам шов: объявлен таблицей соответствия или выведен по точкам
+   * конструкции поставщика.
+   *
+   * От этого зависит, чем сверяются парные надсечек:
+   *
+   * — у объявленного шва таблица говорит, с какого края ребра считать
+   *   расстояние, и стороны сравниваются по дуге;
+   * — у выведенного шва таблицы нет: стороны ограничены общими точками
+   *   конструкции, и пара надсечек стоит в одной точке. Её видно по
+   *   координатам, а отсчёт по дуге от «начала ребра» даёт сотни миллиметров
+   *   там, где расхождения нет: сшиваемые рёбра обходятся навстречу друг другу.
+   *
+   * Не задано — шов объявленный: так ведут себя все швы нашей базы, где
+   * соответствие задано явно.
+   */
+  origin: z.enum(["declared", "derived"]).optional(),
 });
 
 export type SeamInterface = z.infer<typeof SeamInterfaceSchema>;
@@ -802,6 +860,13 @@ export interface PatternSet {
   pieces: PatternPiece[];
   version: number;
   qc: QcReport;
+  /**
+   * Граф швов: явные пары сторон со заявленной прибавкой.
+   *
+   * Генерируется автоматически из piece.seamEdges, если не задан в спеке.
+   * Нужен для гейта 1 (SEAM_MISMATCH) и для UI инспектора.
+   */
+  seams: SeamInterface[];
   /**
    * Откуда взята выкройка (§3.3).
    *

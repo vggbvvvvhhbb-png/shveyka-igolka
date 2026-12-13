@@ -109,6 +109,7 @@ export function NumberField({
   step = 1,
   min = 0,
   hint,
+  warning,
 }: {
   label: string;
   value: number;
@@ -117,6 +118,8 @@ export function NumberField({
   step?: number;
   min?: number;
   hint?: string;
+  /** Мягкое предупреждение под полем (не блокирует ввод). */
+  warning?: string;
 }) {
   return (
     <Field label={suffix ? `${label}, ${suffix}` : label} hint={hint}>
@@ -129,6 +132,7 @@ export function NumberField({
         step={step}
         onChange={(e) => onChange(Number(e.target.value))}
       />
+      {warning && <p className="mt-1 text-xs text-thread">{warning}</p>}
     </Field>
   );
 }

@@ -1,5 +1,6 @@
-import type { DesignSpec, GarmentId } from "@shveyka/core";
+import type { DesignSpec, GarmentId, SeamConstruction } from "@shveyka/core";
 import { PIVNICK_MEASUREMENTS, inchToMm, mmToInch } from "@shveyka/core";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 
 /**
  * Общие параметры студии.
@@ -110,7 +111,7 @@ export type StudioSpecInput = {
 
 /** Спецификация изделия по параметрам формы студии. */
 export function studioSpec(input: StudioSpecInput): DesignSpec {
-  return {
+  const spec: DesignSpec = {
     garment: input.garment,
     silhouette: STUDIO_SILHOUETTE[input.garment] ?? "straight",
     waistFinish: input.waistFinish,
@@ -122,8 +123,9 @@ export function studioSpec(input: StudioSpecInput): DesignSpec {
     closure: "none",
     lengthMm: input.lengthMm,
     easeProfile: input.easeProfile,
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
+  return spec;
 }
 
 /** Мерки из формы студии, миллиметры. */
@@ -175,4 +177,109 @@ export function studioMeasurements(input: {
     result.trouserCrotchDepth = input.trouserCrotchDepthMm;
   }
   return result;
+}
+
+/**
+ * Базовое имя ребра (клиентская версия).
+ *
+ * Разрезанное ребро состоит из кусков «waist», «waist#2», «waist#3».
+ * Для контролёра это всё ещё одно ребро.
+ */
+export function baseEdgeName(name: string): string {
+  const marker = name.indexOf("#");
+  return marker < 0 ? name : name.slice(0, marker);
+}
+
+/**
+ * Есть ли у детали ребро с таким именем.
+ */
+export function hasEdge(piece: { outline: Array<{ name?: string }> }, edge: string): boolean {
+  return piece.outline.some((segment) => segment.name === edge);
+}
+
+/**
+ * Генерирует граф швов из деталей для клиентского превью.
+ *
+ * В браузере нет доступа к реестру бюджетов, поэтому используются фоллбэки.
+ * Это позволяет SeamGraphInspector показывать граф швов в превью до отправки на сервер.
+ */
+export function generateSeamGraphClient(
+  pieces: Array<{ id: string; seamEdges?: string[]; outline: Array<{ name?: string }> }>
+): Array<{
+  id: string;
+  edgesA: Array<{ piece: string; edge: string }>;
+  edgesB: Array<{ piece: string; edge: string }>;
+  declaredEaseMm: number;
+  declaredEaseSource: string;
+  declaredEaseFraction: null;
+  notchToleranceMm: number;
+  notchToleranceSource: string;
+  seamType: SeamConstruction;
+  mode: "arc-length" | "eased" | "gathered";
+  correspondenceSource: string;
+}> {
+  const byBaseName = new Map<
+    string,
+    Array<{
+      piece: { id: string; outline: Array<{ name?: string }>; onFold?: boolean };
+      edge: string;
+    }>
+  >();
+
+  // Группируем рёбра по базовому имени
+  for (const piece of pieces) {
+    for (const edgeName of piece.seamEdges ?? []) {
+      const base = edgeName.indexOf("#") < 0 ? edgeName : edgeName.slice(0, edgeName.indexOf("#"));
+      const list = byBaseName.get(base) ?? [];
+      list.push({ piece, edge: edgeName });
+      byBaseName.set(base, list);
+    }
+  }
+
+  const seams: Array<{
+    id: string;
+    edgesA: Array<{ piece: string; edge: string; copies?: number }>;
+    edgesB: Array<{ piece: string; edge: string; copies?: number }>;
+    declaredEaseMm: number;
+    declaredEaseSource: string;
+    declaredEaseFraction: null;
+    notchToleranceMm: number;
+    notchToleranceSource: string;
+    seamType: SeamConstruction;
+    mode: "arc-length" | "eased" | "gathered";
+    correspondenceSource: string;
+  }> = [];
+
+  let seamIndex = 0;
+
+  for (const [baseName, items] of byBaseName) {
+    // Только пары: если ровно 2 детали имеют это ребро — это шов
+    if (items.length !== 2) continue;
+
+    const [itemA, itemB] = items;
+
+    // Проверяем, что рёбра реально существуют в контурах
+    const hasEdgeA = itemA.piece.outline.some((seg) => seg.name === itemA.edge);
+    const hasEdgeB = itemB.piece.outline.some((seg) => seg.name === itemB.edge);
+    if (!hasEdgeA || !hasEdgeB) continue;
+
+    seamIndex += 1;
+    const seamId = `auto-${baseName}-${seamIndex}`;
+
+    seams.push({
+      id: seamId,
+      edgesA: [{ piece: itemA.piece.id, edge: itemA.edge, copies: itemA.piece.onFold ? 2 : 1 }],
+      edgesB: [{ piece: itemB.piece.id, edge: itemB.edge, copies: itemB.piece.onFold ? 2 : 1 }],
+      declaredEaseMm: 0,
+      declaredEaseSource: "budget:pairedSeams",
+      declaredEaseFraction: null,
+      notchToleranceMm: 0.5,
+      notchToleranceSource: "budget:notchArcPosition",
+      seamType: "plain" as SeamConstruction,
+      mode: "arc-length" as const,
+      correspondenceSource: "recipe:edge-name-pairing",
+    });
+  }
+
+  return seams;
 }

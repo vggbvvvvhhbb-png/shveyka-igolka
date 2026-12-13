@@ -37,6 +37,7 @@ export const ROUTES = {
   care: { path: "/care", params: z.undefined() },
   journal: { path: "/journal", params: z.undefined() },
   rules: { path: "/rules", params: z.undefined() },
+  truth: { path: "/truth", params: z.undefined() },
   owner: { path: "/owner", params: z.undefined() },
   contacts: { path: "/contacts", params: z.undefined() },
   offline: { path: "/offline", params: z.undefined() },

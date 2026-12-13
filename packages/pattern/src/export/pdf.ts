@@ -37,6 +37,8 @@ import { drawInstructionPages } from "./instruction";
 import { layoutForPrint, type PlacedPiece } from "./layout";
 import { pieceAllowance, pieceLabel } from "./svg";
 import { drawMaterialsPage } from "./materials";
+import { drawPassportPage } from "./passport";
+import type { VerificationPassport } from "../qc/passport";
 
 /**
  * Печать выкройки в PDF 1:1.
@@ -204,6 +206,14 @@ export type BuildPdfInput = {
    */
   instructionsUrl?: string;
   /**
+   * Паспорт проверок: что измерено, а что нет (§8.6).
+   *
+   * Печатается отдельной страницей перед калибровочным квадратом. Без него
+   * файл выглядит проверенным: ошибок нет. С ним видно, какие проверки держат
+   * норматив, а какие — нет, и чем именно выдачу можно опровергнуть.
+   */
+  passport?: VerificationPassport;
+  /**
    * Рисовать ли калибровочный квадрат.
    *
    * По умолчанию — да, квадрат обязателен (гейт 12). Отключается только там,
@@ -334,6 +344,12 @@ export async function buildPatternDocument(input: BuildPdfInput): Promise<Patter
       pageHeightPt: A4.h * PT_PER_MM,
       marginPt: PAGE_MARGIN_MM * PT_PER_MM,
     });
+  }
+
+  // Паспорт проверок — перед калибровочным квадратом: человек читает его,
+  // когда уже решил, что кроить, и видит, чему в этой выкройке можно верить.
+  if (input.passport) {
+    drawPassportPage(pdf, fonts, input.passport);
   }
 
   // Калибровочный квадрат — последняя страница: его проверяют первым, перед

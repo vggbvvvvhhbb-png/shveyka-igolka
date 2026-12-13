@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { DesignSpec } from "@shveyka/core/pattern/contracts";
 import { PDFDict, PDFDocument, PDFName, PDFString } from "pdf-lib";
 import { buildPatternSet } from "../build";
+import { buildPassport } from "../qc/passport";
 import { tileFrames, tileGrid, TILE_BLEED, TILE_MM } from "../print/tiles";
 import { layoutPieces } from "./layout";
 import {
@@ -81,6 +82,46 @@ describe("PDF выкройки", () => {
       ],
     });
     expect(withSteps.pages).toBeGreaterThan(without.pages);
+  });
+
+  it("паспорт проверок печатается отдельной страницей перед калибровочным квадратом", async () => {
+    // Паспорт — не сноска, а страница: без него файл выглядит проверенным
+    // («ошибок нет»), хотя «ошибок нет» значит лишь «гейты, которые сработали,
+    // брака не нашли».
+    const pattern = buildPatternSet({ spec, measurements: { waist: 700 } });
+    const without = await buildPatternPdf({ pieces: pattern.pieces, format: "projector" });
+    const withPassport = await buildPatternPdf({
+      pieces: pattern.pieces,
+      format: "projector",
+      passport: buildPassport(
+        [
+          {
+            id: 6,
+            name: "замкнутость",
+            level: "error",
+            bearing: true,
+            dr: 1,
+            fpr: 0,
+            n: 960,
+            status: "measured",
+          },
+          {
+            id: 5,
+            name: "комплектность",
+            level: "error",
+            bearing: true,
+            dr: 0.4,
+            fpr: 0,
+            n: 576,
+            status: "measured",
+          },
+        ],
+        { drMin: 0.9, fprMax: 0.02 }
+      ),
+    });
+
+    expect(withPassport.pages).toBe(without.pages + 1);
+    expect(new TextDecoder().decode(withPassport.bytes.slice(0, 5))).toBe("%PDF-");
   });
 
   it("листы стыкуются без наложений и без щели", async () => {

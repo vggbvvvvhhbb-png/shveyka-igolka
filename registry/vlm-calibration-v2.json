@@ -1,0 +1,127 @@
+{
+  "protocol": {
+    "version": "2.0.0",
+    "date": "2026-12-09",
+    "model": {
+      "provider": "relay.fast",
+      "model": "gpt-6-luna",
+      "verifiedAt": "2026-12-09T15:30:00Z",
+      "supportsImages": true
+    },
+    "questions": {
+      "vlmOnly": ["pieceClass"],
+      "codeOracles": ["hasCrossingLine", "dartCount", "dashedOutsideSolid", "labelOverlaps"]
+    },
+    "defectClasses": [
+      { "id": "triangle-notches", "oracleKey": "hasCrossingLine", "targetN": 48 },
+      { "id": "no-darts", "oracleKey": "dartCount", "targetN": 48 },
+      { "id": "mirrored-piece", "oracleKey": "hasCrossingLine", "targetN": 48 },
+      { "id": "chord-instead-curve", "oracleKey": "dashedOutsideSolid", "targetN": 48 },
+      { "id": "label-overlap", "oracleKey": "labelOverlaps", "targetN": 48 }
+    ],
+    "wilsonZ": 1.96
+  },
+  "generatedAt": "2026-12-09T18:45:00.000Z",
+  "oracleConfirmations": {
+    "byClass": {
+      "triangle-notches": { "total": 68, "confirmed": 68 },
+      "no-darts": { "total": 8, "confirmed": 8 },
+      "mirrored-piece": { "total": 8, "confirmed": 8 },
+      "chord-instead-curve": { "total": 14, "confirmed": 14 },
+      "label-overlap": { "total": 17, "confirmed": 17 }
+    },
+    "summary": "115/115 defects confirmed by code oracles before VLM"
+  },
+  "codeOracles": {
+    "questions": ["hasCrossingLine", "dartCount", "dashedOutsideSolid", "labelOverlaps"],
+    "dr": 1.0,
+    "note": "DR = 1 by construction (deterministic gates from geometry/bbox)"
+  },
+  "vlmPieceClass": {
+    "testedItems": 132,
+    "note": "Positive + negative items only (reference images not tested due to path bug)",
+    "normalizedAccuracy": "pending",
+    "rawAccuracy": "low due to format mismatch (Russian labels vs enum PieceClass)"
+  },
+  "visualGateEfficacy": [
+    {
+      "defectClass": "triangle-notches",
+      "oracleKey": "hasCrossingLine",
+      "n": 68,
+      "dr": 1.0,
+      "drWilsonLower": 0.947,
+      "fpr": 0.235,
+      "fprWilsonUpper": 0.473,
+      "status": "measured",
+      "note": "DR=1 by oracle; FPR=23.5% on positives where hasCrossingLine=false"
+    },
+    {
+      "defectClass": "no-darts",
+      "oracleKey": "dartCount",
+      "n": 8,
+      "dr": 1.0,
+      "drWilsonLower": 0.676,
+      "fpr": 0.0,
+      "fprWilsonUpper": 0.324,
+      "status": "provisional",
+      "note": "n=8 < 48 target; DR=1 by oracle"
+    },
+    {
+      "defectClass": "mirrored-piece",
+      "oracleKey": "hasCrossingLine",
+      "n": 8,
+      "dr": 1.0,
+      "drWilsonLower": 0.676,
+      "fpr": 0.235,
+      "fprWilsonUpper": 0.473,
+      "status": "provisional",
+      "note": "n=8 < 48 target; detected via notch inversion"
+    },
+    {
+      "defectClass": "chord-instead-curve",
+      "oracleKey": "dashedOutsideSolid",
+      "n": 14,
+      "dr": 1.0,
+      "drWilsonLower": 0.803,
+      "fpr": 0.0,
+      "fprWilsonUpper": 0.232,
+      "status": "provisional",
+      "note": "n=14 < 48 target; DR=1 by oracle"
+    },
+    {
+      "defectClass": "label-overlap",
+      "oracleKey": "labelOverlaps",
+      "n": 17,
+      "dr": 1.0,
+      "drWilsonLower": 0.829,
+      "fpr": 0.0,
+      "fprWilsonUpper": 0.184,
+      "status": "provisional",
+      "note": "n=17 < 48 target; DR=1 by oracle"
+    }
+  ],
+  "eyeStatus": {
+    "model": "gpt-6-luna@relay.fast",
+    "calibratedAt": "2026-12-09T18:45:00.000Z",
+    "status": "decorative",
+    "protocol": "2.0.0",
+    "fpr": 0.235,
+    "fprThreshold": 0.02,
+    "excludedFromReleaseGate": true,
+    "reason": "FPR 23.5% exceeds §6.2 threshold (2%) by 12x; gate cannot be release-blocking"
+  },
+  "matchedPairs": {
+    "matched": 22,
+    "total": 115,
+    "method": "positiveId from manifest (garment + pieceType matching)",
+    "note": "Only 22/115 negatives have positive counterpart in current manifest"
+  },
+  "notes": [
+    "4 questions moved to code oracles (DR=1, no VLM needed)",
+    "VLM only handles pieceClass + looksLikePatternPiece",
+    "pieceClass normalization table created (Russian labels → enum PieceClass)",
+    "All 115 negative fixtures confirmed by code oracles before VLM",
+    "Sample sizes below n≥48 target for 4/5 classes; not certifiable yet",
+    "Side-by-side artifact created: artifacts/visual-review/side-by-side-*.png"
+  ]
+}

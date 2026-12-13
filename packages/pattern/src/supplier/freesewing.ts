@@ -20,9 +20,18 @@ import {
   segmentLength,
 } from "../geometry/path";
 import { nearestSegmentDistance, translateEdgeNames, type SupplierNamedPath } from "./edges";
+import { collectNamedEdges, type NamedEdge } from "./edges";
 import { cutContour, type DeclaredEdge, type SupplierPoint } from "./contour-edges";
 import { dropSpurs } from "../geometry/spur";
 import { seamTableFor } from "./seam-table";
+import { deriveSeamGraph, type PartGeometry } from "./seam-graph-derive";
+import {
+  derivedSeamGraphEnabled,
+  edgesForPart,
+  partsWithDeclaredSeams,
+  publishDerivedSeams,
+} from "./seam-graph-publish";
+import { SEAM_TOLERANCE_MM } from "../norms";
 
 /**
  * Адаптер FreeSewing — первый поставщик формы (§2.2, §16.3).
@@ -70,7 +79,7 @@ type FsPath = {
 type FsSnippet = { def?: string; anchor?: FsPoint };
 
 /** Данные детали после построения. */
-type FsPartData = {
+export type FsPartData = {
   paths?: Record<string, FsPath>;
   snippets?: Record<string, FsSnippet>;
   /**
@@ -529,45 +538,6 @@ function pieceName(supplierPartName: string): string {
   return table[tail] ?? tail;
 }
 
-/** Именованное ребро детали: его сегменты и длины. */
-export type NamedEdge = {
-  /** Имя ребра в нашем словаре. */
-  name: string;
-  /** Сегменты ребра — по порядку обхода. */
-  segments: Segment[];
-  /** Длина каждого сегмента. */
-  lengths: number[];
-  /** Суммарная длина ребра. */
-  total: number;
-};
-
-/**
- * Именованные рёбра детали.
- *
- * Ребро — это один или несколько сегментов с одинаковым именем: у поставщика
- * длинная сторона может состоять из нескольких отрезков. Надсечка привязывается
- * к ребру целиком, поэтому доли считаются от начала ребра, а не от начала
- * сегмента.
- */
-export function collectNamedEdges(segments: Segment[]): NamedEdge[] {
-  const map = new Map<string, NamedEdge>();
-  for (const segment of segments) {
-    if (!segment.name) continue;
-    const edge = map.get(segment.name) ?? {
-      name: segment.name,
-      segments: [],
-      lengths: [],
-      total: 0,
-    };
-    const length = segmentLength(segment);
-    edge.segments.push(segment);
-    edge.lengths.push(length);
-    edge.total += length;
-    map.set(segment.name, edge);
-  }
-  return [...map.values()];
-}
-
 /**
  * Длина дуги от начала сегмента до точки на нём.
  *
@@ -699,6 +669,91 @@ type ConvertOutcome =
  * его детали называются `brian.front` и `brian.back` — те же имена, что у
  * рубашки Brian). Без префикса два разных изделия делили бы один ключ.
  */
+/**
+ * Контур детали поставщика: сегменты замкнутого контура.
+ *
+ * У большинства дизайнов он лежит в пути `seam`. Часть дизайнов собирает
+ * контур иначе:
+ * - у Toni (пакет 4.10.2) контур называется `outline`, а зеркальная половина —
+ *   `mirroredOutline`.
+ * - у Sarah (юбка) контур разбит на смысловые пути: `centerFront`, `sideFront`,
+ *   `frontBottom`, `frontTop` и т.д. (и зеркальные аналоги).
+ *   Проверено по исходникам 06.12.2026.
+ *
+ * Контур вынесен в отдельную функцию: и перевод детали, и вывод графа швов
+ * берут его отсюда, а не строят каждый по-своему. Две разные геометрии контура
+ * в одной сборке означали бы две разные длины шва и расхождение, которого на
+ * чертеже нет.
+ */
+export type SupplierContour = {
+  /** Сегменты замкнутого контура, по порядку обхода. */
+  segments: Segment[];
+  /** Длина стороны, которой контур замкнули; 0 — контур был замкнут. */
+  closedByMm: number;
+  /** Путь поставщика, из которого собран контур. */
+  source: string;
+};
+
+/** Что удалось прочитать у детали поставщика. */
+export type ContourLookup =
+  /** Контур прочитан. */
+  | { kind: "contour"; contour: SupplierContour }
+  /** Поставщик не нарисовал деталь в этой сборке (опция выключена). */
+  | { kind: "empty" }
+  /** Деталь у поставщика есть, а прочитать её нечем. */
+  | { kind: "unreadable"; paths: string[] };
+
+/**
+ * Контур детали поставщика.
+ *
+ * Возвращает не только контур, но и то, чем он закрыт: разомкнутый контур
+ * FreeSewing мы достраиваем прямой стороной, и длина этой стороны — часть
+ * длины ребра, поэтому она должна быть видна в отчёте.
+ */
+export function contourOf(data: FsPartData, supplierPartName: string): ContourLookup {
+  const paths = data.paths ?? {};
+  let contourPath = paths["seam"] ?? paths["outline"];
+  let source = contourPath ? "seam" : "outline";
+  if (!contourPath) {
+    // Спец-обработка для opal.pocketSlashShield: контур в пути "shield"
+    if (supplierPartName.endsWith(".pocketSlashShield") && paths["shield"]) {
+      contourPath = paths["shield"];
+      source = "shield";
+    } else {
+      // Пытаемся собрать контур из нескольких именованных путей (Sarah и подобные).
+      const contourPaths = collectContourPaths(paths);
+      if (contourPaths.length > 0) {
+        contourPath = joinPaths(contourPaths);
+        source = "составной";
+      }
+    }
+  }
+  if (!contourPath) {
+    const named = Object.keys(paths).filter((name) => !name.startsWith("__macro_"));
+    if (named.length === 0) return { kind: "empty" };
+    return { kind: "unreadable", paths: named };
+  }
+
+  // Вылеты туда-обратно убираем: склейка путей у поставщика иногда
+  // возвращается в начало склеиваемого пути, и линия проходит по одной и той
+  // же прямой дважды. Форма от этого не меняется, но длина контура и разрез
+  // на рёбра — меняются (см. `geometry/spur.ts`).
+  const segments = dropSpurs(opsToSegments(contourPath));
+  if (segments.length === 0) return { kind: "unreadable", paths: Object.keys(paths) };
+
+  // Замыкание контура. FreeSewing рисует линию шва незамкнутой и закрывает её
+  // сам в рендерере; в нашем контракте контур детали обязан быть замкнутым
+  // (гейт 6). Недостающая сторона у этих шаблонов — плечевой шов, то есть
+  // прямая между последней и первой вершиной.
+  const firstStart = segmentStart(segments[0]);
+  const lastEnd = segmentEnd(segments[segments.length - 1]);
+  const gap = distance(firstStart, lastEnd);
+  if (gap > POINT_TOLERANCE_MM) {
+    segments.push({ kind: "line", a: lastEnd, b: firstStart });
+  }
+  return { kind: "contour", contour: { segments, closedByMm: gap, source } };
+}
+
 function convertPart(
   templateId: string,
   supplierPartName: string,
@@ -707,68 +762,27 @@ function convertPart(
   warnings: string[],
   declaredEdges: DeclaredEdge[]
 ): ConvertOutcome {
-  const paths = data.paths ?? {};
-  /**
-   * Контур детали.
-   *
-   * У большинства дизайнов он лежит в пути `seam`. Часть дизайнов собирает
-   * контур иначе:
-   * - у Toni (пакет 4.10.2) контур называется `outline`, а зеркальная половина —
-   *   `mirroredOutline`.
-   * - у Sarah (юбка) контур разбит на смысловые пути: `centerFront`, `sideFront`,
-   *   `frontBottom`, `frontTop` и т.д. (и зеркальные аналоги).
-   *   Проверено по исходникам 06.12.2026.
-   */
-  let contourPath = paths["seam"] ?? paths["outline"];
-  if (!contourPath) {
-    // Спец-обработка для opal.pocketSlashShield: контур в пути "shield"
-    if (supplierPartName.endsWith(".pocketSlashShield") && paths["shield"]) {
-      contourPath = paths["shield"];
-    } else {
-      // Пытаемся собрать контур из нескольких именованных путей (Sarah и подобные).
-      const contourPaths = collectContourPaths(paths);
-      if (contourPaths.length > 0) {
-        contourPath = joinPaths(contourPaths);
-      }
-    }
+  const lookup = contourOf(data, supplierPartName);
+  if (lookup.kind === "empty") {
+    // Деталь пустая: поставщик не нарисовал её в этой сборке (опция выключена).
+    warnings.push(
+      `Деталь «${supplierPartName}»: поставщик не нарисовал её в этой сборке — деталь пустая`
+    );
+    return { kind: "empty" };
   }
-  if (!contourPath) {
-    const named = Object.keys(paths).filter((name) => !name.startsWith("__macro_"));
-    if (named.length === 0) {
-      // Деталь пустая: поставщик не нарисовал её в этой сборке (опция выключена).
-      warnings.push(
-        `Деталь «${supplierPartName}»: поставщик не нарисовал её в этой сборке — деталь пустая`
-      );
-      return { kind: "empty" };
-    }
+  if (lookup.kind === "unreadable") {
     warnings.push(
       `Деталь «${supplierPartName}»: нет пути линии шва (seam) и контура (outline) — ` +
-        `деталь пропущена, пути [${named.join(", ")}]`
+        `деталь пропущена, пути [${lookup.paths.join(", ")}]`
     );
     return { kind: "unreadable" };
   }
 
-  // Вылеты туда-обратно убираем: склейка путей у поставщика иногда
-  // возвращается в начало склеиваемого пути, и линия проходит по одной и той
-  // же прямой дважды. Форма от этого не меняется, но длина контура и разрез
-  // на рёбра — меняются (см. `geometry/spur.ts`).
-  let segments = dropSpurs(opsToSegments(contourPath));
-  if (segments.length === 0) {
-    warnings.push(`Деталь «${supplierPartName}»: линия шва пуста — деталь пропущена`);
-    return { kind: "unreadable" };
-  }
-
-  // Замыкание контура. FreeSewing рисует линию шва незамкнутой и закрывает её
-  // сам в рендерере; в нашем контракте контур детали обязан быть замкнутым
-  // (гейт 6). Недостающая сторона у этих шаблонов — плечевой шов, то есть
-  // прямая между последней и первой вершиной.
-  const firstStart = segmentStart(segments[0]);
-  const lastEnd = segmentEnd(segments[segments.length - 1]);
-  if (distance(firstStart, lastEnd) > POINT_TOLERANCE_MM) {
-    segments.push({ kind: "line", a: lastEnd, b: firstStart });
+  let segments = lookup.contour.segments;
+  if (lookup.contour.closedByMm > 0) {
     warnings.push(
       `Деталь «${supplierPartName}»: линия шва у поставщика разомкнута — замкнули прямой стороной ` +
-        `(${distance(lastEnd, firstStart).toFixed(1)} мм)`
+        `(${lookup.contour.closedByMm.toFixed(1)} мм)`
     );
   }
 
@@ -777,6 +791,7 @@ function convertPart(
   const internalPathSegments: Segment[] = [];
   const foldPaths: FsPath[] = [];
   const grainPaths: FsPath[] = [];
+  const paths = data.paths ?? {};
 
   // Служебные пути (долевая, линия сгиба) — отдельно от рёбер.
   for (const [pathName, path] of Object.entries(paths)) {
@@ -906,7 +921,7 @@ function convertPart(
  * Имена у них те же, что в исходниках дизайна, — поэтому по ним можно искать
  * нужную точку в отчёте.
  */
-function designPointsOf(data: FsPartData): SupplierPoint[] {
+export function designPointsOf(data: FsPartData): SupplierPoint[] {
   const points: SupplierPoint[] = [];
   for (const [name, value] of Object.entries(data.points ?? {})) {
     if (typeof value?.x !== "number" || typeof value?.y !== "number") continue;
@@ -1540,16 +1555,63 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
       };
 
       const droppedParts: string[] = [];
+      /**
+       * Геометрия деталей для вывода графа швов.
+       *
+       * Граф выводится из данных конструкции: точки конструкции на контуре
+       * детали и общие точки у пар деталей. Собирается он до перевода деталей,
+       * потому что рёбра выведенных деталей определяют, как резать контур.
+       */
+      const partGeometries: PartGeometry[] = [];
+      for (const [partName, partData] of Object.entries(setParts)) {
+        if (partData.hidden) continue;
+        const lookup = contourOf(partData, partName);
+        if (lookup.kind !== "contour") continue;
+        partGeometries.push({
+          name: partName,
+          contour: lookup.contour.segments,
+          points: designPointsOf(partData),
+        });
+      }
+      const derived = deriveSeamGraph(partGeometries);
+
+      /**
+       * Детали, у которых рёбра выводятся по точкам конструкции.
+       *
+       * Объявленные рёбра детали, к которой объявлен шов, не трогаются:
+       * перерезать их — значит порвать объявленный шов.
+       */
+      const declaredParts = partsWithDeclaredSeams(table);
+      const fineParts = new Set<string>();
+      for (const partName of partGeometries.map((part) => part.name)) {
+        const declared = table?.edges[partName] ?? [];
+        if (declared.length > 0 && declaredParts.has(partName)) continue;
+        fineParts.add(partName);
+      }
+
+      /** Идентификатор собранной детали по имени детали у поставщика. */
+      const pieceIdByPart = new Map<string, string>();
+
       for (const [partName, partData] of Object.entries(setParts)) {
         // Скрытые детали — зависимости построения, а не детали раскроя.
         if (partData.hidden) continue;
+
+        // Bent template использует детали Brian (brian.back, brian.front).
+        // Переименовываем префикс на "bent" для консистентности с templateId.
+        const effectivePartName =
+          program.templateId === "bent" && partName.startsWith("brian.")
+            ? partName.replace("brian.", "bent.")
+            : partName;
+
         const outcome = convertPart(
           program.templateId,
-          partName,
+          effectivePartName,
           partData,
           program.seamAllowanceMm,
           warnings,
-          table?.edges[partName] ?? []
+          derivedSeamGraphEnabled()
+            ? edgesForPart(partName, table, derived, declaredParts)
+            : (table?.edges[partName] ?? [])
         );
         if (outcome.kind === "empty") continue;
         if (outcome.kind === "unreadable") {
@@ -1561,6 +1623,7 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
         converted.piece.pieceNumber = pieces.length + 1;
         pieces.push(converted.piece);
         convertedParts.push(converted);
+        pieceIdByPart.set(partName, converted.piece.id);
       }
 
       // Наследование имён рёбер: готовая деталь против базовой (см.
@@ -1661,6 +1724,94 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
         }
       }
 
+      /**
+       * Швы, выведенные из данных конструкции.
+       *
+       * Публикуются они там, где объявленное соответствие швов есть и
+       * сработало: выведенный граф сверяется с объявленным, и без второго
+       * источника правды он остаётся измерением без проверки. Публиковать
+       * непроверенный граф — значит отдать человеку порядок сборки, которого в
+       * изделии нет; честный статус «проверить нечем» полезнее.
+       */
+      if (table && seams.length > 0) {
+        const published = publishDerivedSeams({
+          templateId: program.templateId,
+          derived,
+          table,
+          pieces,
+          pieceIdOf: (part) => pieceIdByPart.get(part),
+          fineParts,
+          toleranceMm: SEAM_TOLERANCE_MM,
+        });
+
+        for (const seam of published.seams) {
+          const sides = [seam.a, seam.b].map((side) =>
+            side.map((edge) => ({
+              piece: `${program.templateId}:${edge.part}`,
+              edge: edge.edge,
+              copies: edge.copies ?? 1,
+            }))
+          );
+          const missing = sides
+            .flat()
+            .filter(
+              (edge) =>
+                !pieces.some(
+                  (piece) =>
+                    piece.id === edge.piece &&
+                    piece.outline.some((segment) => segment.name === edge.edge)
+                )
+            );
+          if (missing.length > 0) {
+            warnings.push(
+              `Шов «${seam.id}»: ребро не найдено в контуре детали — ` +
+                missing.map((edge) => `${edge.piece}/${edge.edge}`).join(", ")
+            );
+            continue;
+          }
+          seams.push({
+            id: seam.id,
+            edgesA: sides[0].map((edge) => ({
+              piece: edge.piece,
+              edge: edge.edge,
+              ...(edge.copies && edge.copies > 1 ? { copies: edge.copies } : {}),
+            })),
+            edgesB: sides[1].map((edge) => ({
+              piece: edge.piece,
+              edge: edge.edge,
+              ...(edge.copies && edge.copies > 1 ? { copies: edge.copies } : {}),
+            })),
+            declaredEaseMm: seam.declaredEaseMm,
+            declaredEaseSource: seam.declaredEaseSource,
+            correspondenceSource: seam.correspondenceSource,
+            // Шов выведен по общим точкам конструкции, а не объявлен таблицей:
+            // пары надсечек никто не объявлял, и сверять их надо по координатам.
+            origin: "derived",
+            seamType: "plain",
+            mode: seam.mode ?? "arc-length",
+          });
+        }
+
+        const report = published.report;
+        if (report.rejected.length > 0) {
+          const worst = report.rejected.reduce((max, item) =>
+            item.diffMm > max.diffMm ? item : max
+          );
+          warnings.push(
+            `Основа «${program.templateId}»: из ${report.considered} кандидатов в шов ` +
+              `подтверждено ${report.confirmed.length}, отвергнуто ${report.rejected.length} — ` +
+              `наибольшее расхождение сторон ${worst.diffMm.toFixed(1)} мм ` +
+              `(«${worst.candidate.a}» и «${worst.candidate.b}»), допуск ${worst.toleranceMm} мм`
+          );
+        }
+        if (report.inexpressible.length > 0) {
+          warnings.push(
+            `Основа «${program.templateId}»: ${report.inexpressible.length} кандидатов в шов ` +
+              `не выразились ребром детали — стороны шва не совпали с объявленными рёбрами`
+          );
+        }
+      }
+
       return {
         pieces,
         seams,
@@ -1705,3 +1856,6 @@ export async function createFreesewingAdapter(): Promise<SupplierAdapter> {
 
 // Реэкспорт segmentLength из geometry/path для внешнего использования
 export { segmentLength } from "../geometry/path";
+
+// Реэкспорт имён рёбер: ими пользуются и валидатор таблиц, и вывод графа швов.
+export { collectNamedEdges, type NamedEdge } from "./edges";

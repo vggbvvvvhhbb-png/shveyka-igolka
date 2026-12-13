@@ -8,6 +8,29 @@ import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { clientIp, limitRequest } from "@/lib/guard";
 import { studioPdfs } from "@/lib/studioCache";
 
+/** Валидация мерок брюк: минимальные/максимальные значения из архетипов. */
+function validateTrouserMeasurements(m: Record<string, number>): string | null {
+  const checks: Array<{ key: string; minMm: number; maxMm: number; label: string }> = [
+    { key: "trouserFrontLength", minMm: 300, maxMm: 2000, label: "Длина переда" },
+    { key: "trouserKneeLength", minMm: 200, maxMm: 1200, label: "Длина до колена" },
+    { key: "trouserCrotchDepth", minMm: 100, maxMm: 600, label: "Глубина сидения" },
+    { key: "trouserBottomWidth", minMm: 100, maxMm: 2000, label: "Ширина низа" },
+  ];
+  for (const { key, minMm, maxMm, label } of checks) {
+    const val = m[key];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      return `${label} не указана. Введите мерки или выберите размер из таблицы.`;
+    }
+    if (val < minMm) {
+      return `${label}: ${Math.round(val / 10)} см — меньше минимума ${minMm / 10} см. Исправьте ввод.`;
+    }
+    if (val > maxMm) {
+      return `${label}: ${Math.round(val / 10)} см — больше максимума ${maxMm / 10} см. Проверьте ввод.`;
+    }
+  }
+  return null;
+}
+
 /**
  * Перестрой чертежа по новым меркам.
  *
@@ -79,6 +102,19 @@ export async function POST(request: Request): Promise<Response> {
       return errorResponse("Посадка выбрана неверно: выберите одну из четырёх.", 400, requestId);
     }
     easeProfile = parsed.data;
+  }
+
+  // Валидация мерок брюк перед перестроением.
+  const garmentKey = parsedPlan.data.parts.some(
+    (p) => p.archetype === "trousers-front" || p.archetype === "trousers-back"
+  )
+    ? "trousers"
+    : null;
+  if (garmentKey === "trousers") {
+    const validationError = validateTrouserMeasurements(measurements);
+    if (validationError) {
+      return errorResponse(validationError, 400, requestId);
+    }
   }
 
   const currentVersion =

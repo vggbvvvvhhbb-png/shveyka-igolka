@@ -92,7 +92,8 @@ describe("перестроение чертежа", () => {
     const data = (await response.json()) as { error?: string };
 
     expect(response.status).toBe(400);
-    expect(data.error).toContain("trouserCrotchDepth");
+    // Ошибка теперь содержит человекочитаемое название
+    expect(data.error).toContain("Глубина сидения");
     expect(mocks.chat).not.toHaveBeenCalled();
   });
 

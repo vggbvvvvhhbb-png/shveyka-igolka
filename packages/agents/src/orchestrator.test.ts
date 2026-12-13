@@ -67,6 +67,7 @@ function fakeBuild(issuesPerVersion: { code: string; human: string }[][]) {
           pieces: ["body"],
         })),
       },
+      seams: [],
     };
   });
   return build;

@@ -57,10 +57,26 @@
       "stepMm": 1,
       "rangeMm": 30,
       "lipschitzL": 1.661296,
-      "medianStepResponseMm": 0.481437,
+      "medianStepResponseMm": 0.48153,
       "piecesCount": 17,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 876,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 893,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 918,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -73,7 +89,13 @@
       "medianStepResponseMm": 0.0912,
       "piecesCount": 17,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 808,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -82,11 +104,17 @@
       "referenceValueMm": 960,
       "stepMm": 1,
       "rangeMm": 30,
-      "lipschitzL": 0.138909,
-      "medianStepResponseMm": 0.138908,
+      "lipschitzL": 0.139866,
+      "medianStepResponseMm": 0.139866,
       "piecesCount": 17,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 933,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -109,6 +137,11 @@
           "atValueMm": 885,
           "responseMm": 1.573217,
           "topologyChanged": false
+        },
+        {
+          "atValueMm": 892,
+          "responseMm": null,
+          "topologyChanged": true
         },
         {
           "atValueMm": 899,
@@ -252,7 +285,18 @@
       "medianStepResponseMm": 0.573916,
       "piecesCount": 7,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 756,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 777,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -313,11 +357,182 @@
       "referenceValueMm": 900,
       "stepMm": 1,
       "rangeMm": 30,
-      "lipschitzL": 0.947408,
-      "medianStepResponseMm": 0.219331,
+      "lipschitzL": 0.774639,
+      "medianStepResponseMm": 0.216813,
       "piecesCount": 3,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 871,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 874,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 875,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 876,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 879,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 881,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 882,
+          "responseMm": 63.083185,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 884,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 886,
+          "responseMm": 65.619147,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 887,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 888,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 890,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 891,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 893,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 894,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 897,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 898,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 901,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 902,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 903,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 904,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 905,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 907,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 908,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 912,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 916,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 919,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 921,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 923,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 924,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 926,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 927,
+          "responseMm": 70.22477,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 928,
+          "responseMm": 35.907193,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 929,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -326,11 +541,117 @@
       "referenceValueMm": 780,
       "stepMm": 1,
       "rangeMm": 30,
-      "lipschitzL": 0.768647,
+      "lipschitzL": 0.429078,
       "medianStepResponseMm": 0.28,
       "piecesCount": 3,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 751,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 755,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 762,
+          "responseMm": 64.860074,
+          "topologyChanged": false
+        },
+        {
+          "atValueMm": 764,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 768,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 771,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 774,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 777,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 780,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 783,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 786,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 788,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 789,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 791,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 797,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 798,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 801,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 804,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 807,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 808,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 810,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -397,15 +718,135 @@
       "referenceValueMm": 900,
       "stepMm": 1,
       "rangeMm": 30,
-      "lipschitzL": 1.081403,
+      "lipschitzL": 0.908853,
       "medianStepResponseMm": 0.28,
       "piecesCount": 3,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
       "jumps": [
         {
-          "atValueMm": 922,
-          "responseMm": 1.576783,
+          "atValueMm": 871,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 873,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 874,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 876,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 877,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 878,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 880,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 881,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 883,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 886,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 894,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 898,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 901,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 905,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 914,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 916,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 917,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 918,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 920,
+          "responseMm": 68.922462,
           "topologyChanged": false
+        },
+        {
+          "atValueMm": 921,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 922,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 924,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 925,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 926,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 929,
+          "responseMm": null,
+          "topologyChanged": true
         }
       ]
     },
@@ -446,7 +887,18 @@
       "medianStepResponseMm": 0.255,
       "piecesCount": 8,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 877,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 917,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -472,7 +924,18 @@
       "medianStepResponseMm": 0.27,
       "piecesCount": 8,
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
-      "jumps": []
+      "jumps": [
+        {
+          "atValueMm": 931,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 955,
+          "responseMm": null,
+          "topologyChanged": true
+        }
+      ]
     },
     {
       "supplier": "freesewing@4.10.2",
@@ -539,14 +1002,39 @@
       "referenceBody": "packages/pattern/src/supplier/fixtures/reference-body.ts",
       "jumps": [
         {
+          "atValueMm": 761,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
           "atValueMm": 778,
           "responseMm": 87.723157,
           "topologyChanged": false
         },
         {
+          "atValueMm": 779,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 784,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
+          "atValueMm": 785,
+          "responseMm": null,
+          "topologyChanged": true
+        },
+        {
           "atValueMm": 787,
           "responseMm": 70.158445,
           "topologyChanged": false
+        },
+        {
+          "atValueMm": 792,
+          "responseMm": null,
+          "topologyChanged": true
         }
       ]
     },
@@ -615,6 +1103,56 @@
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     },
     {
+      "id": "jaeger:chest@876",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "chest",
+      "atValueMm": 876,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "jaeger:chest@893",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "chest",
+      "atValueMm": 893,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "jaeger:chest@918",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "chest",
+      "atValueMm": 918,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "jaeger:waist@808",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "waist",
+      "atValueMm": 808,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "jaeger:hips@933",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "jaeger",
+      "measurement": "hips",
+      "atValueMm": 933,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
       "id": "bent:chest@871",
       "supplier": "freesewing@4.10.2",
       "templateId": "bent",
@@ -632,6 +1170,16 @@
       "atValueMm": 885,
       "jumpMm": 1.573217,
       "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.27 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "bent:chest@892",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "bent",
+      "measurement": "chest",
+      "atValueMm": 892,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     },
     {
@@ -735,6 +1283,576 @@
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     },
     {
+      "id": "cornelius:waist@756",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "cornelius",
+      "measurement": "waist",
+      "atValueMm": 756,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "cornelius:waist@777",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "cornelius",
+      "measurement": "waist",
+      "atValueMm": 777,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@871",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 871,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@874",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 874,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@875",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 875,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@876",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 876,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@879",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 879,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@881",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 881,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@882",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 882,
+      "jumpMm": 63.083185,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.216813 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@884",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 884,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@886",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 886,
+      "jumpMm": 65.619147,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.216813 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@887",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 887,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@888",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 888,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@890",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 890,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@891",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 891,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@893",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 893,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@894",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 894,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@897",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 897,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@898",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 898,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@901",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 901,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@902",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 902,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@903",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 903,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@904",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 904,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@905",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 905,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@907",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 907,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@908",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 908,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@912",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 912,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@916",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 916,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@919",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 919,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@921",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 921,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@923",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 923,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@924",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 924,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@926",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 926,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@927",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 927,
+      "jumpMm": 70.22477,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.216813 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@928",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 928,
+      "jumpMm": 35.907193,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.216813 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:chest@929",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "chest",
+      "atValueMm": 929,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@751",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 751,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@755",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 755,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@762",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 762,
+      "jumpMm": 64.860074,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.28 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@764",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 764,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@768",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 768,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@771",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 771,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@774",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 774,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@777",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 777,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@780",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 780,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@783",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 783,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@786",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 786,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@788",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 788,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@789",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 789,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@791",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 791,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@797",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 797,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@798",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 798,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@801",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 801,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@804",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 804,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@807",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 807,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@808",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 808,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "toni:waist@810",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "toni",
+      "measurement": "waist",
+      "atValueMm": 810,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
       "id": "sven:chest@880",
       "supplier": "freesewing@4.10.2",
       "templateId": "sven",
@@ -745,13 +1863,303 @@
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     },
     {
+      "id": "teagan:chest@871",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 871,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@873",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 873,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@874",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 874,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@876",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 876,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@877",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 877,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@878",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 878,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@880",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 880,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@881",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 881,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@883",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 883,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@886",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 886,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@894",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 894,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@898",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 898,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@901",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 901,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@905",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 905,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@914",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 914,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@916",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 916,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@917",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 917,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@918",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 918,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@920",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 920,
+      "jumpMm": 68.922462,
+      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.28 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@921",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 921,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
       "id": "teagan:chest@922",
       "supplier": "freesewing@4.10.2",
       "templateId": "teagan",
       "measurement": "chest",
       "atValueMm": 922,
-      "jumpMm": 1.576783,
-      "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.28 мм).",
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@924",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 924,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@925",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 925,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@926",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 926,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "teagan:chest@929",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "teagan",
+      "measurement": "chest",
+      "atValueMm": 929,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "wahid:chest@877",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "chest",
+      "atValueMm": 877,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "wahid:chest@917",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "chest",
+      "atValueMm": 917,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "wahid:hips@931",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "hips",
+      "atValueMm": 931,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "wahid:hips@955",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "wahid",
+      "measurement": "hips",
+      "atValueMm": 955,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "penelope:waist@761",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 761,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     },
     {
@@ -765,6 +2173,36 @@
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     },
     {
+      "id": "penelope:waist@779",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 779,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "penelope:waist@784",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 784,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "penelope:waist@785",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 785,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
       "id": "penelope:waist@787",
       "supplier": "freesewing@4.10.2",
       "templateId": "penelope",
@@ -772,6 +2210,16 @@
       "atValueMm": 787,
       "jumpMm": 70.158445,
       "reason": "Отклик геометрии на шаг 1 мм превысил 5 × медиану (0.505 мм).",
+      "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
+    },
+    {
+      "id": "penelope:waist@792",
+      "supplier": "freesewing@4.10.2",
+      "templateId": "penelope",
+      "measurement": "waist",
+      "atValueMm": 792,
+      "jumpMm": 0,
+      "reason": "Топология построения сменилась: комплект деталей или набор сегментов при сдвиге мерки на шаг изменился.",
       "source": "packages/pattern/scripts/branch-probe.ts, измерение 05.12.2026"
     }
   ]

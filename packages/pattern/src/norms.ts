@@ -22,6 +22,15 @@ export const capEaseTable = capEaseJson;
 /** Допуск разницы длин парных швов, мм (гейт 1). */
 export const SEAM_TOLERANCE_MM = budgets.norms.pairedSeams.value;
 
+/**
+ * Допуск положения надсечки на дуге, мм (гейт 5).
+ *
+ * Надсечка стоит на своём ребре, и насколько точно — норма, а не «на глаз».
+ * Клиентская генерация графа швов берёт её отсюда же: раньше в ней стояли
+ * свои числа, и они могли разойтись с реестром молча.
+ */
+export const NOTCH_ARC_TOLERANCE_MM = budgets.norms.notchArcPosition.value;
+
 /** Допуск незамкнутости контура детали, мм (гейт 6). */
 export const CLOSURE_TOLERANCE_MM = budgets.norms.closure.value;
 
@@ -77,8 +86,21 @@ export const WAIST_SUM_TOLERANCE_MM = budgets.norms.waistSum.value;
  * Единый припуск по умолчанию: и пробники, и мутационный стенд, и сборка
  * на форме поставщика берут его отсюда. Число в коде — это норма, которой
  * позже могут не заметить.
+ *
+ * Значение живёт в `core` (`@shveyka/core/registry/norms`), потому что
+ * спецификацию изделия собирают и в браузере студии: там до диска не дойти.
  */
-export const DEFAULT_SEAM_ALLOWANCE_MM = budgets.norms.defaultSeamAllowance.value;
+export { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
+
+/**
+ * Припуск на швы по классу детали, мм.
+ *
+ * Узкие детали (воротник) в общий припуск не помещаются: полоса смыкается
+ * сама с собой, и гейт 18 справедливо ругается. Припуск для них свой, и он
+ * лежит в реестре, а не в коде: литерал, привязанный к одной детали,
+ * размножается по рецептам и правит одну выкройку, не трогая остальные.
+ */
+export { PIECE_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 
 /** Допуск равенства шаговых швов брюк, мм (Pivnick 1949, стр. 268). */
 export const TROUSERS_INSEAM_TOLERANCE_MM = budgets.norms.trousers.value.inseamMm;
@@ -108,6 +130,59 @@ export const ALLOWANCE_MITER_TOLERANCE_MM = budgets.norms.allowanceMiter.value.t
 export const MIN_CONCAVE_TURN_DEG = budgets.norms.allowanceMiter.value.minConcaveTurnDeg;
 
 /**
+ * Допуск расхождения площади полосы припуска, доля (гейт 18).
+ *
+ * Полоса на чертеже должна занимать ту же площадь, что и полоса заявленной
+ * ширины: расхождение означает, что полоса где-то смыкается сама с собой и
+ * припуск теряется. Доля — от площади полосы заявленной ширины.
+ */
+export const ALLOWANCE_AREA_TOLERANCE_FRACTION =
+  budgets.norms.allowanceViable.value.areaToleranceFraction;
+
+/**
+ * Допуск расхождения площади полосы припуска, мм² (гейт 18).
+ *
+ * Абсолютный пол: на маленькой детали доля от площади полосы получается
+ * слишком мелкой, и округление построения съело бы весь смысл проверки.
+ */
+export const ALLOWANCE_AREA_TOLERANCE_MM2 = budgets.norms.allowanceViable.value.areaToleranceMm2;
+
+/**
+ * Точки проверки вытачки: доли её глубины от вершины (гейт 18).
+ *
+ * У вершины вытачки припуск касается её всегда, поэтому берутся точки
+ * глубже — там, где пустота вытачки ещё должна быть видна.
+ */
+export const ALLOWANCE_FEATURE_PROBE_FRACTIONS =
+  budgets.norms.allowanceViable.value.featureProbeFractions;
+
+/**
+ * Точность отождествления вершины вытачки с вершиной контура, мм (гейт 18).
+ *
+ * Вершина вырезанной вытачки — это вершина самого выреза, и в контуре она
+ * стоит на тех же координатах, что и в записи вытачки. Расхождение в
+ * пределах 1e-6 мм — это ошибка округления при расчётах, а не геометрия.
+ */
+export const ALLOWANCE_APEX_EPSILON_MM = budgets.norms.allowanceViable.value.apexEpsilonMm;
+
+/**
+ * Минимальное число отсчётов контура, разносящих два разных места детали.
+ *
+ * Соседние отсчёты — это одна и та же точка, а не два места: считать их
+ * разными значит измерять узкое место, которого нет.
+ */
+export const ALLOWANCE_NECK_MIN_SEPARATION_SAMPLES =
+  budgets.norms.allowanceNeck.value.minSeparationSamples;
+
+/**
+ * Точность отождествления точки контура с вершиной вытачки, мм.
+ *
+ * Это ошибка округления при расчётах, а не геометрическое расстояние: вершина
+ * вытачки и конец её ребра — одна и та же точка, посчитанная разными путями.
+ */
+export const ALLOWANCE_NECK_POINT_EPSILON_MM = budgets.norms.allowanceNeck.value.pointEpsilonMm;
+
+/**
  * Пороги расхождения против второго мнения, мм.
  *
  * Сравниваем не формулы, а числа: наша геометрия против их расчёта. Расхождение
@@ -135,6 +210,22 @@ export const MUTATION_CATALOG = budgets.norms.mutationCatalog.value;
  * понизили бы по шуму.
  */
 export const GATE_DEMOTE_BELOW_DR = budgets.settings.gateEfficacy.demoteBelowDr;
+
+/**
+ * Норматив DR для error-гейта (§8.6).
+ *
+ * Error-гейт допускается в приёмку только при DR ≥ 0,90. Гейт ниже этого
+ * порога не имеет права оставаться error-гейтом: он понижается до metric.
+ */
+export const GATE_DR_MIN = budgets.settings.gateEfficacy.drMin;
+
+/**
+ * Норматив FPR для error-гейта (§8.6).
+ *
+ * Гейт, который забраковывает больше 2 % исправных выкроек, тоже не держит
+ * норматив и понижается до metric.
+ */
+export const GATE_FPR_MAX = budgets.settings.gateEfficacy.fprMax;
 
 /** Минимальное число инъекций на класс, после которого вывод о DR законен (§8.6). */
 export const GATE_MIN_INJECTIONS = budgets.settings.gateEfficacy.minInjectionsPerClass;

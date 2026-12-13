@@ -1,6 +1,11 @@
 import type { Point, Segment } from "@shveyka/core/pattern/contracts";
 import { segmentLength } from "../geometry/path";
-import { splitSegmentAtT, segmentTAtPoint, SPLIT_TOLERANCE_MM } from "../geometry/split";
+import {
+  buildSegmentLookup,
+  splitSegmentAtT,
+  segmentTAtPoint,
+  SPLIT_TOLERANCE_MM,
+} from "../geometry/split";
 
 /**
  * Рёбра контура формы поставщика — по точкам конструкции.
@@ -195,6 +200,8 @@ export function cutContour(
 
   /** Точки разбиения: имя, позиция на контуре и аркада. */
   const cuts: { name: string; arc: number }[] = [];
+  /** Сетка сегментов: точка ищется на контуре по рамкам, а не перебором. */
+  const lookup = buildSegmentLookup(segments);
   for (const edge of declared) {
     for (const name of [edge.from, edge.to]) {
       if (cuts.some((cut) => cut.name === name)) continue;
@@ -203,12 +210,7 @@ export function cutContour(
         problems.push(`точка «${name}» у поставщика не объявлена`);
         continue;
       }
-      let best: { segmentIndex: number; t: number } | null = null;
-      for (let index = 0; index < segments.length; index += 1) {
-        const t = segmentTAtPoint(segments[index], point, SPLIT_TOLERANCE_MM);
-        if (t === null) continue;
-        if (!best || t < best.t) best = { segmentIndex: index, t };
-      }
+      const best = lookup.find(point, SPLIT_TOLERANCE_MM);
       if (!best) {
         problems.push(`точка «${name}» не лежит на контуре детали`);
         continue;

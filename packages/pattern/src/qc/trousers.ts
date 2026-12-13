@@ -1,5 +1,6 @@
 import type { PatternPiece, QcIssue } from "@shveyka/core/pattern/contracts";
 import { segmentLength } from "../geometry/path";
+import { baseEdgeName } from "../geometry/split";
 
 /**
  * Контроль швов брюк.
@@ -49,12 +50,21 @@ const EDGES = {
   backCrotch: ["crotch-back"],
 } as const;
 
-/** Суммарная длина рёбер детали по списку имён. */
+/**
+ * Суммарная длина рёбер детали по списку имён.
+ *
+ * Имена сравниваются по базовым: разрезанное ребро («inseam» и «inseam#2») —
+ * это один шов, и длина шва складывается из кусков. Раньше сравнение шло по
+ * точному имени, и контролёр измерял половину шагового шва: в сообщении
+ * человек видел «300,0 мм» вместо реальных шестисот, а поломку второго куска
+ * не видел вовсе.
+ */
 function edgeTotal(piece: PatternPiece, names: readonly string[]): number {
+  const wanted = new Set(names.map((name) => baseEdgeName(name)));
   let sum = 0;
   for (const segment of piece.outline) {
     if (!segment.name) continue;
-    if (!names.includes(segment.name)) continue;
+    if (!wanted.has(baseEdgeName(segment.name))) continue;
     sum += segmentLength(segment);
   }
   return sum;
@@ -63,6 +73,42 @@ function edgeTotal(piece: PatternPiece, names: readonly string[]): number {
 /** Находит деталь по идентификатору. */
 function findPiece(pieces: PatternPiece[], id: string): PatternPiece | undefined {
   return pieces.find((piece) => piece.id === id);
+}
+
+/**
+ * Расхождение шаговых швов переда и спинки, мм.
+ *
+ * `null` — сравнивать нечего: пары «перед — спинка» в комплекте нет.
+ */
+export function trouserInseamDiffMm(pieces: PatternPiece[]): number | null {
+  const front = findPiece(pieces, "trousers-front");
+  const back = findPiece(pieces, "trousers-back");
+  if (!front || !back) return null;
+  return Math.abs(edgeTotal(front, EDGES.frontInseam) - edgeTotal(back, EDGES.backInseam));
+}
+
+/**
+ * Расхождение боковых швов переда и спинки, мм.
+ *
+ * `null` — сравнивать нечего: пары «перед — спинка» в комплекте нет.
+ */
+export function trouserSideDiffMm(pieces: PatternPiece[]): number | null {
+  const front = findPiece(pieces, "trousers-front");
+  const back = findPiece(pieces, "trousers-back");
+  if (!front || !back) return null;
+  return Math.abs(edgeTotal(front, EDGES.frontSide) - edgeTotal(back, EDGES.backSide));
+}
+
+/**
+ * Расхождение кривых сиденья переда и спинки, мм.
+ *
+ * `null` — сравнивать нечего: пары «перед — спинка» в комплекте нет.
+ */
+export function trouserCrotchDiffMm(pieces: PatternPiece[]): number | null {
+  const front = findPiece(pieces, "trousers-front");
+  const back = findPiece(pieces, "trousers-back");
+  if (!front || !back) return null;
+  return Math.abs(edgeTotal(front, EDGES.frontCrotch) - edgeTotal(back, EDGES.backCrotch));
 }
 
 /**

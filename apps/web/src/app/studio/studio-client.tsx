@@ -41,6 +41,7 @@ import {
 import { SewingPanel, type SeamCatalogEntry } from "./sewing-panel";
 import { ProvenanceBadge } from "./supplier-badge";
 import { TraceChat } from "./TraceChat";
+import { SeamGraphInspector } from "./SeamGraphInspector";
 
 /**
  * Студия выкроек: мерки → чертёж → PDF 1:1.
@@ -101,11 +102,11 @@ type ExportFormat = PatternFormat;
 /**
  * Панели рядом с чертежом.
  *
- * Их три, и они отвечают на три разных вопроса: что и из чего резать
- * (лекала по материалам), в каком порядке собирать (пошив) и по чему
- * построено (методика построения).
+ * Четыре панели отвечают на вопросы: что и из чего резать (лекала по
+ * материалам), в каком порядке собирать (пошив), по чему построено
+ * (методика построения) и каков граф швов (проверка парности).
  */
-type StudioTab = "materials" | "sewing" | "methodology";
+type StudioTab = "materials" | "sewing" | "methodology" | "seam-graph";
 
 /** Профиль мерок, сохранённый в базе. */
 type SavedProfile = {
@@ -1061,7 +1062,7 @@ export function StudioClient() {
         собирать и по чему построено. Отдельный чертёж отвечает на вопрос
         «как это выглядит», а человек шьёт по этим трём спискам.
       */}
-      <Card title="Лекала, пошив и методика">
+      <Card title="Лекала, пошив, методика и швы">
         <div className="flex flex-wrap gap-2">
           <button
             className={studioTab === "materials" ? btnCls : btnGhostCls}
@@ -1080,6 +1081,12 @@ export function StudioClient() {
             onClick={() => setStudioTab("methodology")}
           >
             Методика построения
+          </button>
+          <button
+            className={studioTab === "seam-graph" ? btnCls : btnGhostCls}
+            onClick={() => setStudioTab("seam-graph")}
+          >
+            Граф швов
           </button>
         </div>
 
@@ -1104,6 +1111,14 @@ export function StudioClient() {
 
         {studioTab === "methodology" && (
           <MethodologyPanel pieces={pieces} garmentSource={recipe?.source ?? null} />
+        )}
+
+        {studioTab === "seam-graph" && (
+          <SeamGraphInspector
+            spec={pattern && "spec" in pattern ? pattern.spec : (correctedSpec ?? spec)}
+            pieces={pieces}
+            qcIssues={issues}
+          />
         )}
       </Card>
 

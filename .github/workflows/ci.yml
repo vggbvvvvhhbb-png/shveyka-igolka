@@ -55,3 +55,25 @@ jobs:
       # выходит с кодом 1, если поломка осталась незамеченной.
       - name: мутационный стенд ловит поломки
         run: pnpm --filter @shveyka/pattern exec tsx scripts/mutation-probe.ts
+
+  release-check:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      SHVEYKA_RELEASE: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+      - run: pnpm build
+      # Режим релиза (SHVEYKA_RELEASE=1): provisional-нормы → error (гейт 21),
+      # пропорции без статуса → error (гейт 21), provenance обязательна (гейт 26).
+      - name: рейтинг релиза (SHVEYKA_RELEASE=1)
+        run: pnpm test -- --testTimeout=30000

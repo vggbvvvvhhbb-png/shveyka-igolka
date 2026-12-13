@@ -15,6 +15,7 @@ import {
 } from "@shveyka/core";
 import { InputFile } from "grammy";
 import { config } from "../config";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 import {
   createPrintJob,
   failureText,
@@ -91,7 +92,7 @@ export function patternSpec(garment: GarmentId, lengthMm: number): DesignSpec {
     closure: "none",
     lengthMm,
     easeProfile: "classic",
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
   };
 }
 

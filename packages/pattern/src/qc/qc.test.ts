@@ -38,7 +38,8 @@ const options = {
  * Пара деталей с общим швом: как перед и спинка лифа.
  *
  * Настоящий проверяющий сценарий для `walkSeams`: две детали, которые
- * сшиваются по боковому шву.
+ * сшиваются по боковому шву. Шов объявлен в `seamEdges` — парность
+ * проверяется по объявлению, а не по совпадению имён рёбер.
  */
 function bodicePair(sideLength: number): [PatternPiece, PatternPiece] {
   const make = (id: string): PatternPiece => ({
@@ -54,6 +55,7 @@ function bodicePair(sideLength: number): [PatternPiece, PatternPiece] {
     grain: { from: { x: 100, y: 0 }, to: { x: 100, y: sideLength } },
     notches: [{ edge: "side", t: 0.5, pair: "side" }],
     darts: [],
+    seamEdges: ["side"],
     cutCount: 1,
     onFold: false,
     pieceNumber: 1,
@@ -84,6 +86,23 @@ describe("контролёр", () => {
     };
     const issues = walkSeams([front, broken]);
     expect(issues.some((issue) => issue.code === "SEAM_MISMATCH")).toBe(true);
+  });
+
+  it("одноимённые рёбра без объявленного шва не сравниваются", () => {
+    // Совпадение имён — не приговор: два края с одинаковым именем могут
+    // принадлежать разным швам. Сравнивать их длины — значит сравнивать
+    // несравнимое, и каждая восьмая хорошая выкройка получала ошибку шва
+    // там, где шва нет.
+    const [front, back] = bodicePair(400);
+    const wider = {
+      ...back,
+      outline: back.outline.map((segment) =>
+        segment.kind === "line" && segment.name === "waist"
+          ? { ...segment, b: { x: segment.b.x + 120, y: segment.b.y } }
+          : segment
+      ),
+    };
+    expect(walkSeams([front, wider])).toHaveLength(0);
   });
 
   it("ловит незамкнутый контур", () => {

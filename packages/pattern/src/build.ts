@@ -4,6 +4,7 @@ import { ownBaseProvenance } from "@shveyka/core/pattern/provenance";
 import { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError } from "./build-common";
 import { recipeFor } from "./recipes";
 import { runQc } from "./qc";
+import { generateSeamGraphFromPieces } from "@shveyka/core/supplier/seam-graph";
 
 /**
  * Припуск по умолчанию и ошибка «не хватает мерок» живут в `./build-common`:
@@ -61,7 +62,15 @@ function releaseMode(): boolean {
  * сборки, а не отдельный шаг: выкройка с ошибкой не должна уйти дальше.
  */
 export function buildPatternSet(input: BuildPatternInput): PatternSet {
+  // Валидация: изделие должно быть в каталоге рецептов.
   const recipe = recipeFor(input.spec.garment);
+  if (!recipe) {
+    throw new Error(
+      `Неизвестное изделие «${input.spec.garment}». Доступные: ${Object.keys(recipeFor)
+        .filter((k) => k)
+        .join(", ")}`
+    );
+  }
 
   const missing = missingMeasurements(input.measurements, recipe.requiredMeasurements);
   if (missing.length > 0) {
@@ -78,6 +87,11 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
 
   const pieces = recipe.build(input.measurements, input.spec, options);
 
+  // Генерируем граф швов для собственной базы, если он не задан в спеке.
+  // Это позволяет гейту 1 (SEAM_MISMATCH) работать и для наших рецептов.
+  const seams = input.spec.seams ?? generateSeamGraphFromPieces(pieces);
+  const declaredSeams = seams.map((seam) => seam.id).filter((id): id is string => Boolean(id));
+
   const waistMeasure = input.measurements.waist;
   const expectedWaist =
     typeof waistMeasure === "number" ? waistMeasure + (options.modernEase.waistMm ?? 0) : undefined;
@@ -86,6 +100,8 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
     measurements: input.measurements,
     sizeLimits: recipe.sizeLimits,
     release: input.release ?? releaseMode(),
+    seams,
+    declaredSeams,
   });
 
   // Provenance — обязательный атрибут выкройки (§3.3). У своей базы поставщик
@@ -105,5 +121,6 @@ export function buildPatternSet(input: BuildPatternInput): PatternSet {
     version: input.version ?? 1,
     qc,
     provenance,
+    seams,
   };
 }

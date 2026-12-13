@@ -4,6 +4,7 @@ import { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError } from "../build";
 import { runQc } from "../qc";
 import { fitAllowance } from "./allowance";
 import { createFreesewingAdapter } from "./freesewing";
+import { notIssuableIssue } from "./issuability";
 import { seamTableFor } from "./seam-table";
 
 /**
@@ -126,6 +127,15 @@ export async function buildSupplierPattern(
         `Комплект неполон, и сшить такое изделие нельзя.`,
       pieces: [],
     });
+    qc.passed = false;
+  }
+
+  // Форму, которую нельзя выдавать, помечаем явно. Гейт уже показал ошибку
+  // припуска, но человеку нужен ответ «почему это изделие не выдаётся» —
+  // и ответ лежит в реестре, а не в коде (см. `supplier/issuability.ts`).
+  const notIssuable = notIssuableIssue(selection.templateId);
+  if (notIssuable) {
+    qc.issues.push(notIssuable);
     qc.passed = false;
   }
 

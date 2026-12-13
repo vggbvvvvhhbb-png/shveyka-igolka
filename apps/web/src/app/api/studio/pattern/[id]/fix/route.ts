@@ -17,6 +17,30 @@ import {
 import { piecesToSvg } from "@shveyka/pattern/export/svg-document";
 import { errorResponse, logFailure } from "@/lib/apiResponse";
 import { recipeVersionFor } from "@/lib/recipeVersion";
+import { rememberSubject, resolveSubject } from "@/lib/subject";
+
+/** Валидация мерок брюк: минимальные/максимальные значения из архетипов. */
+function validateTrouserMeasurements(m: Record<string, number>): string | null {
+  const checks: Array<{ key: string; minMm: number; maxMm: number; label: string }> = [
+    { key: "trouserFrontLength", minMm: 300, maxMm: 2000, label: "Длина переда" },
+    { key: "trouserKneeLength", minMm: 200, maxMm: 1200, label: "Длина до колена" },
+    { key: "trouserCrotchDepth", minMm: 100, maxMm: 600, label: "Глубина сидения" },
+    { key: "trouserBottomWidth", minMm: 100, maxMm: 2000, label: "Ширина низа" },
+  ];
+  for (const { key, minMm, maxMm, label } of checks) {
+    const val = m[key];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      return `${label} не указана. Введите мерки или выберите размер из таблицы.`;
+    }
+    if (val < minMm) {
+      return `${label}: ${Math.round(val / 10)} см — меньше минимума ${minMm / 10} см. Исправьте ввод.`;
+    }
+    if (val > maxMm) {
+      return `${label}: ${Math.round(val / 10)} см — больше максимума ${maxMm / 10} см. Проверьте ввод.`;
+    }
+  }
+  return null;
+}
 
 /**
  * Правка параметров выкройки.
@@ -112,6 +136,13 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       return errorResponse("Выкройка не найдена.", 404, "studio/pattern/fix");
     }
 
+    // Проверка владения: только создатель может править выкройку.
+    const subject = resolveSubject(request);
+    if (stored.user_key !== subject.subjectId) {
+      return errorResponse("Вы не можете править чужую выкройку.", 403, requestId);
+    }
+    void rememberSubject(subject);
+
     const baseSpec =
       payload.spec && typeof payload.spec === "object"
         ? (payload.spec as DesignSpec)
@@ -159,6 +190,14 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     const merged = DesignSpecSchema.safeParse(nextSpec);
     if (!merged.success) {
       return errorResponse("Правка не проходит проверку параметров изделия.", 400, requestId);
+    }
+
+    // Валидация мерок брюк перед пересборкой.
+    if (merged.data.garment === "trousers") {
+      const validationError = validateTrouserMeasurements(stored.measurements);
+      if (validationError) {
+        return errorResponse(validationError, 400, requestId);
+      }
     }
 
     const pattern = await buildPatternSet({

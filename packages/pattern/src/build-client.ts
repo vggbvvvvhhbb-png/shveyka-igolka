@@ -3,6 +3,7 @@ import { missingMeasurements } from "@shveyka/core/pattern/measurements";
 import { ownBaseProvenance } from "@shveyka/core/pattern/provenance";
 import { DEFAULT_SEAM_ALLOWANCE_MM, MissingMeasurementsError } from "./build-common";
 import { recipeFor } from "./recipes";
+import { generateSeamGraphClient } from "./build-client-seams";
 
 /**
  * Припуск по умолчанию и ошибка «не хватает мерок» — из `./build-common`:
@@ -49,6 +50,13 @@ export function buildPatternSetClient(input: BuildPatternInput): PatternSet {
 
   const pieces = recipe.build(input.measurements, input.spec, options);
 
+  // Генерируем граф швов для клиентского превью.
+  // Это позволяет SeamGraphInspector показывать граф швов в студии до отправки на сервер.
+  const seams = input.spec.seams ?? generateSeamGraphClient(pieces);
+
+  // Спека с графиком швов для превью (не мутируем входную).
+  const specWithSeams = input.spec.seams ? input.spec : { ...input.spec, seams };
+
   // Простой заглушечный QC: «проверка не выполнялась в браузере»
   const qc = {
     issues: [
@@ -70,12 +78,13 @@ export function buildPatternSetClient(input: BuildPatternInput): PatternSet {
 
   return {
     id: input.id ?? "pattern",
-    spec: input.spec,
+    spec: specWithSeams,
     measurementSetId: input.measurementSetId ?? "measurements",
     pieces,
     version: input.version ?? 1,
     qc,
     provenance,
+    seams,
   };
 }
 

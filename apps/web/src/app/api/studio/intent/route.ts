@@ -15,6 +15,36 @@ import { searchBooks } from "@/lib/bookSearch";
 import { clientIp, limitRequest } from "@/lib/guard";
 import { studioPdfs } from "@/lib/studioCache";
 
+/** Валидация мерок брюк на уровне API (в мм). */
+function validateTrouserMeasurementsApi(
+  intent: string,
+  measurements: Record<string, number>
+): string | null {
+  const hasTrousers = /брюк|штаны|шорты|джинс/i.test(intent);
+  if (!hasTrousers) return null;
+
+  const checks: Array<{ key: string; minMm: number; maxMm: number; label: string }> = [
+    { key: "trouserFrontLength", minMm: 300, maxMm: 2000, label: "Длина переда" },
+    { key: "trouserKneeLength", minMm: 200, maxMm: 1200, label: "Длина до колена" },
+    { key: "trouserCrotchDepth", minMm: 100, maxMm: 600, label: "Глубина сидения" },
+    { key: "trouserBottomWidth", minMm: 100, maxMm: 2000, label: "Ширина низа" },
+  ];
+
+  for (const { key, minMm, maxMm, label } of checks) {
+    const val = measurements[key];
+    if (typeof val !== "number" || !Number.isFinite(val)) {
+      return `${label} не указана. Введите мерки или выберите размер из таблицы.`;
+    }
+    if (val < minMm) {
+      return `${label}: ${Math.round(val / 10)} см — меньше минимума ${minMm / 10} см. Исправьте ввод.`;
+    }
+    if (val > maxMm) {
+      return `${label}: ${Math.round(val / 10)} см — больше максимума ${maxMm / 10} см. Проверьте ввод.`;
+    }
+  }
+  return null;
+}
+
 /**
  * Сборка выкройки по замыслу человека.
  *
@@ -87,6 +117,12 @@ export async function POST(request: Request): Promise<Response> {
   const measurements = readMeasurements(payload.measurements);
   if (!measurements || Object.keys(measurements).length === 0) {
     return errorResponse("Укажите мерки: без них выкройку не построить.", 400, requestId);
+  }
+
+  // Ранняя валидация мерок брюк на уровне API
+  const apiValidationError = validateTrouserMeasurementsApi(intent, measurements);
+  if (apiValidationError) {
+    return errorResponse(apiValidationError, 400, requestId);
   }
 
   let spec: Partial<DesignSpec> | undefined;

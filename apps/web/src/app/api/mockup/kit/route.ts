@@ -94,6 +94,7 @@ export async function POST(request: Request) {
       designLabel: kit.designLabel,
       plan: kit.plan,
       pieces: kit.pieces,
+      seams: kit.seams,
       pages: kit.pages,
       kitPages: kit.kitPages,
     });

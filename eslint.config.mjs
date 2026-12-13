@@ -93,6 +93,89 @@ const noNormLiteralsRule = {
   },
 };
 
+/**
+ * Правило: запрет числового литерала припуска, привязанного к форме.
+ *
+ * Припуск — не число в коде: он либо приходит из реестра, либо вменяется по
+ * геометрии детали. Литерал вида «у этой формы припуск 6 мм» — это зашитая
+ * правка одной формы: она не лечит причину (припуск не влезает в деталь),
+ * а подгоняет одну выкройку и молчит про остальные.
+ *
+ * Ловится не любое число рядом со словом, а именно объявление припуска:
+ * числовой литерал в поле с именем «припуск» (`seamAllowanceMm`,
+ * `allowanceMm`) или в поле `mm` внутри объекта `seamAllowance`.
+ * Тестовые данные пропускаются: в них числа означают то, что проверяют.
+ */
+const noDesignAllowanceLiteralsRule = {
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Запрет числового литерала припуска, привязанного к форме",
+      recommended: true,
+    },
+    schema: [],
+    messages: {
+      allowanceLiteral:
+        "Припуск '{{name}}' задан числом в коде ({{value}}). " +
+        "Припуск берётся из реестра или вменяется по геометрии детали.",
+    },
+  },
+  create(context) {
+    const filename = context.getFilename().replace(/\\/g, "/");
+    if (/\.test\.[cm]?[jt]sx?$/.test(filename)) return {};
+
+    /** Имя, под которым число попадает в код. */
+    function nameOf(node) {
+      if (!node) return null;
+      if (node.type === "Identifier") return node.name;
+      if (node.type === "Literal" && typeof node.value === "string") return node.value;
+      if (node.type === "MemberExpression" && !node.computed) {
+        return node.property.type === "Identifier" ? node.property.name : null;
+      }
+      return null;
+    }
+
+    /** Припуск ли это по имени поля. */
+    function isAllowanceName(name) {
+      // Только припуск на швы: `allowance` без уточнения — это толщина линии
+      // на печати, а не ширина полосы.
+      return typeof name === "string" && /seamAllowance|allowanceMm/i.test(name);
+    }
+
+    return {
+      Property(node) {
+        if (node.value?.type !== "Literal" || typeof node.value.value !== "number") return;
+        const name = nameOf(node.key);
+        if (name === null) return;
+
+        // `{ seamAllowanceMm: 10 }` и `{ allowanceMm: 6 }`.
+        if (isAllowanceName(name)) {
+          context.report({
+            node: node.value,
+            messageId: "allowanceLiteral",
+            data: { name, value: String(node.value.value) },
+          });
+          return;
+        }
+
+        // `{ seamAllowance: { mm: 10 } }` — припуск внутри объекта припуска.
+        if (name === "seamAllowance" && node.value.type === "ObjectExpression") {
+          for (const inner of node.value.properties) {
+            if (inner.type !== "Property") continue;
+            if (inner.value?.type !== "Literal" || typeof inner.value.value !== "number") continue;
+            if (nameOf(inner.key) !== "mm") continue;
+            context.report({
+              node: inner.value,
+              messageId: "allowanceLiteral",
+              data: { name: "seamAllowance.mm", value: String(inner.value.value) },
+            });
+          }
+        }
+      },
+    };
+  },
+};
+
 export default [
   js.configs.recommended,
   {
@@ -110,13 +193,19 @@ export default [
     },
     plugins: {
       "@typescript-eslint": tsPlugin,
-      "custom-norms": { rules: { "no-norm-literals": noNormLiteralsRule } },
+      "custom-norms": {
+        rules: {
+          "no-norm-literals": noNormLiteralsRule,
+          "no-design-allowance-literals": noDesignAllowanceLiteralsRule,
+        },
+      },
     },
     rules: {
       ...tsPlugin.configs.recommended.rules,
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_" }],
       "@typescript-eslint/no-explicit-any": "warn",
       "custom-norms/no-norm-literals": "error",
+      "custom-norms/no-design-allowance-literals": "error",
     },
   },
   {

@@ -19,6 +19,7 @@ import { draftPatchPocket, draftPocketFlap } from "./pocket";
 import { toPatternPiece } from "./piece";
 import { draftTorso, type TorsoMeasures, type TorsoOptions } from "./torso";
 import { draftTrousers, type TrousersDraft, type TrousersMeasures } from "./trousers";
+import { PIECE_ALLOWANCE_MM } from "../norms";
 
 /** Мерки корпуса из набора студии. */
 function torsoMeasuresOf(measurements: Record<string, number>): TorsoMeasures {
@@ -195,7 +196,7 @@ export function buildBaseJacket(
         pieceNumber: 4,
         cutCount: 2,
         recipeRef: null,
-        seamAllowanceMm: 6,
+        seamAllowanceMm: PIECE_ALLOWANCE_MM.collar,
         material: "main",
         pieceClass: { klass: "collar", key: "collar" },
       },

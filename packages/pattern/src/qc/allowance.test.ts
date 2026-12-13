@@ -1,9 +1,14 @@
 /**
- * Гейт 18, вторая половина: «припуск шире возможностей детали».
+ * Гейт 18: «припуск вменяем».
  *
- * Проверка ловит случай, который после объединения припуска перестал ловиться:
- * узкий вырез, который припуск шире выреза, — вырез исчезает из линии
- * припуска, и кроить по такому чертежу нечем.
+ * Проверяются три физических свойства припуска:
+ *
+ * - митер вогнутой вершины (`ALLOWANCE_TOO_WIDE`) — вырез не должен исчезнуть
+ *   из линии припуска;
+ * - площадь полосы припуска (`ALLOWANCE_AREA`) — полоса на чертеже должна
+ *   занимать ту же площадь, что и полоса заявленной ширины;
+ * - сохранение конструктивных элементов (`ALLOWANCE_FEATURE_LOST`) — припуск
+ *   не должен закрыть вытачку, надсечку или внутреннюю линию.
  */
 
 import { describe, expect, it } from "vitest";
@@ -54,6 +59,24 @@ function notched(right: number, depth: number, left: number): Segment[] {
   ];
 }
 
+/**
+ * Квадрат с вытачкой, вырезанной из верхнего края.
+ *
+ * Вытачка здесь настоящая: её вершина (50, 40) — вершина контура, а угол
+ * между ногами — пустота в детали. Её полоса припуска может закрыть.
+ */
+function dartNotch(): Segment[] {
+  return [
+    line(0, 0, 100, 0),
+    line(100, 0, 100, 100),
+    line(100, 100, 55, 100),
+    line(55, 100, 50, 40),
+    line(50, 40, 45, 100),
+    line(45, 100, 0, 100),
+    line(0, 100, 0, 0),
+  ];
+}
+
 /** Клин: вырез под углом, вершина внизу. */
 function wedge(halfAngleDeg: number, depth: number): Segment[] {
   const alpha = (halfAngleDeg * Math.PI) / 180;
@@ -74,11 +97,11 @@ describe("припуск шире возможностей детали", () => 
     // Вырез 20 мм, припуск 15 мм: полосы с двух сторон накрывают друг друга,
     // вырез в припуске исчезает, и кроить по такому чертежу нечем.
     const issues = checkAllowanceTooWide([piece(notched(60, 60, 40), 15)]);
-    expect(issues).toHaveLength(2);
-    expect(issues[0].code).toBe("ALLOWANCE_TOO_WIDE");
-    expect(issues[0].level).toBe("error");
-    expect(issues[0].human).toMatch(/вырез из линии припуска исчез/);
-    expect(issues[0].pieces).toEqual(["detail-1"]);
+    const miter = issues.filter((issue) => issue.code === "ALLOWANCE_TOO_WIDE");
+    expect(miter).toHaveLength(2);
+    expect(miter[0].level).toBe("error");
+    expect(miter[0].human).toMatch(/вырез из линии припуска исчез/);
+    expect(miter[0].pieces).toEqual(["detail-1"]);
   });
 
   it("вырез шире припуска: митер лежит на границе, замечания нет", () => {
@@ -87,10 +110,19 @@ describe("припуск шире возможностей детали", () => 
     expect(checkAllowanceTooWide([piece(notched(70, 60, 30), 15)])).toEqual([]);
   });
 
-  it("острый вогнутый угол: митер не проходит по пределу, замечания нет", () => {
-    // Клин 20°: митер длиннее предела, стык скругляется, и митер ничего не
-    // говорит о ширине припуска.
-    expect(checkAllowanceTooWide([piece(wedge(10, 60), 15)])).toEqual([]);
+  it("острый вогнутый угол: митер не проходит по пределу, но площадь полосы сходится", () => {
+    // Клин 20°: митер длиннее предела, стык скругляется, и по митеру судить
+    // нельзя. Но полоса припуска тут тоже смыкается (вырез 21 мм при припуске
+    // 15 мм с каждой стороны), и площадь полосы это видно — в отличие от
+    // митера, который на остром угле молчит.
+    const issues = checkAllowanceTooWide([piece(wedge(10, 60), 15)]);
+    expect(issues.filter((issue) => issue.code === "ALLOWANCE_TOO_WIDE")).toEqual([]);
+    expect(issues.filter((issue) => issue.code === "ALLOWANCE_AREA").length).toBeGreaterThan(0);
+  });
+
+  it("узкий клин: полоса не смыкается, замечаний нет", () => {
+    // Тот же клин, но припуск 5 мм: полосы не накрывают друг друга.
+    expect(checkAllowanceTooWide([piece(wedge(10, 60), 5)])).toEqual([]);
   });
 
   it("сгиб ломаной: вершина почти прямая, замечания нет", () => {
@@ -127,7 +159,144 @@ describe("припуск шире возможностей детали", () => 
   it("вырез ровно в два припуска: прорези уже нет — замечание есть", () => {
     // Вырез 30 мм при припуске 15 мм: полосы с двух сторон смыкаются, и
     // прорезь между ними исчезает — вырезать её нечем.
-    expect(checkAllowanceTooWide([piece(notched(70, 60, 40), 15)])).toHaveLength(2);
+    const issues = checkAllowanceTooWide([piece(notched(70, 60, 40), 15)]);
+    expect(issues.filter((issue) => issue.code === "ALLOWANCE_TOO_WIDE")).toHaveLength(2);
+  });
+});
+
+describe("площадь полосы припуска", () => {
+  it("полоса смыкается сама с собой: объединение съело ткань", () => {
+    // Вырез 20 мм при припуске 15 мм: полосы с двух сторон накрывают друг
+    // друга, и напечатанная полоса занимает меньше, чем полоса заявленной
+    // ширины. Ткани в обрезке будет меньше, чем на чертеже.
+    //
+    // Съеденное измеряется двумя правилами заливки одного и того же отложенного
+    // пути: по ненулевому — объединение (что напечатано), по чётному — ткань,
+    // покрытая один раз. Разница между ними и есть потерянная ткань.
+    const issues = checkAllowanceTooWide([piece(notched(60, 60, 40), 15)]);
+    const area = issues.filter((issue) => issue.code === "ALLOWANCE_AREA");
+    expect(area.length).toBeGreaterThan(0);
+    expect(area[0].level).toBe("error");
+    expect(area[0].human).toMatch(/объединение полос припуска съело \d+ мм²/);
+    expect(area[0].pieces).toEqual(["detail-1"]);
+  });
+
+  it("широкая полоса без смыкания: площадь сходится, замечания нет", () => {
+    // Тот же квадрат, но без выреза: полоса ни с чем не смыкается, и её
+    // площадь равна площади полосы заявленной ширины.
+    const square: Segment[] = [
+      line(0, 0, 100, 0),
+      line(100, 0, 100, 100),
+      line(100, 100, 0, 100),
+      line(0, 100, 0, 0),
+    ];
+    expect(checkAllowanceTooWide([piece(square, 15)])).toEqual([]);
+  });
+
+  it("припуск ушёл внутрь детали: полоса не добавляет ткани", () => {
+    // Отрицательный припуск — полоса строится внутрь детали. Напечатанная
+    // деталь окажется больше вырезанной, и это уже другой крой.
+    const square: Segment[] = [
+      line(0, 0, 100, 0),
+      line(100, 0, 100, 100),
+      line(100, 100, 0, 100),
+      line(0, 100, 0, 0),
+    ];
+    const issues = checkAllowanceTooWide([piece(square, -10)]);
+    const area = issues.filter((issue) => issue.code === "ALLOWANCE_AREA");
+    expect(area.length).toBeGreaterThan(0);
+    expect(area[0].human).toMatch(/ушёл внутрь детали/);
+  });
+});
+
+describe("припуск не съедает конструктивные элементы", () => {
+  it("вытачка, вырезанная из контура: пустота вытачки закрыта припуском", () => {
+    // Вытачка вырезана из верхнего края: её вершина (50, 40) — вершина
+    // контура, а угол между ногами — пустота в детали. Припуск 15 мм
+    // перекрывает пустоту, и вытачки на чертеже не видно.
+    const withDart = piece(dartNotch(), 15);
+    withDart.darts = [
+      {
+        apex: { x: 50, y: 40 },
+        legs: [
+          { x: 55, y: 100 },
+          { x: 45, y: 100 },
+        ],
+        widthMm: 10,
+      },
+    ];
+    const issues = checkAllowanceTooWide([withDart]);
+    const lost = issues.filter((issue) => issue.code === "ALLOWANCE_FEATURE_LOST");
+    expect(lost.length).toBeGreaterThan(0);
+    expect(lost[0].level).toBe("error");
+    expect(lost[0].human).toMatch(/закрыл вытачку/);
+    expect(lost[0].pieces).toEqual(["detail-1"]);
+  });
+
+  it("узкий припуск: пустота вытачки осталась, замечания нет", () => {
+    // Тот же контур, но припуск 2 мм: полоса не доходит до вершины вытачки,
+    // и вытачка на чертеже осталась.
+    const withDart = piece(dartNotch(), 2);
+    withDart.darts = [
+      {
+        apex: { x: 50, y: 40 },
+        legs: [
+          { x: 55, y: 100 },
+          { x: 45, y: 100 },
+        ],
+        widthMm: 10,
+      },
+    ];
+    expect(checkAllowanceTooWide([withDart])).toEqual([]);
+  });
+
+  it("надсечка не помещается в полосу припуска: метка уходит за печать", () => {
+    // Насечка рисуется поперёк края: половина её уходит в припуск. При
+    // припуске 2 мм половина насечки (4 мм) оказывается за печатным краем.
+    const square: Segment[] = [
+      line(0, 0, 100, 0),
+      line(100, 0, 100, 100),
+      line(100, 100, 0, 100),
+      line(0, 100, 0, 0),
+    ];
+    const withNotch = piece(square, 2);
+    withNotch.outline = withNotch.outline.map((segment) => ({ ...segment, name: "side" }));
+    withNotch.notches = [{ edge: "side", t: 0.5, pair: "бок" }];
+    const issues = checkAllowanceTooWide([withNotch]);
+    const lost = issues.filter((issue) => issue.code === "ALLOWANCE_FEATURE_LOST");
+    expect(lost.length).toBeGreaterThan(0);
+    expect(lost[0].human).toMatch(/не вмещает надсечку/);
+  });
+
+  it("широкая полоса: надсечка помещается, замечаний нет", () => {
+    // Тот же контур с припуском 10 мм: насечка целиком лежит в полосе.
+    const square: Segment[] = [
+      line(0, 0, 100, 0),
+      line(100, 0, 100, 100),
+      line(100, 100, 0, 100),
+      line(0, 100, 0, 0),
+    ];
+    const withNotch = piece(square, 10);
+    withNotch.outline = withNotch.outline.map((segment) => ({ ...segment, name: "side" }));
+    withNotch.notches = [{ edge: "side", t: 0.5, pair: "бок" }];
+    expect(checkAllowanceTooWide([withNotch])).toEqual([]);
+  });
+
+  it("внутренняя линия ушла за печатный край: её не видно", () => {
+    // Припуск ушёл внутрь детали: внутренняя линия у самого края оказалась
+    // вне напечатанной полосы.
+    const square: Segment[] = [
+      line(0, 0, 100, 0),
+      line(100, 0, 100, 100),
+      line(100, 100, 0, 100),
+      line(0, 100, 0, 0),
+    ];
+    const withLine = piece(square, -10);
+    withLine.internalLines = [{ from: { x: 5, y: 50 }, to: { x: 95, y: 50 }, kind: "талия" }];
+    const issues = checkAllowanceTooWide([withLine]);
+    const lost = issues.filter((issue) => issue.code === "ALLOWANCE_FEATURE_LOST");
+    expect(lost.length).toBeGreaterThan(0);
+    expect(lost[0].human).toMatch(/внутренняя линия/);
   });
 });
 

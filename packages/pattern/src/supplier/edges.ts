@@ -1,5 +1,11 @@
 import type { Point, Segment } from "@shveyka/core/pattern/contracts";
-import { distanceToSegment, segmentEnd, segmentPointAt, segmentStart } from "../geometry/path";
+import {
+  distanceToSegment,
+  segmentEnd,
+  segmentLength,
+  segmentPointAt,
+  segmentStart,
+} from "../geometry/path";
 import { splitSegmentAtT } from "../geometry/split";
 
 /**
@@ -118,6 +124,50 @@ const EDGE_NAME_MAP: Record<string, string> = {
 /** Имя ребра в нашем словаре: известные переводим, остальные оставляем. */
 export function ourEdgeName(supplierName: string): string {
   return EDGE_NAME_MAP[supplierName] ?? supplierName;
+}
+
+/**
+ * Именованное ребро детали: его сегменты и длины.
+ *
+ * Ребро — это один или несколько сегментов с одинаковым именем: у поставщика
+ * длинная сторона может состоять из нескольких отрезков. Надсечка привязывается
+ * к ребру целиком, поэтому доли считаются от начала ребра, а не от начала
+ * сегмента.
+ */
+export type NamedEdge = {
+  /** Имя ребра в нашем словаре. */
+  name: string;
+  /** Сегменты ребра — по порядку обхода. */
+  segments: Segment[];
+  /** Длина каждого сегмента. */
+  lengths: number[];
+  /** Суммарная длина ребра. */
+  total: number;
+};
+
+/**
+ * Именованные рёбра детали.
+ *
+ * Живёт здесь, а не в адаптере: и перевод детали, и вывод графа швов считают
+ * длины рёбер одинаково, и одна реализация нужна обеим.
+ */
+export function collectNamedEdges(segments: Segment[]): NamedEdge[] {
+  const map = new Map<string, NamedEdge>();
+  for (const segment of segments) {
+    if (!segment.name) continue;
+    const edge = map.get(segment.name) ?? {
+      name: segment.name,
+      segments: [],
+      lengths: [],
+      total: 0,
+    };
+    const length = segmentLength(segment);
+    edge.segments.push(segment);
+    edge.lengths.push(length);
+    edge.total += length;
+    map.set(segment.name, edge);
+  }
+  return [...map.values()];
 }
 
 /** Сэмплы сегмента: для кривых — плотная сетка по параметру. */

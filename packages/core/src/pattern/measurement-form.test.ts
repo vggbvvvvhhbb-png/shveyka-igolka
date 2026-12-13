@@ -9,7 +9,16 @@ import {
 describe("форма мерок по изделию", () => {
   it("по замыслу спрашивает общую четвёрку мерок", () => {
     const form = measurementFormFor(null);
-    expect(form.fields.map((field) => field.key)).toEqual(["waist", "hip", "bust", "waistToKnee"]);
+    expect(form.fields.map((field) => field.key)).toEqual([
+      "waist",
+      "hip",
+      "bust",
+      "waistToKnee",
+      "backLength",
+      "armGirth",
+      "underarmLength",
+      "neckGirth",
+    ]);
   });
 
   it("для брюк спрашивает мерки брюк и не спрашивает обхват груди", () => {

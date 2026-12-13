@@ -16,6 +16,11 @@ import {
   type PatternPiece,
   type QcReport,
   type Trace,
+  getMeasurementsFromSizeTable,
+  HEIGHTS,
+  SIZES,
+  type Gender,
+  type SizeTableKey,
 } from "@shveyka/core";
 import type { Provenance } from "@shveyka/core/pattern/provenance";
 import { RECIPES } from "@shveyka/pattern/client";
@@ -88,6 +93,12 @@ function timeLabel(): string {
 
 export function IntentClient() {
   const [intent, setIntent] = useState("");
+
+  // Таблица размеров: пол, рост, размер — вместо ручных замеров.
+  const [gender, setGender] = useState<Gender>("men");
+  const [heightCm, setHeightCm] = useState<number>(176);
+  const [size, setSize] = useState<number>(50);
+
   // Мерки в миллиметрах: так их считает рецепт и так их видит контролёр.
   const [measurements, setMeasurements] = useState<Record<string, number>>(() => ({
     waist: DEFAULTS.waist * 10,
@@ -172,6 +183,55 @@ export function IntentClient() {
   const garmentKey = plan?.garmentKey ?? detectGarmentKey(intent);
   const form = useMemo(() => measurementFormFor(garmentKey), [garmentKey]);
 
+  // Дефолтные мерки для брюк: подставляются при первом появлении слова «брюки»
+  // в замысле, чтобы поля не были пустыми. Значения в мм (реалистичные для мужчин).
+  useEffect(() => {
+    if (garmentKey === "trousers") {
+      setMeasurements((current) => {
+        const hasTrouserMeasures =
+          typeof current.trouserFrontLength === "number" &&
+          typeof current.trouserKneeLength === "number" &&
+          typeof current.trouserBottomWidth === "number" &&
+          typeof current.trouserCrotchDepth === "number";
+        if (hasTrouserMeasures) return current;
+        return {
+          ...current,
+          trouserFrontLength: 1050, // 105 см — длина переда
+          trouserKneeLength: 520, // 52 см — длина до колена
+          trouserBottomWidth: 580, // 58 см — ширина низа в сложенном виде
+          trouserCrotchDepth: 270, // 27 см — глубина сидения
+        };
+      });
+    }
+  }, [garmentKey]);
+
+  // Автозаполнение мерок из таблицы размеров при смене пола/роста/размера.
+  // Срабатывает для брюк: заполняет пустые И нереалистичные значения.
+  useEffect(() => {
+    if (garmentKey !== "trousers") return;
+    const tableKey = "trousers" as SizeTableKey;
+    const preset = getMeasurementsFromSizeTable(tableKey, gender, heightCm, size);
+    if (!preset) return;
+    setMeasurements((current) => ({
+      ...current,
+      // Перезаписываем, если значения нет ИЛИ оно нереалистично (ниже минимума архетипа)
+      ...Object.fromEntries(
+        Object.entries(preset).filter(([key]) => {
+          const currentVal = current[key];
+          if (typeof currentVal !== "number" || !Number.isFinite(currentVal)) return true;
+          // Минимумы архетипов (в мм)
+          const minima: Record<string, number> = {
+            trouserFrontLength: 300,
+            trouserKneeLength: 200,
+            trouserCrotchDepth: 100,
+            trouserBottomWidth: 100,
+          };
+          return currentVal < (minima[key] ?? 0);
+        })
+      ),
+    }));
+  }, [garmentKey, gender, heightCm, size]);
+
   /**
    * Шаги пошива.
    *
@@ -192,6 +252,65 @@ export function IntentClient() {
 
   /** Мягкие подсказки по меркам: они не мешают сборке, а предупреждают. */
   const flags = useMemo(() => measurementFlags(measured, garmentKey), [measured, garmentKey]);
+
+  /** Предупреждения для брючных мерок: нереалистичные значения в см. */
+  const trouserWarning = useCallback((key: string, cmValue: number): string | undefined => {
+    if (!Number.isFinite(cmValue)) return undefined;
+    switch (key) {
+      case "trouserFrontLength":
+        if (cmValue < 80)
+          return "Длина переда меньше 80 см — это очень короткие брюки. Проверьте мерку.";
+        if (cmValue > 130)
+          return "Длина переда больше 130 см — это очень длинные брюки. Проверьте мерку.";
+        break;
+      case "trouserKneeLength":
+        if (cmValue < 35) return "Длина до колена меньше 35 см — мерку сняли выше колена?";
+        if (cmValue > 70) return "Длина до колена больше 70 см — проверьте мерку.";
+        break;
+      case "trouserBackLength":
+        if (cmValue < 80) return "Длина центра спинки меньше 80 см — проверьте мерку.";
+        if (cmValue > 135) return "Длина центра спинки больше 135 см — проверьте мерку.";
+        break;
+      case "trouserCrotchDepth":
+        if (cmValue < 18) return "Глубина сидения меньше 18 см — слишком мало, проверьте мерку.";
+        if (cmValue > 40) return "Глубина сидения больше 40 см — слишком много, проверьте мерку.";
+        break;
+      case "trouserBottomWidth":
+        if (cmValue < 30) return "Ширина низа меньше 30 см — слишком узко для классических брюк.";
+        if (cmValue > 90) return "Ширина низа больше 90 см — слишком широко, проверьте мерку.";
+        break;
+      case "trouserInseamLength":
+        if (cmValue < 35) return "Внутренний шаг меньше 35 см — проверьте мерку.";
+        if (cmValue > 110) return "Внутренний шаг больше 110 см — проверьте мерку.";
+        break;
+    }
+    return undefined;
+  }, []);
+
+  /** Жёсткая валидация мерок брюк: блокирует отправку, если значения ниже минимумов архетипов. */
+  const validateTrouserMeasurements = useCallback((m: Record<string, number>): string | null => {
+    const checks: Array<{ key: string; minMm: number; label: string }> = [
+      { key: "trouserFrontLength", minMm: 300, label: "Длина переда" },
+      { key: "trouserKneeLength", minMm: 200, label: "Длина до колена" },
+      { key: "trouserCrotchDepth", minMm: 100, label: "Глубина сидения" },
+      { key: "trouserBottomWidth", minMm: 100, label: "Ширина низа" },
+    ];
+    for (const { key, minMm, label } of checks) {
+      const val = m[key];
+      if (typeof val !== "number" || !Number.isFinite(val)) {
+        return `${label} не указана. Выберите пол/рост/размер или введите вручную.`;
+      }
+      if (val < minMm) {
+        return `${label}: ${Math.round(val / 10)} см — меньше минимума ${minMm / 10} см. Исправьте или выберите из таблицы размеров.`;
+      }
+    }
+    // backLengthMm считается автоматически из frontLengthMm + 38 мм, но проверим если передали
+    const backVal = m.trouserBackLength;
+    if (typeof backVal === "number" && Number.isFinite(backVal) && backVal < 300) {
+      return `Длина центра спинки: ${Math.round(backVal / 10)} см — меньше минимума 30 см.`;
+    }
+    return null;
+  }, []);
 
   /** Чертёж устарел по-настоящему: мерки менялись, а перестроения не было. */
   const stale = dirty && plan !== null && pieces.length > 0;
@@ -239,6 +358,17 @@ export function IntentClient() {
       setError("Напишите, что хотите сшить: например «юбка в пол с оборками».");
       return;
     }
+
+    // Жёсткая валидация мерок брюк ДО отправки на сервер.
+    // Архетипы требуют: frontLengthMm >= 300, kneeLengthMm >= 200, backLengthMm >= 300.
+    if (garmentKey === "trousers") {
+      const validationError = validateTrouserMeasurements(measured);
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
+    }
+
     setBusy(true);
     setError(null);
     setFailure(null);
@@ -346,6 +476,42 @@ export function IntentClient() {
           />
         </label>
 
+        {/* Таблица размеров: для брюк — выбор пола/роста/размера вместо ручных замеров. */}
+        {garmentKey === "trousers" && (
+          <div className="space-y-3 p-3 rounded-plate border border-hair-2 bg-paper">
+            <p className="text-sm font-medium text-ink-2">
+              Не хотите замеряться? Выберите пол, рост и размер — мерки подставятся автоматически.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <SelectField
+                label="Пол"
+                value={gender}
+                onChange={setGender}
+                options={[
+                  { value: "men", label: "Мужчины" },
+                  { value: "women", label: "Женщины" },
+                ]}
+              />
+              <SelectField
+                label="Рост (см)"
+                value={String(heightCm)}
+                onChange={(v) => setHeightCm(Number(v))}
+                options={HEIGHTS.map((h) => ({ value: String(h), label: `${h} см` }))}
+              />
+              <SelectField
+                label="Размер"
+                value={String(size)}
+                onChange={(v) => setSize(Number(v))}
+                options={SIZES.map((s) => ({ value: String(s), label: `${s}` }))}
+              />
+            </div>
+            <p className="text-xs text-ink-3">
+              Таблица по ГОСТ 23433-79 для среднего телосложения. Можно поправить любое поле вручную
+              ниже.
+            </p>
+          </div>
+        )}
+
         {/*
           Форма спрашивает ровно те мерки, которые нужны изделию: для брюк это
           восемь мерок главы XX, а обхват груди не спрашивается вовсе.
@@ -353,19 +519,23 @@ export function IntentClient() {
         <p className="text-sm font-medium text-ink-2">{`Мерки для изделия: ${form.label}`}</p>
 
         <div className="grid gap-4 sm:grid-cols-2">
-          {form.fields.map((field) => (
-            <NumberField
-              key={field.key}
-              label={field.label}
-              value={
-                Number.isFinite(measurements[field.key]) ? measurements[field.key] / 10 : Number.NaN
-              }
-              onChange={(value) => setMeasure(field.key, value)}
-              suffix="см"
-              step={1}
-              hint={field.hint}
-            />
-          ))}
+          {form.fields.map((field) => {
+            const cmValue = Number.isFinite(measurements[field.key])
+              ? measurements[field.key] / 10
+              : NaN;
+            return (
+              <NumberField
+                key={field.key}
+                label={field.label}
+                value={cmValue}
+                onChange={(value) => setMeasure(field.key, value)}
+                suffix="см"
+                step={1}
+                hint={field.hint}
+                warning={Number.isFinite(cmValue) ? trouserWarning(field.key, cmValue) : undefined}
+              />
+            );
+          })}
           <SelectField
             label="Посадка"
             value={easeProfile}

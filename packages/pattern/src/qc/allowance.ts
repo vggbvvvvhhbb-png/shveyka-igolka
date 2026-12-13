@@ -1,57 +1,78 @@
 /**
- * Гейт 18, вторая половина: «припуск шире возможностей детали».
+ * Гейт 18: «припуск вменяем».
  *
- * ## Что случилось
+ * ## Что проверяем
  *
- * Гейт 18 («припуск не накладывается сам на себя») ловил этот дефект тем, что
- * линия припуска сходила сама с собой. После решения 67 припуск строится
- * объединением полос с деталью, и наложение сводится: линия припуска
- * становится простой, и гейт молчит. А дефект остался: если припуск шире
- * узкого выреза детали, вырез исчезает из линии припуска, и кроить по такому
- * чертежу нечем — прорезь вырезать нечем.
+ * Припуск — это полоса ткани вокруг детали. Чтобы по чертежу можно было
+ * шить, полоса должна быть такой, какой её объявили: нужной ширины, без
+ * наложений и без потери конструктивных элементов детали. Раньше гейт
+ * смотрел только на митер вогнутой вершины — это побочный эффект алгоритма
+ * построения, а не свойство припуска: на наших изделиях он не срабатывал
+ * ни разу (DR = 0).
  *
- * ## Как ловим
+ * Теперь свойств три, и все три — физические:
  *
- * У вогнутой вершины детали смещённые прямые пересекаются в митере. Пока
- * припуск помещается в деталь, митер лежит **на границе припуска**: это вершина
- * провала в линии припуска, и по ней видно, что вырез остался вырезом.
- * Когда припуск шире возможностей детали, объединение поглощает митер, и
- * вершина оказывается **внутри** припуска — вырез закрыт, а деталь в припуске
- * больше не различить.
+ * 1. **Митер вогнутой вершины** (`ALLOWANCE_TOO_WIDE`). Если припуск шире
+ *    возможностей детали, полосы с двух сторон смыкаются, вырез из линии
+ *    припуска исчезает, и прорезь вырезать нечем.
  *
- * Проверка простая: митер должен лежать на границе припуска. Ушёл внутрь —
- * значит, припуск велик.
+ * 2. **Площадь полосы припуска** (`ALLOWANCE_AREA`). Полоса на чертеже должна
+ *    занимать ту же площадь, что и полоса заявленной ширины. Расхождение
+ *    означает, что полоса где-то смыкается сама с собой и припуск теряется:
+ *    на бумаге припуск один, а ткани в обрезке меньше.
+ *
+ * 3. **Сохранение фич** (`ALLOWANCE_FEATURE_LOST`). Припуск не должен съедать
+ *    конструктивные элементы детали: вытачку (её пустота должна остаться
+ *    пустотой), надсечку и внутреннюю линию (они должны остаться на
+ *    напечатанной детали). Вырезы детали ловит первая проверка.
+ *
+ * ## На чём всё построено
+ *
+ * Проверяется ровно тот припуск, который пойдёт в чертёж: припуск строится
+ * тем же кодом, что и в PDF, — иначе проверка говорила бы не о том, что
+ * напечатано. Съеденное припуском измеряется напрямую: тот же отложенный путь
+ * заливается двумя правилами — по ненулевому (объединение, то, что напечатано)
+ * и по чётному (ткань, покрытая один раз). Разница между ними и есть та ткань,
+ * которую объединение съело.
  *
  * ## Оговорки: что проверяем, а что нет
  *
- * - **Только прямые смежные рёбра.** Митер — это пересечение смещённых прямых;
- *   для кривых его нет, и такая вершина проверяется иначе (гейт 19).
+ * - **Только прямые смежные рёбра** (митер). Для кривых митера нет, и такая
+ *   вершина проверяется иначе (площадью полосы).
  * - **Только митер, прошедший по пределу.** На остром вогнутом угле митер не
  *   годится: стык скругляется, длинный митер уходит за пределы рёбер, и
- *   проверка дала бы ложное срабатывание. Поэтому проверяются только вершины,
- *   где митер не длиннее предела и опирается на свои рёбра.
+ *   проверка дала бы ложное срабатывание.
  * - **Только настоящие углы.** Почти прямая вершина — это сгиб ломаной, а не
- *   признак детали: такой митер ничего не говорит о ширине припуска.
- *
- * ## Почему это гейт 18, а не новый гейт
- *
- * Правило то же самое — «припуск не должен быть шире, чем позволяет деталь»,
- * — просто после объединения оно измеряется иначе. Номер гейта не меняется:
- * новые правила качества — решение владельца, а не следствие разбора.
+ *   признак детали.
+ * - **Площадь полосы** считается по объединению: если припуск построить не
+ *   удалось, об этом говорит другая проверка (гейт 18, «вырожденный
+ *   контур»), и повторять её не нужно.
  */
 
 import type { PatternPiece, Point, QcIssue, Segment } from "@shveyka/core/pattern/contracts";
 import {
   closestPointOnPath,
   PARALLEL_EPSILON,
+  pathArea,
   pathSignedArea,
   pointInPath,
+  segmentEnd,
+  segmentStart,
   toDegrees,
 } from "../geometry/path";
 import { baseEdgeName } from "../geometry/split";
-import { DEFAULT_MITER_LIMIT } from "../geometry/offset";
-import { buildPieceAllowance, hasAllowance } from "../export/svg";
-import { ALLOWANCE_MITER_TOLERANCE_MM, MIN_CONCAVE_TURN_DEG } from "../norms";
+import { DEFAULT_MITER_LIMIT, offsetPathPerEdge } from "../geometry/offset";
+import { coveredAreaMm } from "../geometry/boolean";
+import { toGridSegment } from "../geometry/grid";
+import { buildPieceAllowance, hasAllowance, notchSegments } from "../export/svg";
+import {
+  ALLOWANCE_AREA_TOLERANCE_FRACTION,
+  ALLOWANCE_AREA_TOLERANCE_MM2,
+  ALLOWANCE_APEX_EPSILON_MM,
+  ALLOWANCE_FEATURE_PROBE_FRACTIONS,
+  ALLOWANCE_MITER_TOLERANCE_MM,
+  MIN_CONCAVE_TURN_DEG,
+} from "../norms";
 
 /**
  * Допуск «митер лежит на границе припуска», миллиметры.
@@ -90,7 +111,7 @@ type ConcaveVertex = {
 };
 
 /**
- * Проверка: припуск не шире, чем позволяет сама деталь.
+ * Проверка: припуск вменяем.
  *
  * Проверяется ровно тот припуск, который пойдёт в чертёж: припуск строится тем
  * же кодом, что и в PDF, — иначе проверка говорила бы не о том, что напечатано.
@@ -109,24 +130,9 @@ export function checkAllowanceTooWide(pieces: PatternPiece[]): QcIssue[] {
       continue;
     }
 
-    const distanceFor = allowanceDistanceFor(piece);
-    // Сторона, где ткани нет, — от направления обхода контура детали.
-    const interiorOnLeft = pathSignedArea(piece.outline) > 0;
-    for (const vertex of concaveVertices(piece.outline, interiorOnLeft)) {
-      const verdict = judgeVertex(vertex, distanceFor, allowance, interiorOnLeft);
-      if (!verdict) continue;
-      issues.push({
-        level: "error",
-        code: "ALLOWANCE_TOO_WIDE",
-        human:
-          `У детали «${piece.name}» припуск на швы шире, чем позволяет сама деталь: ` +
-          `вогнутая вершина (${verdict.vertex.x.toFixed(1)}, ${verdict.vertex.y.toFixed(1)}) мм ` +
-          `оказалась внутри припуска, и вырез из линии припуска исчез. ` +
-          `По такому чертежу кроить нельзя: вырезать прорезь нечем. ` +
-          `Уменьшите припуск или сделайте вырез шире.`,
-        pieces: [piece.id],
-      });
-    }
+    issues.push(...checkMiterOfConcaveVertices(piece, allowance));
+    issues.push(...checkAllowanceStripArea(piece, allowance));
+    issues.push(...checkAllowanceKeepsFeatures(piece, allowance));
   }
 
   return issues;
@@ -150,6 +156,8 @@ function allowanceDistanceFor(piece: PatternPiece): (name?: string) => number {
     return perEdge[base] ?? general;
   };
 }
+
+/* ── Свойство 1: митер вогнутой вершины ───────────────────────────────────── */
 
 /**
  * Вогнутые вершины контура: те, где ткань заходит внутрь угла.
@@ -295,4 +303,280 @@ function judgeVertex(
   if (distance <= width) return null;
 
   return { vertex: vertex.point };
+}
+
+/** Первое свойство: митер вогнутой вершины должен лежать на границе припуска. */
+function checkMiterOfConcaveVertices(piece: PatternPiece, allowance: Segment[]): QcIssue[] {
+  const issues: QcIssue[] = [];
+  const distanceFor = allowanceDistanceFor(piece);
+  // Сторона, где ткани нет, — от направления обхода контура детали.
+  const interiorOnLeft = pathSignedArea(piece.outline) > 0;
+  for (const vertex of concaveVertices(piece.outline, interiorOnLeft)) {
+    const verdict = judgeVertex(vertex, distanceFor, allowance, interiorOnLeft);
+    if (!verdict) continue;
+    issues.push({
+      level: "error",
+      code: "ALLOWANCE_TOO_WIDE",
+      human:
+        `У детали «${piece.name}» припуск на швы шире, чем позволяет сама деталь: ` +
+        `вогнутая вершина (${verdict.vertex.x.toFixed(1)}, ${verdict.vertex.y.toFixed(1)}) мм ` +
+        `оказалась внутри припуска, и вырез из линии припуска исчез. ` +
+        `По такому чертежу кроить нельзя: вырезать прорезь нечем. ` +
+        `Уменьшите припуск или сделайте вырез шире.`,
+      pieces: [piece.id],
+    });
+  }
+  return issues;
+}
+
+/* ── Свойство 2: площадь полосы припуска ──────────────────────────────────── */
+
+/**
+ * Площади полосы припуска: что напечатано, что заявлено и что съедено.
+ *
+ * Считается по тому же припуску, что пойдёт в чертёж: напечатанная полоса —
+ * это `allowance`, заявленная — отложенный путь без объединения, а «съеденное»
+ * — разница между ними.
+ *
+ * `null` — полосу заявленной ширины построить не удалось: мерить нечем.
+ */
+export type AllowanceArea = {
+  /** Площадь напечатанной полосы (припуск минус деталь), мм². */
+  drawn: number;
+  /** Площадь полосы заявленной ширины, мм². */
+  declared: number;
+  /** Съеденная объединением площадь, мм². */
+  eaten: number;
+  /** Допуск на съеденное, мм². */
+  tolerance: number;
+};
+
+/**
+ * Считает площади полосы припуска.
+ *
+ * Общая мера для проверки гейта и для замера: классификатор мутации должен
+ * мерить тем же кодом, что и проверка, иначе «изделие годное» будет сказано
+ * по чужой мерке.
+ */
+export function measureAllowanceArea(
+  piece: PatternPiece,
+  allowance: Segment[]
+): AllowanceArea | null {
+  const distanceFor = allowanceDistanceFor(piece);
+
+  let declaredPath: Segment[];
+  try {
+    declaredPath = offsetPathPerEdge(piece.outline, distanceFor, { union: false });
+  } catch {
+    return null;
+  }
+  if (declaredPath.length === 0) return null;
+
+  const pieceArea = pathArea(piece.outline);
+  const drawn = pathArea(allowance) - pieceArea;
+
+  const grid = declaredPath.map(toGridSegment);
+  const singleCovered = coveredAreaMm(grid, true) - pieceArea;
+  const eaten = drawn - singleCovered;
+  const tolerance = Math.max(
+    ALLOWANCE_AREA_TOLERANCE_MM2,
+    ALLOWANCE_AREA_TOLERANCE_FRACTION * Math.abs(drawn)
+  );
+  return { drawn, declared: singleCovered, eaten, tolerance };
+}
+
+/**
+ * Второе свойство: площадь полосы припуска.
+ *
+ * Полоса на чертеже — это то, что вокруг детали. Она должна занимать ту же
+ * площадь, что и полоса заявленной ширины: столько ткани и пойдёт в обрезок.
+ * Расхождение означает, что полоса где-то смыкается сама с собой и припуск
+ * теряется: на бумаге припуск один, а ткани в обрезке меньше.
+ *
+ * Съеденное считается двумя правилами заливки одного и того же отложенного
+ * пути: по ненулевому — объединение (то, что напечатано), по чётному — только
+ * ткань, покрытая один раз. Разница между ними и есть та ткань, которую
+ * объединение съело.
+ *
+ * Раньше ожидаемая площадь считалась как алгебраическая площадь отложенного
+ * пути. Путь самопересекается (в этом и смысл объединения), и алгебраическая
+ * площадь такого пути ничего не значит: на одной детали она уходила в минус,
+ * на другой считала срез угла за «съеденную ткань». Сравнивать пришлось
+ * несуществующие величины, и гейт ругался на верные выкройки.
+ */
+function checkAllowanceStripArea(piece: PatternPiece, allowance: Segment[]): QcIssue[] {
+  const issues: QcIssue[] = [];
+
+  const area = measureAllowanceArea(piece, allowance);
+  if (!area) return issues;
+
+  const drawn = area.drawn;
+
+  // Припуск добавляет ткань, а не отнимает её. Если полоса ушла внутрь детали,
+  // напечатанная деталь окажется больше, чем вырезанная, — это уже другой
+  // крой, и молчать о нём нельзя.
+  if (drawn <= 0) {
+    issues.push({
+      level: "error",
+      code: "ALLOWANCE_AREA",
+      human:
+        `У детали «${piece.name}» припуск на швы ушёл внутрь детали: ` +
+        `напечатанная полоса не добавляет ткани, а отрезает её от детали ` +
+        `(${Math.abs(drawn).toFixed(0)} мм²). По такому чертежу изделие сойдётся ` +
+        `меньше, чем намечено. Проверьте припуск.`,
+      pieces: [piece.id],
+    });
+    return issues;
+  }
+
+  // Съеденное объединением: ткань, покрытая отложенным путём дважды.
+  // Объединение (то, что напечатано) считается по правилу «ненулевое», а
+  // полоса, покрытая один раз, — по правилу «чётности». Разница между ними и
+  const eaten = area.eaten;
+  const tolerance = area.tolerance;
+  if (eaten <= tolerance) return issues;
+
+  const width = Math.max(piece.seamAllowance.mm, 0);
+  issues.push({
+    level: "error",
+    code: "ALLOWANCE_AREA",
+    human:
+      `У детали «${piece.name}» объединение полос припуска съело ${eaten.toFixed(0)} мм² ткани: ` +
+      `полосы смыкаются сами с собой, и в обрезке ткани будет меньше, чем на чертеже ` +
+      `(напечатанная полоса ${drawn.toFixed(0)} мм², допуск ${tolerance.toFixed(0)} мм²). ` +
+      `Уменьшите припуск (сейчас ${width} мм) или сделайте деталь шире.`,
+    pieces: [piece.id],
+  });
+  return issues;
+}
+
+/* ── Свойство 3: сохранение конструктивных элементов ─────────────────────── */
+
+/**
+ * Третье свойство: припуск не съедает конструктивные элементы детали.
+ *
+ * - **Вытачка.** Её пустота (угол между ногами) должна остаться пустотой: если
+ *   полоса припуска закрыла вытачку, сложить её по чертежу нечем.
+ * - **Надсечка.** Её насечка должна помещаться в полосу припуска: иначе
+ *   насечка выходит за печатный край и метку не видно.
+ * - **Внутренняя линия.** Она должна остаться на напечатанной детали.
+ *
+ * Вырезы детали (любые вогнутые вершины контура) ловит первая проверка.
+ */
+function checkAllowanceKeepsFeatures(piece: PatternPiece, allowance: Segment[]): QcIssue[] {
+  const issues: QcIssue[] = [];
+
+  for (const dart of piece.darts) {
+    if (dart.apex === undefined) continue;
+    const mouth = {
+      x: (dart.legs[0].x + dart.legs[1].x) / 2,
+      y: (dart.legs[0].y + dart.legs[1].y) / 2,
+    };
+    const axis = { x: mouth.x - dart.apex.x, y: mouth.y - dart.apex.y };
+    const axisLength = Math.hypot(axis.x, axis.y);
+    if (axisLength === 0) continue;
+    // Пробные точки внутри угла вытачки: по ним видно, закрыла ли полоса
+    // припуска пустоту вытачки.
+    const probes = ALLOWANCE_FEATURE_PROBE_FRACTIONS.map((fraction) => ({
+      x: dart.apex.x + axis.x * fraction,
+      y: dart.apex.y + axis.y * fraction,
+    }));
+
+    // Вытачка бывает двух видов: вырезанная из контура (угол между ногами —
+    // пустота в детали) и нарисованная внутри детали (ноги не вырезаны).
+    // Вид определяется по самой пустоте: если угол между ногами лежит вне
+    // детали, вытачка вырезана.
+    const inVoid = probes.every((probe) => !pointInPath(piece.outline, probe));
+    if (!inVoid) {
+      // Вытачка нарисована внутри детали: на печати она видна вместе с деталью,
+      // и припуск тут ни при чём. Проверяем одно: вершина вытачки лежит на
+      // печати. Она либо внутри детали, либо вершина её контура (у вырезанной
+      // вытачки вершина — это вершина выреза, и она стоит на самом контуре).
+      // Вне детали и вне полосы припуска вершина означает, что вытачки на
+      // чертеже нет вовсе.
+      const apexOnOutline = piece.outline.some((segment) =>
+        [segmentStart(segment), segmentEnd(segment)].some(
+          (point) =>
+            Math.abs(point.x - dart.apex.x) <= ALLOWANCE_APEX_EPSILON_MM &&
+            Math.abs(point.y - dart.apex.y) <= ALLOWANCE_APEX_EPSILON_MM
+        )
+      );
+      const apexPrinted =
+        apexOnOutline || pointInPath(piece.outline, dart.apex) || pointInPath(allowance, dart.apex);
+      if (apexPrinted) continue;
+      issues.push({
+        level: "error",
+        code: "ALLOWANCE_FEATURE_LOST",
+        human:
+          `У детали «${piece.name}» вытачка (${dart.apex.x.toFixed(1)}, ${dart.apex.y.toFixed(1)}) мм ` +
+          `не напечатана: её вершина лежит вне детали и вне полосы припуска. ` +
+          `По такому чертежу вытачку не сложить. Проверьте построение детали.`,
+        pieces: [piece.id],
+      });
+      continue;
+    }
+
+    // Пустота вытачки должна остаться пустотой: если полоса припуска закрыла
+    // вытачку, всех пробных точек внутри угла нет — они внутри припуска.
+    const allCovered = probes.every((probe) => pointInPath(allowance, probe));
+    if (!allCovered) continue;
+    issues.push({
+      level: "error",
+      code: "ALLOWANCE_FEATURE_LOST",
+      human:
+        `У детали «${piece.name}» припуск на швы закрыл вытачку: ` +
+        `её вершина (${dart.apex.x.toFixed(1)}, ${dart.apex.y.toFixed(1)}) мм ` +
+        `оказалась внутри полосы припуска, и на чертеже вытачки не видно. ` +
+        `Сложить вытачку по такому чертежу нельзя. ` +
+        `Уменьшите припуск или сделайте вытачку глубже.`,
+      pieces: [piece.id],
+    });
+  }
+
+  // Насечки: берём тот же рисунок, что уходит на чертёж (`export/svg.ts`),
+  // и проверяем, что он помещается в напечатанную деталь.
+  const marks = notchSegments(piece);
+  let markIndex = 0;
+  for (const notch of piece.notches) {
+    const edge = piece.outline.find((segment) => segment.name === notch.edge);
+    if (!edge) continue;
+    const mark = marks[markIndex];
+    markIndex += 1;
+    if (!mark || mark.kind !== "line") continue;
+    // У ребра без припуска насечку держать нечем, и судить тут не о чем.
+    const width = allowanceDistanceFor(piece)(notch.edge);
+    if (width <= 0) continue;
+    // Наружный конец насечки: тот, что лежит вне детали.
+    const outside = pointInPath(piece.outline, mark.a) ? mark.b : mark.a;
+    if (pointInPath(allowance, outside)) continue;
+    issues.push({
+      level: "error",
+      code: "ALLOWANCE_FEATURE_LOST",
+      human:
+        `У детали «${piece.name}» припуск на швы не вмещает надсечку на ребре ` +
+        `«${notch.edge}»: насечка выходит за печатный край полосы, и метку ` +
+        `не видно. По такой надсечке детали не сошьёте. ` +
+        `Уменьшите припуск или перенесите надсечку на другое ребро.`,
+      pieces: [piece.id],
+    });
+  }
+
+  for (const line of piece.internalLines ?? []) {
+    for (const end of [line.from, line.to]) {
+      if (pointInPath(allowance, end)) continue;
+      issues.push({
+        level: "error",
+        code: "ALLOWANCE_FEATURE_LOST",
+        human:
+          `У детали «${piece.name}» внутренняя линия ` +
+          `(${end.x.toFixed(1)}, ${end.y.toFixed(1)}) мм оказалась вне полосы припуска: ` +
+          `на чертеже её не видно, и понять, где проходит линия, негде. ` +
+          `Проверьте, куда ушёл припуск.`,
+        pieces: [piece.id],
+      });
+      break;
+    }
+  }
+
+  return issues;
 }

@@ -1,4 +1,5 @@
 import { readRegistry } from "@shveyka/core/registry/registry";
+import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
 import { buildSupplierPattern } from "@shveyka/pattern/supplier/build";
 import { buildMockupKit } from "@shveyka/pattern/mockup/kit";
 import { freesewingMeasurementForms } from "@shveyka/pattern/supplier/form";
@@ -100,7 +101,7 @@ function specFor(templateId: string, label: string) {
     closure: "none" as const,
     lengthMm: 600,
     easeProfile: "classic" as const,
-    seamAllowanceMm: 10,
+    seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
     supplier: { supplierId: "freesewing", templateId },
   };
 }
@@ -114,6 +115,8 @@ export type BuiltKit = {
   designLabel: string;
   /** Детали выкройки: чтобы показать чертёж на экране тем же кодом, что печатается. */
   pieces: Awaited<ReturnType<typeof buildSupplierPattern>>["pieces"];
+  /** Граф швов от серверной сборки. */
+  seams: Awaited<ReturnType<typeof buildSupplierPattern>>["seams"];
 };
 
 /**
@@ -157,5 +160,6 @@ export async function buildKit(
     kitPages: kit.kitPages,
     designLabel: entry.form.garmentLabel,
     pieces: built.pieces,
+    seams: built.seams,
   };
 }

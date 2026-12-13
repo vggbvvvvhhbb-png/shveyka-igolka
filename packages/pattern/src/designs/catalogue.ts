@@ -109,6 +109,26 @@ export function specFor(garment: string): DesignSpec {
     case "nightgown":
     case "nightgown-blair":
       return { ...base, silhouette: "aline", lengthMm: 1250 };
+    case "pencil-skirt":
+      return { ...base, silhouette: "straight", waistFinish: "band", lengthMm: 600 };
+    case "a-line-dress":
+      return {
+        ...base,
+        silhouette: "aline",
+        sleeve: "set-in-1",
+        collar: "band",
+        closure: "buttons",
+        lengthMm: 1100,
+      };
+    case "shirt-dress":
+      return {
+        ...base,
+        silhouette: "straight",
+        sleeve: "set-in-1",
+        collar: "shirt",
+        closure: "buttons",
+        lengthMm: 1050,
+      };
     default:
       return base;
   }

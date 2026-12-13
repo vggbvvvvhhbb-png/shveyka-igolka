@@ -100,7 +100,7 @@ describe("компилятор программы построения", () => {
     const result = compilePlan(plan, context);
     expect(result.ok).toBe(false);
     if (result.ok) return;
-    expect(result.issues[0].message).toContain("Нет мерки");
+    expect(result.issues[0].message).toContain("не указана");
   });
 
   it("ловит неизвестную мерку", () => {
