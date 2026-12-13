@@ -22,12 +22,20 @@ const PKG_NAMES = [
 function runVitestJson(pkgName: string): { passed: number; failed: number; total: number } {
   const pnpmCmd = process.platform === "win32" ? "pnpm.cmd" : "pnpm";
 
-  const result = spawnSync(pnpmCmd, ["--filter", pkgName, "test", "--", "--reporter=json"], {
-    cwd: process.cwd(),
-    encoding: "utf-8",
-    timeout: 300000,
-    shell: true,
-  });
+  // Таймаут теста — тот же, что задаёт корневой `pnpm test` (`turbo run test --
+  // --testTimeout=30000`). Без него vitest берёт свои 5 секунд, тяжёлый тест
+  // падает по таймауту, и счётчик показывает красный там, где регрессии нет:
+  // прибор, который шумит, не виден.
+  const result = spawnSync(
+    pnpmCmd,
+    ["--filter", pkgName, "test", "--", "--reporter=json", "--testTimeout=30000"],
+    {
+      cwd: process.cwd(),
+      encoding: "utf-8",
+      timeout: 900000,
+      shell: true,
+    }
+  );
 
   if (result.error) {
     console.error(`[${pkgName}] spawn error:`, result.error);
