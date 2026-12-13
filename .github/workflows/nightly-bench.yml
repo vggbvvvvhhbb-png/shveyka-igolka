@@ -36,7 +36,11 @@ jobs:
   bench:
     runs-on: ubuntu-latest
     steps:
+      # Ветка закреплена: запуск вручную с другой ветки не должен принести её
+      # в main — измерение ночного стенда принадлежит main, и только ему.
       - uses: actions/checkout@v4
+        with:
+          ref: main
       - uses: pnpm/action-setup@v4 # версия pnpm берётся из packageManager
       - uses: actions/setup-node@v4
         with:
