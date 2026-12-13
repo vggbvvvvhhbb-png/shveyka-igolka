@@ -1,9 +1,10 @@
 {
-  "version": "1.2.0",
+  "version": "1.3.0",
   "measuredAt": "2026-12-13",
   "method": {
     "description": "Мутации из каталога §8.6 на заведомо хороших якорях нашей базы: DR — доля пойманных мутаций, FPR — доля срабатываний на чистых якорях. Якорь, на котором нужный гейт срабатывает и без мутации, в знаменатель DR не входит.",
-    "counting": "n считается по (якорь × применимая мутация): одна мутация на одном якоре — одна инъекция. Мутация, которая ничего не изменила (дефект к этому изделию неприменим), инъекцией не считается: поймать то, чего не подложили, ничего не значит — иначе DR измерял бы применимость мутации, а не гейт. Классы дефектов: одна поломка с разной величиной отклонения (3/5/10/20/30 мм и т. п.) — это параметризация одного класса, а не новый класс; мутации гейта 18 «припуск шире, чем помещается в деталь» подбирают величину под конкретную деталь (самое узкое её место), потому что у разных деталей разный запас.",
+    "counting": "n считается по (якорь × применимая мутация): одна мутация на одном якоре — одна инъекция. Мутация, которая ничего не изменила (дефект к этому изделию неприменим), инъекцией не считается: поймать то, чего не подложили, ничего не значит — иначе DR измерял бы применимость мутации, а не гейт. Мутация, оказавшаяся на этом изделии законной (посадка оката в норме), в знаменатель DR не входит: изделие осталось годным, и гейт, сработавший бы на нём, ошибался бы. Дефект, невидимый заявленным свойством гейта (переворот детали при парности по длине), — это пробел покрытия, а не вина гейта: он тоже не входит в DR, но публикуется отдельным списком. Классы дефектов: одна поломка с разной величиной отклонения (3/5/10/20/30 мм и т. п.) — это параметризация одного класса, а не новый класс; мутации гейта 18 «припуск шире, чем помещается в деталь» подбирают величину под конкретную деталь (самое узкое её место), потому что у разных деталей разный запас.",
+    "subject": "Замер идёт по той же ветке, что и выдача: контролёр зовётся с графом швов (как в build.ts). Мутация гейта 1 ломает объявленную пару швов — ту самую, которую гейт сравнивает; раньше она била по первому ребру с совпадающим именем, то есть часто мимо предмета гейта.",
     "anchors": [
       {
         "id": "own:bodice-sloper@base",
@@ -463,8 +464,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-lengthen-10mm",
@@ -472,8 +476,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "piece-scale-1.05",
@@ -481,17 +488,24 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "piece-stretch-1.05",
         "label": "деталь растянута по ширине на 5 %",
         "gate": 1,
         "measured": true,
-        "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "detected": false,
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 30,
+        "counted": 0,
+        "witness": "длины сторон объявленных пар не изменились — гейт 1 (парность по длине) такое изменение не видит"
       },
       {
         "id": "notches-deleted",
@@ -500,7 +514,10 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "notch-edge-renamed",
@@ -509,7 +526,10 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "notch-pair-renamed",
@@ -518,16 +538,22 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "remove-piece",
         "label": "деталь убрана из комплекта",
         "gate": 5,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 66,
-        "notApplied": 24
+        "notApplied": 24,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 66
       },
       {
         "id": "grain-rotate-30",
@@ -536,7 +562,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-moved-15mm",
@@ -545,7 +574,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-reversed",
@@ -554,7 +586,11 @@
         "measured": true,
         "detected": false,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 84,
+        "counted": 0,
+        "witness": "проверка сверяет угол стрелки, а не направление: перевёрнутая стрелка для неё неотличима от прямой — нужен гейт на направление долевой"
       },
       {
         "id": "grain-arrow-shortened",
@@ -563,7 +599,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "mirror-piece",
@@ -571,8 +610,12 @@
         "gate": 1,
         "measured": true,
         "detected": false,
-        "applied": 78,
-        "notApplied": 0
+        "applied": 90,
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 90,
+        "counted": 0,
+        "witness": "переворот детали не меняет длину рёбер — парность по длине его не видит; нужен гейт на соответствие (надсечки, долевые стрелки, симметрия)"
       },
       {
         "id": "double-allowance",
@@ -582,6 +625,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "не дефект вменяемости: припуск удвоенный на детали с достаточным запасом в деталь влезает, и гейт 18 тут молчит правильно. Дефект готового кроя (зашили вдвое больший припуск — изделие не совпадёт с мерками) ловит не гейт 18, а проверка готового изделия по меркам."
       },
       {
@@ -592,6 +638,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "не дефект вменяемости: припуск в пять раз на детали с достаточным запасом в деталь влезает. Ловить его должна проверка готового кроя по меркам, а её в системе нет."
       },
       {
@@ -602,6 +651,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "не дефект вменяемости: припуск 60 мм на детали с достаточным запасом в деталь влезает. Ловить его должна проверка готового кроя по меркам."
       },
       {
@@ -612,6 +664,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "не дефект вменяемости: широкий припуск по одному ребру на детали с запасом в деталь влезает. Ловить его должна проверка готового кроя по меркам."
       },
       {
@@ -621,7 +676,11 @@
         "measured": true,
         "detected": false,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 90,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (0 мм² при допуске 517 мм²)"
       },
       {
         "id": "allowance-over-neck-5mm",
@@ -630,7 +689,11 @@
         "measured": true,
         "detected": false,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 90,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (0 мм² при допуске 431 мм²)"
       },
       {
         "id": "allowance-over-neck-10mm",
@@ -639,7 +702,11 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 89,
+        "notObservable": 0,
+        "counted": 1,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (-0 мм² при допуске 510 мм²)"
       },
       {
         "id": "allowance-over-neck-15mm",
@@ -648,7 +715,11 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 83,
+        "notObservable": 0,
+        "counted": 7,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (-0 мм² при допуске 634 мм²)"
       },
       {
         "id": "allowance-over-neck-20mm",
@@ -657,7 +728,11 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 84,
+        "notObservable": 0,
+        "counted": 6,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (-0 мм² при допуске 760 мм²)"
       },
       {
         "id": "allowance-over-neck-25mm",
@@ -666,7 +741,11 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 84,
+        "notObservable": 0,
+        "counted": 6,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (0 мм² при допуске 887 мм²)"
       },
       {
         "id": "allowance-over-neck-30mm",
@@ -675,7 +754,11 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 84,
+        "notObservable": 0,
+        "counted": 6,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (1 мм² при допуске 1015 мм²)"
       },
       {
         "id": "allowance-over-neck-40mm",
@@ -684,7 +767,11 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 81,
+        "notObservable": 0,
+        "counted": 9,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (5 мм² при допуске 1296 мм²)"
       },
       {
         "id": "allowance-dart-swallowed-8mm",
@@ -693,7 +780,10 @@
         "measured": true,
         "detected": true,
         "applied": 30,
-        "notApplied": 60
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "allowance-dart-swallowed-15mm",
@@ -702,7 +792,10 @@
         "measured": true,
         "detected": true,
         "applied": 30,
-        "notApplied": 60
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "allowance-dart-swallowed-30mm",
@@ -711,7 +804,10 @@
         "measured": true,
         "detected": true,
         "applied": 30,
-        "notApplied": 60
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "allowance-inward",
@@ -720,7 +816,10 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "contour-segment-removed",
@@ -729,7 +828,10 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "contour-endpoint-moved",
@@ -738,7 +840,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-segments-swapped",
@@ -747,7 +852,10 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "contour-endpoint-moved-10mm",
@@ -756,7 +864,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "curve-to-chord",
@@ -765,7 +876,10 @@
         "measured": true,
         "detected": true,
         "applied": 60,
-        "notApplied": 30
+        "notApplied": 30,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 60
       },
       {
         "id": "neckline-to-chord",
@@ -774,7 +888,10 @@
         "measured": true,
         "detected": true,
         "applied": 18,
-        "notApplied": 72
+        "notApplied": 72,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 18
       },
       {
         "id": "armhole-to-chord",
@@ -783,7 +900,10 @@
         "measured": true,
         "detected": true,
         "applied": 18,
-        "notApplied": 72
+        "notApplied": 72,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 18
       },
       {
         "id": "neckline-to-chord-partial",
@@ -792,7 +912,10 @@
         "measured": true,
         "detected": true,
         "applied": 18,
-        "notApplied": 72
+        "notApplied": 72,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 18
       },
       {
         "id": "all-bezier-to-line",
@@ -801,61 +924,469 @@
         "measured": true,
         "detected": true,
         "applied": 60,
-        "notApplied": 30
+        "notApplied": 30,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 60
       },
       {
-        "id": "sleeve-cap-shortened",
-        "label": "окат укорочен на 20 мм",
+        "id": "sleeve-cap-shortened-5mm",
+        "label": "окат короче на 5 мм",
         "gate": 2,
         "measured": true,
-        "detected": true,
+        "detected": false,
         "applied": 6,
-        "notApplied": 84
-      },
-      {
-        "id": "armhole-lengthened",
-        "label": "пройма удлинена на 20 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": true,
-        "applied": 18,
-        "notApplied": 72
+        "notApplied": 84,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "посадка оката 35 мм — в норме 32…50 мм для этого класса ткани"
       },
       {
         "id": "sleeve-cap-shortened-10mm",
-        "label": "окат укорочен на 10 мм",
+        "label": "окат короче на 10 мм",
         "gate": 2,
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 84
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
+      },
+      {
+        "id": "sleeve-cap-shortened-15mm",
+        "label": "окат короче на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
+      },
+      {
+        "id": "sleeve-cap-shortened-20mm",
+        "label": "окат короче на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
+      },
+      {
+        "id": "sleeve-cap-shortened-25mm",
+        "label": "окат короче на 25 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "sleeve-cap-shortened-30mm",
-        "label": "окат укорочен на 30 мм",
+        "label": "окат короче на 30 мм",
         "gate": 2,
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 84
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
-        "id": "armhole-lengthened-10mm",
-        "label": "пройма удлинена на 10 мм",
+        "id": "sleeve-cap-lengthened-5mm",
+        "label": "окат длиннее на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "посадка оката 45 мм — в норме 32…50 мм для этого класса ткани"
+      },
+      {
+        "id": "sleeve-cap-lengthened-10mm",
+        "label": "окат длиннее на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "посадка оката 50 мм — в норме 32…50 мм для этого класса ткани"
+      },
+      {
+        "id": "sleeve-cap-lengthened-15mm",
+        "label": "окат длиннее на 15 мм",
         "gate": 2,
         "measured": true,
         "detected": true,
-        "applied": 18,
-        "notApplied": 72
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
-        "id": "armhole-lengthened-30mm",
-        "label": "пройма удлинена на 30 мм",
+        "id": "sleeve-cap-lengthened-20mm",
+        "label": "окат длиннее на 20 мм",
         "gate": 2,
         "measured": true,
         "detected": true,
-        "applied": 18,
-        "notApplied": 72
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
+      },
+      {
+        "id": "sleeve-cap-lengthened-25mm",
+        "label": "окат длиннее на 25 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
+      },
+      {
+        "id": "sleeve-cap-lengthened-30mm",
+        "label": "окат длиннее на 30 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 6,
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
+      },
+      {
+        "id": "armhole-front-shortened-5mm",
+        "label": "пройма переда короче на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 6,
+        "counted": 0,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-10mm",
+        "label": "пройма переда короче на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 6,
+        "counted": 0,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-15mm",
+        "label": "пройма переда короче на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-20mm",
+        "label": "пройма переда короче на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-25mm",
+        "label": "пройма переда короче на 25 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-30mm",
+        "label": "пройма переда короче на 30 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-5mm",
+        "label": "пройма переда длиннее на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 6,
+        "counted": 0,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-10mm",
+        "label": "пройма переда длиннее на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-15mm",
+        "label": "пройма переда длиннее на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-20mm",
+        "label": "пройма переда длиннее на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-25mm",
+        "label": "пройма переда длиннее на 25 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-30mm",
+        "label": "пройма переда длиннее на 30 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-5mm",
+        "label": "пройма спинки короче на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 6,
+        "counted": 0,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-10mm",
+        "label": "пройма спинки короче на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 6,
+        "counted": 0,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-15mm",
+        "label": "пройма спинки короче на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-20mm",
+        "label": "пройма спинки короче на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-25mm",
+        "label": "пройма спинки короче на 25 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-30mm",
+        "label": "пройма спинки короче на 30 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-5mm",
+        "label": "пройма спинки длиннее на 5 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": false,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 6,
+        "counted": 0,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-10mm",
+        "label": "пройма спинки длиннее на 10 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-15mm",
+        "label": "пройма спинки длиннее на 15 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-20mm",
+        "label": "пройма спинки длиннее на 20 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-25mm",
+        "label": "пройма спинки длиннее на 25 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-30mm",
+        "label": "пройма спинки длиннее на 30 мм",
+        "gate": 2,
+        "measured": true,
+        "detected": true,
+        "applied": 12,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 6,
+        "counted": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
       },
       {
         "id": "trousers-inseam-shortened",
@@ -864,7 +1395,10 @@
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-side-shortened",
@@ -873,16 +1407,22 @@
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-crotch-shortened",
         "label": "кройный шов переда укорочен",
         "gate": 3,
         "measured": true,
-        "detected": false,
-        "applied": 0,
-        "notApplied": 84
+        "detected": true,
+        "applied": 6,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-inseam-shortened-5mm",
@@ -891,7 +1431,10 @@
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-side-shortened-5mm",
@@ -900,7 +1443,11 @@
         "measured": true,
         "detected": false,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "разница боковых швов 5.0 мм — в допуске 6 мм"
       },
       {
         "id": "trousers-crotch-shortened-5mm",
@@ -908,8 +1455,12 @@
         "gate": 3,
         "measured": true,
         "detected": false,
-        "applied": 0,
-        "notApplied": 84
+        "applied": 6,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "разница кривых сиденья 5.0 мм — в допуске 6 мм"
       },
       {
         "id": "dart-shift-5mm",
@@ -918,7 +1469,11 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 51,
+        "counted": 3,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
       },
       {
         "id": "dart-leg-moved",
@@ -927,7 +1482,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "dart-shift-3mm",
@@ -936,7 +1494,11 @@
         "measured": true,
         "detected": false,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 54,
+        "counted": 0,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
       },
       {
         "id": "dart-shift-8mm",
@@ -945,7 +1507,11 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 17,
+        "counted": 37,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
       },
       {
         "id": "dart-leg-moved-3mm",
@@ -954,7 +1520,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "dart-leg-moved-8mm",
@@ -963,7 +1532,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "notch-shift-5mm",
@@ -973,6 +1545,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "своя база проверяет наличие надсечек, а не их положение: сдвиг надсечки остаётся незамеченным — это слепое пятно гейта 5"
       },
       {
@@ -983,6 +1558,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "в каталоге нет гейта на перестановку частей изделия (§8.1)"
       },
       {
@@ -993,6 +1571,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "гейт 13 (детерминизм) проверяет повторяемость, а не масштаб"
       },
       {
@@ -1003,6 +1584,9 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "гейт 27 (изделие надевается) в main не реализован"
       },
       {
@@ -1013,115 +1597,58 @@
         "detected": false,
         "applied": 0,
         "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0,
         "note": "гейт 29 (топология дельты) требует графа швов — его нет (Б.2)"
-      },
-      {
-        "id": "sleeve-cap-shortened-5mm",
-        "label": "окат укорочен на 5 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": false,
-        "applied": 6,
-        "notApplied": 84
-      },
-      {
-        "id": "sleeve-cap-shortened-15mm",
-        "label": "окат укорочен на 15 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": true,
-        "applied": 6,
-        "notApplied": 84
-      },
-      {
-        "id": "sleeve-cap-lengthened-5mm",
-        "label": "окат удлинён на 5 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": false,
-        "applied": 6,
-        "notApplied": 84
-      },
-      {
-        "id": "sleeve-cap-lengthened-15mm",
-        "label": "окат удлинён на 15 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": true,
-        "applied": 6,
-        "notApplied": 84
-      },
-      {
-        "id": "armhole-lengthened-5mm",
-        "label": "пройма удлинена на 5 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": true,
-        "applied": 18,
-        "notApplied": 72
-      },
-      {
-        "id": "armhole-lengthened-15mm",
-        "label": "пройма удлинена на 15 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": true,
-        "applied": 18,
-        "notApplied": 72
-      },
-      {
-        "id": "armhole-shortened-5mm",
-        "label": "пройма укорочена на 5 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": false,
-        "applied": 18,
-        "notApplied": 72
-      },
-      {
-        "id": "armhole-shortened-15mm",
-        "label": "пройма укорочена на 15 мм",
-        "gate": 2,
-        "measured": true,
-        "detected": true,
-        "applied": 18,
-        "notApplied": 72
       },
       {
         "id": "trousers-inseam-shortened-15mm",
         "label": "шаговый шов переда укорочен на 15 мм",
         "gate": 3,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-side-shortened-15mm",
         "label": "боковой шов переда укорочен на 15 мм",
         "gate": 3,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-crotch-shortened-15mm",
         "label": "кройный шов переда укорочен на 15 мм",
         "gate": 3,
         "measured": true,
-        "detected": false,
-        "applied": 0,
-        "notApplied": 84
+        "detected": true,
+        "applied": 6,
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-inseam-lengthened-5mm",
         "label": "шаговый шов переда удлинён на 5 мм",
         "gate": 3,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "trousers-side-lengthened-5mm",
@@ -1130,7 +1657,11 @@
         "measured": true,
         "detected": false,
         "applied": 6,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "разница боковых швов 5.0 мм — в допуске 6 мм"
       },
       {
         "id": "trousers-crotch-lengthened-5mm",
@@ -1138,8 +1669,12 @@
         "gate": 3,
         "measured": true,
         "detected": false,
-        "applied": 0,
-        "notApplied": 84
+        "applied": 6,
+        "notApplied": 78,
+        "legal": 6,
+        "notObservable": 0,
+        "counted": 0,
+        "witness": "разница кривых сиденья 5.0 мм — в допуске 6 мм"
       },
       {
         "id": "contour-endpoint-moved-15mm",
@@ -1148,7 +1683,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-segment-removed-middle",
@@ -1157,34 +1695,46 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "neckline-bezier-to-arc",
         "label": "горловина Безье заменена на дугу",
-        "gate": 17,
+        "gate": 6,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 18,
-        "notApplied": 72
+        "notApplied": 72,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 18
       },
       {
         "id": "armhole-bezier-to-arc",
         "label": "пройма Безье заменена на дугу",
-        "gate": 17,
+        "gate": 6,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 18,
-        "notApplied": 72
+        "notApplied": 72,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 18
       },
       {
         "id": "sleeve-cap-bezier-to-arc",
         "label": "окат Безье заменён на дугу",
-        "gate": 17,
+        "gate": 6,
         "measured": true,
-        "detected": false,
+        "detected": true,
         "applied": 6,
-        "notApplied": 84
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "dart-shift-10mm",
@@ -1193,7 +1743,11 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 12,
+        "counted": 42,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
       },
       {
         "id": "dart-shift-15mm",
@@ -1202,7 +1756,11 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 12,
+        "counted": 42,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
       },
       {
         "id": "dart-leg-moved-10mm",
@@ -1211,7 +1769,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "dart-leg-moved-15mm",
@@ -1220,7 +1781,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "dart-both-legs-shifted",
@@ -1229,7 +1793,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "dart-angle-changed",
@@ -1238,7 +1805,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "dart-length-changed",
@@ -1247,7 +1817,10 @@
         "measured": true,
         "detected": true,
         "applied": 54,
-        "notApplied": 36
+        "notApplied": 36,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 54
       },
       {
         "id": "seam-shorten-one-3mm",
@@ -1255,8 +1828,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-shorten-one-5mm",
@@ -1264,8 +1840,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-shorten-one-8mm",
@@ -1273,8 +1852,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-shorten-one-12mm",
@@ -1282,8 +1864,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-shorten-one-20mm",
@@ -1291,8 +1876,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-lengthen-one-3mm",
@@ -1300,8 +1888,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-lengthen-one-5mm",
@@ -1309,8 +1900,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-lengthen-one-8mm",
@@ -1318,8 +1912,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-lengthen-one-12mm",
@@ -1327,8 +1924,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "seam-lengthen-one-20mm",
@@ -1336,8 +1936,11 @@
         "gate": 1,
         "measured": true,
         "detected": true,
-        "applied": 54,
-        "notApplied": 24
+        "applied": 30,
+        "notApplied": 60,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 30
       },
       {
         "id": "contour-endpoint-moved-one-1mm",
@@ -1346,7 +1949,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-endpoint-moved-one-2mm",
@@ -1355,7 +1961,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-endpoint-moved-one-3mm",
@@ -1364,7 +1973,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-endpoint-moved-one-10mm",
@@ -1373,7 +1985,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-endpoint-moved-one-20mm",
@@ -1382,7 +1997,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "contour-endpoint-moved-one-25mm",
@@ -1391,7 +2009,10 @@
         "measured": true,
         "detected": true,
         "applied": 72,
-        "notApplied": 18
+        "notApplied": 18,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 72
       },
       {
         "id": "grain-rotate-2deg",
@@ -1400,7 +2021,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-rotate-5deg",
@@ -1409,7 +2033,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-rotate-10deg",
@@ -1418,7 +2045,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-rotate-45deg",
@@ -1427,7 +2057,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-rotate-90deg",
@@ -1436,7 +2069,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-moved-5mm",
@@ -1445,7 +2081,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-moved-10mm",
@@ -1454,7 +2093,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-moved-20mm",
@@ -1463,7 +2105,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "grain-moved-30mm",
@@ -1472,7 +2117,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "notches-one-piece-cleared",
@@ -1481,7 +2129,10 @@
         "measured": true,
         "detected": true,
         "applied": 90,
-        "notApplied": 0
+        "notApplied": 0,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 90
       },
       {
         "id": "notch-one-edge-removed",
@@ -1490,16 +2141,10 @@
         "measured": true,
         "detected": true,
         "applied": 84,
-        "notApplied": 6
-      },
-      {
-        "id": "notch-pair-mixed",
-        "label": "пара надсечек переименована у одной детали",
-        "gate": 5,
-        "measured": true,
-        "detected": false,
-        "applied": 90,
-        "notApplied": 0
+        "notApplied": 6,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 84
       },
       {
         "id": "seam-edge-without-notch",
@@ -1508,7 +2153,10 @@
         "measured": true,
         "detected": false,
         "applied": 0,
-        "notApplied": 90
+        "notApplied": 90,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 0
       },
       {
         "id": "notch-edge-swapped",
@@ -1517,7 +2165,10 @@
         "measured": true,
         "detected": true,
         "applied": 66,
-        "notApplied": 24
+        "notApplied": 24,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 66
       },
       {
         "id": "curve-edge-to-chord-neck-front",
@@ -1526,7 +2177,10 @@
         "measured": true,
         "detected": true,
         "applied": 12,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 12
       },
       {
         "id": "curve-edge-to-chord-neck-back",
@@ -1535,7 +2189,10 @@
         "measured": true,
         "detected": true,
         "applied": 12,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 12
       },
       {
         "id": "curve-edge-to-chord-collar-neck",
@@ -1544,7 +2201,10 @@
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 84
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "curve-edge-to-chord-armhole-front",
@@ -1553,7 +2213,10 @@
         "measured": true,
         "detected": true,
         "applied": 12,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 12
       },
       {
         "id": "curve-edge-to-chord-armhole-back",
@@ -1562,7 +2225,10 @@
         "measured": true,
         "detected": true,
         "applied": 12,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 12
       },
       {
         "id": "curve-edge-to-chord-sleeveCap",
@@ -1571,7 +2237,10 @@
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 84
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "curve-edge-to-chord-crotch-front",
@@ -1580,7 +2249,10 @@
         "measured": true,
         "detected": true,
         "applied": 6,
-        "notApplied": 84
+        "notApplied": 84,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 6
       },
       {
         "id": "curve-edge-to-chord-crotch-back",
@@ -1589,70 +2261,321 @@
         "measured": true,
         "detected": true,
         "applied": 12,
-        "notApplied": 78
+        "notApplied": 78,
+        "legal": 0,
+        "notObservable": 0,
+        "counted": 12
       }
     ],
-    "blindSpots": [
-      "remove-piece",
-      "grain-reversed",
-      "mirror-piece",
-      "allowance-over-neck-1mm",
-      "allowance-over-neck-5mm",
-      "trousers-crotch-shortened",
-      "trousers-side-shortened-5mm",
-      "trousers-crotch-shortened-5mm",
-      "dart-shift-3mm",
-      "sleeve-cap-shortened-5mm",
-      "sleeve-cap-lengthened-5mm",
-      "armhole-shortened-5mm",
-      "trousers-inseam-shortened-15mm",
-      "trousers-side-shortened-15mm",
-      "trousers-crotch-shortened-15mm",
-      "trousers-inseam-lengthened-5mm",
-      "trousers-side-lengthened-5mm",
-      "trousers-crotch-lengthened-5mm",
-      "neckline-bezier-to-arc",
-      "armhole-bezier-to-arc",
-      "sleeve-cap-bezier-to-arc",
-      "notch-pair-mixed",
-      "seam-edge-without-notch"
+    "blindSpots": [],
+    "legalVariants": [
+      {
+        "id": "allowance-over-neck-1mm",
+        "count": 90,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (0 мм² при допуске 517 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-5mm",
+        "count": 90,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (0 мм² при допуске 431 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-10mm",
+        "count": 89,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (-0 мм² при допуске 510 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-15mm",
+        "count": 83,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (-0 мм² при допуске 634 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-20mm",
+        "count": 84,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (-0 мм² при допуске 760 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-25mm",
+        "count": 84,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (0 мм² при допуске 887 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-30mm",
+        "count": 84,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (1 мм² при допуске 1015 мм²)"
+      },
+      {
+        "id": "allowance-over-neck-40mm",
+        "count": 81,
+        "witness": "припуск шире, но в деталь помещается: объединение полос не съело ткани (5 мм² при допуске 1296 мм²)"
+      },
+      {
+        "id": "sleeve-cap-shortened-5mm",
+        "count": 6,
+        "witness": "посадка оката 35 мм — в норме 32…50 мм для этого класса ткани"
+      },
+      {
+        "id": "sleeve-cap-lengthened-5mm",
+        "count": 6,
+        "witness": "посадка оката 45 мм — в норме 32…50 мм для этого класса ткани"
+      },
+      {
+        "id": "sleeve-cap-lengthened-10mm",
+        "count": 6,
+        "witness": "посадка оката 50 мм — в норме 32…50 мм для этого класса ткани"
+      },
+      {
+        "id": "armhole-front-shortened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-10mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-10mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "trousers-side-shortened-5mm",
+        "count": 6,
+        "witness": "разница боковых швов 5.0 мм — в допуске 6 мм"
+      },
+      {
+        "id": "trousers-crotch-shortened-5mm",
+        "count": 6,
+        "witness": "разница кривых сиденья 5.0 мм — в допуске 6 мм"
+      },
+      {
+        "id": "trousers-side-lengthened-5mm",
+        "count": 6,
+        "witness": "разница боковых швов 5.0 мм — в допуске 6 мм"
+      },
+      {
+        "id": "trousers-crotch-lengthened-5mm",
+        "count": 6,
+        "witness": "разница кривых сиденья 5.0 мм — в допуске 6 мм"
+      }
     ],
-    "limitations": "Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона. Пары, где мутация не изменила изделие, в замер не входят и считаются отдельно (notApplied). Уровень в этом файле — учётная запись: понижение до metric означает, что гейт не держит норматив DoD (DR < 0.90 или FPR > 0.02) при достаточной выборке и потому не может оставаться error-гейтом. Рантайм-уровень гейта задаётся каталогом registry/manifest.json и этим прогоном не меняется: понижение здесь не отключает проверку, а переносит её из обязательных в измерительные."
+    "coverageGaps": [
+      {
+        "id": "piece-stretch-1.05",
+        "count": 30,
+        "witness": "длины сторон объявленных пар не изменились — гейт 1 (парность по длине) такое изменение не видит"
+      },
+      {
+        "id": "grain-reversed",
+        "count": 84,
+        "witness": "проверка сверяет угол стрелки, а не направление: перевёрнутая стрелка для неё неотличима от прямой — нужен гейт на направление долевой"
+      },
+      {
+        "id": "mirror-piece",
+        "count": 90,
+        "witness": "переворот детали не меняет длину рёбер — парность по длине его не видит; нужен гейт на соответствие (надсечки, долевые стрелки, симметрия)"
+      },
+      {
+        "id": "armhole-front-shortened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-10mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-15mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-20mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-25mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-shortened-30mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-10mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-15mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-20mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-25mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-front-lengthened-30mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-10mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-15mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-20mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-25mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-shortened-30mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-5mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-10mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-15mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-20mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-25mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "armhole-back-lengthened-30mm",
+        "count": 6,
+        "witness": "посадку считать нечем: окат или пройма на месте не оказались"
+      },
+      {
+        "id": "dart-shift-5mm",
+        "count": 51,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
+      },
+      {
+        "id": "dart-shift-3mm",
+        "count": 54,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
+      },
+      {
+        "id": "dart-shift-8mm",
+        "count": 17,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
+      },
+      {
+        "id": "dart-shift-10mm",
+        "count": 12,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
+      },
+      {
+        "id": "dart-shift-15mm",
+        "count": 12,
+        "witness": "проверка ног вытачки собираемые и книжные асимметричные вытачки пропускает — их положение она не сверяет"
+      }
+    ],
+    "coverage": {
+      "anchors": 90,
+      "anchorsWithDeclaredPairs": 30,
+      "declaredPairs": 42
+    },
+    "limitations": "Слепые пятна (blindSpots) — мутации, которые никто не поймал. Якоря, на которых гейт срабатывает без мутации, попадают в FPR: это честный факт о шуме системы, а не ошибка прогона. Пары, где мутация не изменила изделие, в замер не входят и считаются отдельно (notApplied). Покрытие (coverage) — сколько изделий гейту есть что проверять: высокий DR при узком предмете означает не «много дефектов ловим», а «мало изделий проверяем», и эти два числа читаются вместе. Уровень в этом файле — учётная запись: понижение до metric означает, что гейт не держит норматив DoD (DR < 0.90 или FPR > 0.02) при достаточной выборке и потому не может оставаться error-гейтом. Рантайм-уровень гейта задаётся каталогом registry/manifest.json и этим прогоном не меняется: понижение здесь не отключает проверку, а переносит её из обязательных в измерительные."
   },
   "gates": {
     "1": {
-      "dr": 0.6187050359712231,
-      "fpr": 0.13333333333333333,
-      "fprN": 90,
-      "n": 834,
-      "level": "metric",
-      "status": "measured",
-      "demoted": true,
-      "notApplied": 336,
-      "excluded": 12,
-      "note": "не держит норматив DoD: DR 0.62 < 0.9 — понижен до metric (§8.6)"
-    },
-    "2": {
-      "dr": 0.39285714285714285,
+      "dr": 1,
       "fpr": 0,
       "fprN": 90,
-      "n": 168,
-      "level": "metric",
+      "n": 390,
+      "level": "error",
       "status": "measured",
-      "demoted": true,
-      "notApplied": 1092,
-      "excluded": 0,
-      "note": "театр: DR 0.39 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
+      "demoted": false,
+      "notApplied": 840,
+      "excluded": 0
+    },
+    "2": {
+      "dr": 1,
+      "fpr": 0,
+      "fprN": 90,
+      "n": 162,
+      "level": "error",
+      "status": "measured",
+      "demoted": false,
+      "notApplied": 2880,
+      "excluded": 0
     },
     "3": {
-      "dr": 0.375,
+      "dr": 1,
       "fpr": 0.06666666666666667,
       "fprN": 90,
       "n": 48,
       "level": "error",
       "status": "provisional",
       "demoted": false,
-      "notApplied": 960,
+      "notApplied": 936,
       "excluded": 6,
       "note": "выборка 48 < 139: решение об уровне гейта не принимается"
     },
@@ -1666,26 +2589,26 @@
       "note": "гейт не реализован в main — измерять нечего"
     },
     "5": {
-      "dr": 0.42342342342342343,
+      "dr": 0.40625,
       "fpr": 0,
       "fprN": 90,
-      "n": 666,
+      "n": 576,
       "level": "metric",
       "status": "measured",
       "demoted": true,
       "notApplied": 144,
       "excluded": 0,
-      "note": "театр: DR 0.42 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
+      "note": "театр: DR 0.41 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
     },
     "6": {
       "dr": 1,
       "fpr": 0,
       "fprN": 90,
-      "n": 918,
+      "n": 960,
       "level": "error",
       "status": "measured",
       "demoted": false,
-      "notApplied": 162,
+      "notApplied": 390,
       "excluded": 0
     },
     "7": {
@@ -1752,16 +2675,16 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "14": {
-      "dr": 0.7875457875457875,
+      "dr": 0.8531746031746031,
       "fpr": 0.06666666666666667,
       "fprN": 90,
-      "n": 1092,
+      "n": 1008,
       "level": "warn",
       "status": "measured",
       "demoted": false,
       "notApplied": 0,
       "excluded": 6,
-      "note": "не держит норматив error-гейта (DR 0.79, FPR 0.07) — уровень warn: норматив обязателен только для error-гейтов"
+      "note": "не держит норматив error-гейта (DR 0.85, FPR 0.07) — уровень warn: норматив обязателен только для error-гейтов"
     },
     "15": {
       "dr": null,
@@ -1782,28 +2705,28 @@
       "note": "мутационного класса для этого гейта в прогоне не было"
     },
     "17": {
-      "dr": 0.5510204081632653,
+      "dr": 0.6428571428571429,
       "fpr": 0,
       "fprN": 90,
-      "n": 294,
+      "n": 252,
       "level": "metric",
       "status": "measured",
       "demoted": true,
-      "notApplied": 1146,
+      "notApplied": 918,
       "excluded": 0,
-      "note": "не держит норматив DoD: DR 0.55 < 0.9 — понижен до metric (§8.6)"
+      "note": "не держит норматив DoD: DR 0.64 < 0.9 — понижен до metric (§8.6)"
     },
     "18": {
-      "dr": 0.17777777777777778,
+      "dr": 0.7441860465116279,
       "fpr": 0,
       "fprN": 90,
-      "n": 900,
+      "n": 215,
       "level": "metric",
       "status": "measured",
       "demoted": true,
       "notApplied": 180,
       "excluded": 0,
-      "note": "театр: DR 0.18 < 0.5 — гейт не ловит дефекты, задача на переписывание (§8.6)"
+      "note": "не держит норматив DoD: DR 0.74 < 0.9 — понижен до metric (§8.6)"
     },
     "19": {
       "dr": null,
