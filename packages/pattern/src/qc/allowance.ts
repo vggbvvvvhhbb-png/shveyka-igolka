@@ -332,6 +332,60 @@ function checkMiterOfConcaveVertices(piece: PatternPiece, allowance: Segment[]):
 /* ── Свойство 2: площадь полосы припуска ──────────────────────────────────── */
 
 /**
+ * Площади полосы припуска: что напечатано, что заявлено и что съедено.
+ *
+ * Считается по тому же припуску, что пойдёт в чертёж: напечатанная полоса —
+ * это `allowance`, заявленная — отложенный путь без объединения, а «съеденное»
+ * — разница между ними.
+ *
+ * `null` — полосу заявленной ширины построить не удалось: мерить нечем.
+ */
+export type AllowanceArea = {
+  /** Площадь напечатанной полосы (припуск минус деталь), мм². */
+  drawn: number;
+  /** Площадь полосы заявленной ширины, мм². */
+  declared: number;
+  /** Съеденная объединением площадь, мм². */
+  eaten: number;
+  /** Допуск на съеденное, мм². */
+  tolerance: number;
+};
+
+/**
+ * Считает площади полосы припуска.
+ *
+ * Общая мера для проверки гейта и для замера: классификатор мутации должен
+ * мерить тем же кодом, что и проверка, иначе «изделие годное» будет сказано
+ * по чужой мерке.
+ */
+export function measureAllowanceArea(
+  piece: PatternPiece,
+  allowance: Segment[]
+): AllowanceArea | null {
+  const distanceFor = allowanceDistanceFor(piece);
+
+  let declaredPath: Segment[];
+  try {
+    declaredPath = offsetPathPerEdge(piece.outline, distanceFor, { union: false });
+  } catch {
+    return null;
+  }
+  if (declaredPath.length === 0) return null;
+
+  const pieceArea = pathArea(piece.outline);
+  const drawn = pathArea(allowance) - pieceArea;
+
+  const grid = declaredPath.map(toGridSegment);
+  const singleCovered = coveredAreaMm(grid, true) - pieceArea;
+  const eaten = drawn - singleCovered;
+  const tolerance = Math.max(
+    ALLOWANCE_AREA_TOLERANCE_MM2,
+    ALLOWANCE_AREA_TOLERANCE_FRACTION * Math.abs(drawn)
+  );
+  return { drawn, declared: singleCovered, eaten, tolerance };
+}
+
+/**
  * Второе свойство: площадь полосы припуска.
  *
  * Полоса на чертеже — это то, что вокруг детали. Она должна занимать ту же
@@ -352,19 +406,11 @@ function checkMiterOfConcaveVertices(piece: PatternPiece, allowance: Segment[]):
  */
 function checkAllowanceStripArea(piece: PatternPiece, allowance: Segment[]): QcIssue[] {
   const issues: QcIssue[] = [];
-  const distanceFor = allowanceDistanceFor(piece);
 
-  let declared: Segment[];
-  try {
-    declared = offsetPathPerEdge(piece.outline, distanceFor, { union: false });
-  } catch {
-    // Полосу заявленной ширины построить не удалось: судить не о чем.
-    return issues;
-  }
-  if (declared.length === 0) return issues;
+  const area = measureAllowanceArea(piece, allowance);
+  if (!area) return issues;
 
-  const pieceArea = pathArea(piece.outline);
-  const drawn = pathArea(allowance) - pieceArea;
+  const drawn = area.drawn;
 
   // Припуск добавляет ткань, а не отнимает её. Если полоса ушла внутрь детали,
   // напечатанная деталь окажется больше, чем вырезанная, — это уже другой
@@ -386,15 +432,8 @@ function checkAllowanceStripArea(piece: PatternPiece, allowance: Segment[]): QcI
   // Съеденное объединением: ткань, покрытая отложенным путём дважды.
   // Объединение (то, что напечатано) считается по правилу «ненулевое», а
   // полоса, покрытая один раз, — по правилу «чётности». Разница между ними и
-  // есть та ткань, которую объединение съело: деталь в полосе сокращается,
-  // и кусок детали, покрытый дважды, в площадь полосы не входит.
-  const grid = declared.map(toGridSegment);
-  const singleCovered = coveredAreaMm(grid, true) - pieceArea;
-  const eaten = drawn - singleCovered;
-  const tolerance = Math.max(
-    ALLOWANCE_AREA_TOLERANCE_MM2,
-    ALLOWANCE_AREA_TOLERANCE_FRACTION * Math.abs(drawn)
-  );
+  const eaten = area.eaten;
+  const tolerance = area.tolerance;
   if (eaten <= tolerance) return issues;
 
   const width = Math.max(piece.seamAllowance.mm, 0);
