@@ -1,25 +1,37 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
-
-const field =
-  "w-full rounded-plate border border-hair-2 bg-paper-hi p-2 text-ink focus:border-green";
+import { useState, type FormEvent, useId } from "react";
+import { NumberField, SelectField, Check, inputCls, btnCls } from "@/components/ui";
 
 /** Форма «Я сшила»: название, затраты, цена в магазине, ткань. */
 export function JournalForm({ fabrics }: { fabrics: { slug: string; name: string }[] }) {
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [name, setName] = useState("");
+  const [cost, setCost] = useState<number | null>(null);
+  const [marketPrice, setMarketPrice] = useState<number | null>(null);
+  const [fabricSlug, setFabricSlug] = useState("");
+  const [gift, setGift] = useState(false);
+  const nameId = useId();
+  const costId = useId();
+  const marketPriceId = useId();
+  const fabricSlugId = useId();
+  const giftId = useId();
 
   async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const form = e.currentTarget;
-    const data = new FormData(form);
-    const number = (key: string): number | null => {
-      const raw = String(data.get(key) ?? "").trim();
-      return raw === "" ? null : Number(raw);
-    };
+    if (busy) return;
+
+    if (!name.trim()) {
+      setError("Укажите название вещи");
+      return;
+    }
+    if (cost === null || cost <= 0) {
+      setError("Укажите затраты");
+      return;
+    }
 
     setBusy(true);
     setError(null);
@@ -28,18 +40,22 @@ export function JournalForm({ fabrics }: { fabrics: { slug: string; name: string
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: String(data.get("name") ?? ""),
-          cost: number("cost"),
-          marketPrice: number("marketPrice"),
-          fabricSlug: String(data.get("fabricSlug") ?? "") || null,
-          gift: data.get("gift") === "1",
+          name: name.trim(),
+          cost,
+          marketPrice: marketPrice && marketPrice > 0 ? marketPrice : null,
+          fabricSlug: fabricSlug || null,
+          gift,
         }),
       });
       if (!res.ok) {
         const body = (await res.json().catch(() => null)) as { error?: string } | null;
         throw new Error(body?.error ?? "Не удалось сохранить");
       }
-      form.reset();
+      setName("");
+      setCost(null);
+      setMarketPrice(null);
+      setFabricSlug("");
+      setGift(false);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Не удалось сохранить");
@@ -51,60 +67,60 @@ export function JournalForm({ fabrics }: { fabrics: { slug: string; name: string
   return (
     <form onSubmit={submit} className="space-y-3 rounded-plate border border-hair bg-paper p-4">
       <h2 className="text-xl font-semibold text-ink">Я сшила</h2>
-      <label className="block space-y-1 text-ink-2">
-        Что именно
-        <input name="name" required maxLength={80} placeholder="Платье из льна" className={field} />
+      <label htmlFor={nameId} className="block space-y-1 text-ink-2">
+        <span className="text-sm font-medium text-ink-2 block">Что именно</span>
+        <input
+          id={nameId}
+          name="name"
+          required
+          maxLength={80}
+          placeholder="Платье из льна"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          className={inputCls}
+        />
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block space-y-1 text-ink-2">
-          Затраты, ₽
-          <input
-            name="cost"
-            required
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-            className={field}
-          />
-        </label>
-        <label className="block space-y-1 text-ink-2">
-          Сколько стоит такое в магазине, ₽
-          <input
-            name="marketPrice"
-            type="number"
-            min={0}
-            step={1}
-            inputMode="numeric"
-            className={field}
-          />
-        </label>
+        <NumberField
+          id={costId}
+          label="Затраты"
+          value={cost ?? 0}
+          onChange={setCost}
+          suffix="₽"
+          hint="Обязательное поле"
+          min={1}
+        />
+        <NumberField
+          id={marketPriceId}
+          label="Сколько стоит такое в магазине"
+          value={marketPrice ?? 0}
+          onChange={setMarketPrice}
+          suffix="₽"
+          min={1}
+        />
       </div>
-      <label className="block space-y-1 text-ink-2">
-        Ткань
-        <select name="fabricSlug" defaultValue="" className={field}>
-          <option value="">Не указана</option>
-          {fabrics.map((fabric) => (
-            <option key={fabric.slug} value={fabric.slug}>
-              {fabric.name}
-            </option>
-          ))}
-        </select>
-      </label>
-      <label className="flex items-center gap-2 text-ink-2">
-        <input type="checkbox" name="gift" value="1" />
-        Это подарок — в экономию не считать
-      </label>
+      <SelectField
+        id={fabricSlugId}
+        label="Ткань"
+        value={fabricSlug}
+        onChange={setFabricSlug}
+        options={[
+          { value: "", label: "Не указана" },
+          ...fabrics.map((f) => ({ value: f.slug, label: f.name })),
+        ]}
+      />
+      <Check
+        id={giftId}
+        label="Это подарок — в экономию не считать"
+        checked={gift}
+        onChange={setGift}
+      />
       {error && (
         <p role="alert" className="text-sm text-thread">
           {error}
         </p>
       )}
-      <button
-        type="submit"
-        disabled={busy}
-        className="rounded-plate bg-thread px-5 py-2 text-paper-hi disabled:opacity-40 hover:bg-thread-2"
-      >
+      <button type="submit" disabled={busy} className={btnCls}>
         {busy ? "Сохраняю…" : "Записать"}
       </button>
     </form>

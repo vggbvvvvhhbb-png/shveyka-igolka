@@ -1,6 +1,7 @@
 "use client";
 
-import Link from "next/link";
+import React from "react";
+import { useRouter } from "next/navigation";
 import { splitHighlightedText } from "@shveyka/core";
 import type { Fabric } from "@shveyka/db";
 import { classifyWeave, renderWeaveTile, type WeaveKind } from "@shveyka/core";
@@ -168,6 +169,7 @@ function HighlightedText({ text, query }: { text: string; query?: string }) {
 }
 
 export function FabricCard({ fabric, query }: { fabric: Fabric; query?: string }) {
+  const router = useRouter();
   const weave = classifyWeave({
     name: fabric.name,
     composition: fabric.composition,
@@ -175,8 +177,26 @@ export function FabricCard({ fabric, query }: { fabric: Fabric; query?: string }
   const density = densityLevels[fabric.weight_class] ?? 2;
   const difficulty = difficultyLevels[fabric.difficulty_to_work_with] ?? 2;
 
+  function navigate() {
+    router.push(`/fabrics/${fabric.id}`);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      navigate();
+    }
+  }
+
   return (
-    <Link href={`/fabrics/${fabric.id}`} className="card-plate overflow-hidden p-0">
+    <article
+      className="card-plate overflow-hidden p-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+      tabIndex={0}
+      role="button"
+      onClick={navigate}
+      onKeyDown={onKeyDown}
+      aria-label={`Открыть ткань «${fabric.name}»`}
+    >
       {/* Образец ткани */}
       <div
         className="relative h-32 border-b border-hair"
@@ -203,6 +223,6 @@ export function FabricCard({ fabric, query }: { fabric: Fabric; query?: string }
           <Needles level={difficulty} />
         </div>
       </div>
-    </Link>
+    </article>
   );
 }

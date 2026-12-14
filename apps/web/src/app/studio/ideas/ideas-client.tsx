@@ -7,7 +7,7 @@ import {
   type BrainstormTraceEvent,
   type DesignSpec,
 } from "@shveyka/core";
-import { btnCls, Card } from "@/components/ui";
+import { btnCls, Card, inputCls } from "@/components/ui";
 import { readTraceStream } from "@/lib/traceStream";
 
 /**
@@ -134,14 +134,18 @@ export function IdeasClient() {
           <label className="block space-y-1">
             <span className="text-sm font-medium text-ink-2">Желание</span>
             <input
-              className="w-full rounded border border-ink-3/40 bg-white px-3 py-2 text-sm text-ink"
+              className={inputCls}
               value={wish}
               onChange={(event) => setWish(event.target.value)}
               placeholder="например: лёгкая юбка в пол на лето"
               maxLength={400}
             />
           </label>
-          <button className={btnCls} type="submit" disabled={busy}>
+          <button
+            className={`${btnCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+            type="submit"
+            disabled={busy}
+          >
             {busy ? "Подбираю…" : "Подобрать"}
           </button>
         </form>
@@ -179,7 +183,7 @@ export function IdeasClient() {
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  className="text-sm underline"
+                  className="text-sm underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                   disabled={drawing === idea.id}
                   onClick={() => drawSketch(idea)}
                 >
@@ -188,7 +192,7 @@ export function IdeasClient() {
                 {images[idea.id] && (
                   <button
                     type="button"
-                    className="text-sm underline text-ink-3"
+                    className="text-sm underline text-ink-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                     onClick={() =>
                       setImages((current) => {
                         const next = { ...current };

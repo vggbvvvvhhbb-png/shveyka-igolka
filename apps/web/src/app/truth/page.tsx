@@ -116,6 +116,10 @@ export default function TruthPage() {
       latin="Veritas · Витрина правды"
       subtitle="Живые числа из реестров проекта: как наши проверки ловят поломки, какие формы поставщика чем проверены и где визуальный контроль. Там, где замера не было, стоит «не измерено»."
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XVI</p>
+      </div>
+
       <div className="space-y-8">
         {/* ---------- Что это за страница ---------- */}
         <Card title="Что здесь показано">

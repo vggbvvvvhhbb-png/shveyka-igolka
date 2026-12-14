@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useId } from "react";
 
 type Rating = "up" | "down";
 
@@ -23,6 +23,8 @@ export function FeedbackButtons({
   const [commentSent, setCommentSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const commentId = useId();
+  const hintId = `${commentId}-hint`;
 
   async function submit(nextRating: Rating, nextComment: string | null): Promise<boolean> {
     setBusy(true);
@@ -70,7 +72,7 @@ export function FeedbackButtons({
       onClick={() => void rate(value)}
       disabled={busy}
       aria-pressed={rating === value}
-      className={`rounded-full border px-3 py-1 text-sm disabled:opacity-40 ${
+      className={`rounded-full border px-3 py-1 text-sm disabled:opacity-40 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hair-2 ${
         rating === value
           ? "border-green bg-thread text-paper-hi"
           : "border-hair-2 text-ink-2 hover:border-green"
@@ -90,18 +92,26 @@ export function FeedbackButtons({
 
       {rating === "down" && !commentSent && (
         <div className="space-y-2">
+          <label htmlFor={commentId} className="sr-only">
+            Комментарий к отрицательной оценке
+          </label>
           <textarea
+            id={commentId}
             value={comment}
             onChange={(e) => setComment(e.target.value.slice(0, COMMENT_MAX))}
             rows={2}
             placeholder="Что не так? Необязательно"
-            className="w-full rounded-plate border border-hair-2 bg-paper-hi p-2 text-sm text-ink focus:border-green"
+            className="w-full rounded-plate border border-hair-2 bg-paper-hi p-2 text-sm text-ink focus:border-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/20"
+            aria-describedby={hintId}
           />
+          <span id={hintId} className="text-xs text-ink-3">
+            {comment.length} / {COMMENT_MAX} символов
+          </span>
           <button
             type="button"
             onClick={() => void sendComment()}
             disabled={busy || comment.trim().length === 0}
-            className="rounded-plate bg-thread px-4 py-1 text-sm text-paper-hi disabled:opacity-40 hover:bg-thread-2"
+            className="rounded-plate bg-thread px-4 py-1 text-sm text-paper-hi disabled:opacity-40 hover:bg-thread-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
           >
             Отправить комментарий
           </button>

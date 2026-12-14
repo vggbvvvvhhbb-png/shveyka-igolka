@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from "react";
 import { MeasurementsSchema } from "@shveyka/core";
+import { NumberField, btnCls } from "@/components/ui";
 
 type Measurements = {
   bust?: number;
@@ -91,24 +92,17 @@ export function MeasurementsForm({ initial }: { initial: Measurements }) {
     <form onSubmit={onSubmit} className="space-y-5">
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         {fields.map((field) => (
-          <div key={field.key} className="space-y-1">
-            <label htmlFor={`measure-${field.key}`} className="block text-sm text-ink-2">
-              {field.label}
-            </label>
-            <input
-              id={`measure-${field.key}`}
-              name={field.key}
-              type="number"
-              inputMode="numeric"
-              step={1}
-              min={30}
-              max={250}
-              placeholder={field.hint}
-              value={values[field.key] ?? ""}
-              onChange={(e) => onChange(field.key, e.currentTarget.value)}
-              className="w-full rounded-plate border border-hair-2 bg-paper-hi px-4 py-2 text-base text-ink placeholder:text-ink-3 focus:ring-2 focus:ring-hair-2"
-            />
-          </div>
+          <NumberField
+            key={field.key}
+            id={`measure-${field.key}`}
+            label={field.label}
+            value={parseValue(values[field.key] ?? "") ?? 0}
+            onChange={(v) => onChange(field.key, v.toString())}
+            hint={field.hint}
+            min={30}
+            max={250}
+            step={1}
+          />
         ))}
       </div>
 
@@ -126,11 +120,7 @@ export function MeasurementsForm({ initial }: { initial: Measurements }) {
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={saving}
-        className="rounded-plate bg-thread px-5 py-2 text-paper-hi disabled:opacity-40 hover:bg-thread-2"
-      >
+      <button type="submit" disabled={saving} className={btnCls}>
         {saving ? "Сохраняю…" : "Сохранить мерки"}
       </button>
     </form>

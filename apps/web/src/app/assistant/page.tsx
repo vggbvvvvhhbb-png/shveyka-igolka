@@ -4,6 +4,7 @@ import { getDbSingleton, queries } from "@shveyka/db";
 import { ChatWidget, type Message } from "@/components/ChatWidget";
 import { TelegramBotButton } from "@/components/TelegramBotButton";
 import { TelegramChannelButton } from "@/components/TelegramChannelButton";
+import { PageShell } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -57,24 +58,40 @@ export default async function AssistantPage({
   }
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <PageShell
+      title="Помощник Швейка"
+      subtitle="Отвечает по каталогу Швейки: ткани, швы, проекты и настройки машины."
+      latin="Consiliarius — Acus et Filum"
+    >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. VI</p>
+        <h1 className="text-4xl font-extrabold text-green md:text-5xl">Помощник Швейка</h1>
+        <p className="plate-latin">Consiliarius — Acus et Filum</p>
+        <p className="max-w-2xl text-lg leading-relaxed text-ink-2">
+          Отвечает по каталогу Швейки: ткани, швы, проекты и настройки машины.
+        </p>
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-2">
-        <div className="space-y-1">
-          <h1 className="text-3xl font-bold text-ink">Помощник Швейка</h1>
-          <p className="text-ink-2">
-            Отвечает по каталогу Швейки: ткани, швы, проекты и настройки машины.
-          </p>
-        </div>
         <div className="flex gap-4 text-sm text-ink-2">
           {conversationId && (
-            <Link href="/assistant" className="underline underline-offset-2 hover:text-ink">
+            <Link
+              href="/assistant"
+              className="underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+            >
               Новый диалог
             </Link>
           )}
-          <Link href="/assistant/history" className="underline underline-offset-2 hover:text-ink">
+          <Link
+            href="/assistant/history"
+            className="underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+          >
             История диалогов
           </Link>
-          <Link href="/rules" className="underline underline-offset-2 hover:text-ink">
+          <Link
+            href="/rules"
+            className="underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+          >
             Правила и лимиты
           </Link>
         </div>
@@ -98,6 +115,6 @@ export default async function AssistantPage({
           <TelegramChannelButton label="Открыть канал" variant="quiet" />
         </div>
       </div>
-    </div>
+    </PageShell>
   );
 }

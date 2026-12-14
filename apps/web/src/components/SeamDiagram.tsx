@@ -38,6 +38,8 @@ export function SeamDiagram({
     <figure className="seam-figure w-full max-w-md">
       <div
         className="rounded-plate border border-hair bg-paper-hi p-4 text-ink-2"
+        role="img"
+        aria-label={`Схема шва «${name}»`}
         dangerouslySetInnerHTML={{ __html: svg }}
       />
       <figcaption className="mt-2 font-latin text-sm italic text-ink-3">

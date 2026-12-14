@@ -8,8 +8,8 @@
 /** Сколько записей показываем на одной странице. */
 export const PAGE_SIZE = 12;
 
-/** Сортировки, которые понимает каталог тканей. */
-export type CatalogSort = "name" | "weight" | "difficulty";
+/** Все возможные варианты сортировки для всех каталогов. */
+export type CatalogSort = "name" | "weight" | "difficulty" | "type" | "category" | "time";
 
 /** Параметры каталога, которые переносятся из одной ссылки в другую. */
 export type CatalogQuery = Record<string, string | undefined>;
@@ -30,8 +30,9 @@ export function parsePage(raw: string | undefined): number {
  * Сортировка из адресной строки. Неизвестное значение — сортировка по названию.
  */
 export function parseSort(raw: string | undefined): CatalogSort | undefined {
-  if (raw === "name" || raw === "weight" || raw === "difficulty") {
-    return raw;
+  const validSorts: CatalogSort[] = ["name", "weight", "difficulty", "type", "category", "time"];
+  if (validSorts.includes(raw as CatalogSort)) {
+    return raw as CatalogSort;
   }
   return undefined;
 }

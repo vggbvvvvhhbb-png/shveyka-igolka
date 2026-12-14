@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { DeleteButton } from "@/components/DeleteButton";
+import { PageShell } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -16,12 +17,22 @@ export default async function HistoryPage() {
   const conversations = await queries.listConversations(getDbSingleton());
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <PageShell
+      title="История диалогов"
+      subtitle="Прошлые разговоры с помощником: открыть, продолжить или удалить"
+      latin="Historia · Dialogorum"
+    >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. VI.1</p>
+        <h1 className="text-3xl font-bold text-ink">История диалогов</h1>
+        <p className="plate-latin">Historia · Dialogorum</p>
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-3xl font-bold text-ink">История диалогов</h1>
         <Link
           href="/assistant"
-          className="rounded-plate bg-thread px-4 py-2 text-base text-paper-hi hover:bg-thread-2"
+          className="rounded-plate bg-thread px-4 py-2 text-base text-paper-hi hover:bg-thread-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
         >
           Новый диалог
         </Link>
@@ -51,6 +62,6 @@ export default async function HistoryPage() {
           ))}
         </ul>
       )}
-    </div>
+    </PageShell>
   );
 }

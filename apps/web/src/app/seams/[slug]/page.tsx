@@ -6,6 +6,7 @@ import { AskShveykaButton } from "@/components/AskShveykaButton";
 import { RelatedLinks } from "@/components/RelatedLinks";
 import { JsonLd } from "@/components/JsonLd";
 import { SeamDiagram } from "@/components/SeamDiagram";
+import { SectionLabel, PageShell } from "@/components/ui";
 import { loadCatalog } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/site";
 import type { SeamStep } from "@shveyka/core";
@@ -66,7 +67,11 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
   };
 
   return (
-    <div className="space-y-8 max-w-3xl mx-auto">
+    <PageShell
+      title={seam.name}
+      subtitle={seam.when_to_use}
+      latin="Stitches · Instructio per gradus"
+    >
       {/* Разметка для поисковиков: шов — это пошаговая инструкция. */}
       <JsonLd
         data={howToJsonLd({
@@ -90,9 +95,11 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
         <span className="text-ink">{seam.name}</span>
       </nav>
 
-      {/* Title */}
-      <div className="space-y-3">
-        <h1 className="text-3xl font-bold text-ink">{seam.name}</h1>
+      {/* Title with plate-label */}
+      <div className="space-y-3 border-b border-hair pb-5">
+        <p className="plate-label">Табл. IV</p>
+        <h1 className="text-4xl font-extrabold text-green md:text-5xl">{seam.name}</h1>
+        <p className="plate-latin">Stitches — {seam.type}</p>
 
         <div className="flex flex-wrap gap-2">
           <span className="inline-flex items-center rounded-full bg-wash px-3 py-1 text-sm text-ink-2">
@@ -124,13 +131,13 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
 
       {/* When to use */}
       <section>
-        <h2 className="text-xl font-semibold text-ink mb-2">Когда использовать</h2>
-        <p className="text-ink-2 leading-relaxed">{seam.when_to_use}</p>
+        <SectionLabel>Когда использовать</SectionLabel>
+        <p className="text-ink-2 leading-relaxed mt-3">{seam.when_to_use}</p>
       </section>
 
       {/* Machine settings */}
       <section className="rounded-plate border border-hair bg-paper p-6 space-y-3">
-        <h2 className="text-xl font-semibold text-ink">Настройки машины Brother LS-200s</h2>
+        <SectionLabel>Настройки машины Brother LS-200s</SectionLabel>
         <dl className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-base">
           {settings.needle_type && (
             <>
@@ -170,8 +177,8 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
 
       {/* Steps */}
       <section>
-        <h2 className="text-xl font-semibold text-ink mb-3">Пошаговая инструкция</h2>
-        <ol className="space-y-4">
+        <SectionLabel>Пошаговая инструкция</SectionLabel>
+        <ol className="space-y-4 mt-3">
           {steps.map((step) => (
             <li
               key={step.order}
@@ -189,8 +196,8 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
       {/* Common mistakes */}
       {mistakes.length > 0 && (
         <section>
-          <h2 className="text-xl font-semibold text-ink mb-3">Частые ошибки</h2>
-          <ul className="list-disc pl-5 space-y-2 text-ink-2 leading-relaxed">
+          <SectionLabel>Частые ошибки</SectionLabel>
+          <ul className="list-disc pl-5 space-y-2 text-ink-2 leading-relaxed mt-3">
             {mistakes.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -201,8 +208,8 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
       {/* Variants */}
       {variants.length > 0 && (
         <section>
-          <h2 className="text-xl font-semibold text-ink mb-3">Варианты</h2>
-          <ul className="space-y-3">
+          <SectionLabel>Варианты</SectionLabel>
+          <ul className="space-y-3 mt-3">
             {variants.map((v) => (
               <li key={v.id} className="rounded-plate border border-hair bg-paper-hi p-4">
                 <p className="font-semibold text-ink">{v.name}</p>
@@ -219,10 +226,13 @@ export default async function SeamDetailPage({ params }: { params: Promise<{ slu
 
       {/* Back link */}
       <div className="pt-4">
-        <Link href="/seams" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink">
+        <Link
+          href="/seams"
+          className="inline-flex items-center gap-1 text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+        >
           ← Назад к каталогу
         </Link>
       </div>
-    </div>
+    </PageShell>
   );
 }

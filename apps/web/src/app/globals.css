@@ -310,7 +310,8 @@
     transition:
       border-color var(--t-ui) var(--ease-ink),
       transform var(--t-ui) var(--ease-ink),
-      background-color var(--t-ui) var(--ease-ink);
+      background-color var(--t-ui) var(--ease-ink),
+      box-shadow var(--t-ui) var(--ease-ink);
   }
 
   .card-plate:hover,
@@ -318,6 +319,42 @@
     border-color: var(--hair-2);
     background: var(--paper);
     transform: translateY(-2px);
+    box-shadow: 0 8px 24px -12px color-mix(in srgb, var(--ink) 30%, transparent);
+  }
+
+  /* Кнопки: единое поведение фокуса и нажатия. */
+  button:focus-visible,
+  a:focus-visible,
+  [role="button"]:focus-visible,
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    outline: 2px dashed var(--thread-2);
+    outline-offset: 3px;
+  }
+
+  /* Кнопки с фоном: при нажатии слегка уменьшаются. */
+  button.bg-thread:active,
+  button.bg-green:active,
+  button.bg-gold:active,
+  a.bg-thread:active,
+  a.bg-green:active {
+    transform: scale(0.98);
+    transition: transform 60ms var(--ease-ink);
+  }
+
+  /* Поля ввода: при фокусе подсвечиваем рамку и добавляем легкое свечение. */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible {
+    border-color: var(--green);
+    box-shadow: 0 0 0 3px var(--green-wash);
+  }
+
+  /* Плавное появление модалок и выпадаек. */
+  [data-reach-dialog] > div,
+  [data-dropdown] > div {
+    animation: rise var(--t-ui) var(--ease-ink);
   }
 
   /* Цитата с золотой вертикальной линейкой. */
@@ -1170,7 +1207,7 @@
   appearance: none;
   display: block;
   width: 100%;
-  height: 26px;
+  height: 44px; /* больше область касания для мобильных */
   background: transparent;
   cursor: ew-resize;
 }
@@ -1183,12 +1220,23 @@
 .weave-ruler-input::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 24px;
-  margin-top: -11px;
+  width: 22px;
+  height: 28px;
+  margin-top: -13px;
   border: 1px solid var(--hair-2);
   border-radius: 4px;
   background: linear-gradient(180deg, var(--gold-wash) 0%, var(--gold) 55%);
+  transition: transform var(--t-micro) var(--ease-ink), box-shadow var(--t-micro) var(--ease-ink);
+}
+
+.weave-ruler-input::-webkit-slider-thumb:hover {
+  transform: scale(1.15);
+  box-shadow: 0 2px 8px -2px color-mix(in srgb, var(--ink) 30%, transparent);
+}
+
+.weave-ruler-input:focus-visible::-webkit-slider-thumb {
+  outline: 2px dashed var(--thread-2);
+  outline-offset: 3px;
 }
 
 .weave-ruler-input::-moz-range-track {
@@ -1197,11 +1245,21 @@
 }
 
 .weave-ruler-input::-moz-range-thumb {
-  width: 18px;
-  height: 24px;
+  width: 22px;
+  height: 28px;
   border: 1px solid var(--hair-2);
   border-radius: 4px;
   background: linear-gradient(180deg, var(--gold-wash) 0%, var(--gold) 55%);
+  transition: transform var(--t-micro) var(--ease-ink);
+}
+
+.weave-ruler-input::-moz-range-thumb:hover {
+  transform: scale(1.15);
+}
+
+.weave-ruler-input:focus-visible::-moz-range-thumb {
+  outline: 2px dashed var(--thread-2);
+  outline-offset: 3px;
 }
 
 /* Деления линейки: подписи совпадают с ходом ползунка. */

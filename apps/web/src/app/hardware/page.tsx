@@ -81,7 +81,12 @@ export default function HardwarePage() {
     <PageShell
       title="Сколько нужно фурнитуры"
       subtitle="Список покупок, чтобы не бегать в магазин дважды"
+      latin="Apparatus · Quid opus sit"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XI</p>
+      </div>
+
       <Card title="Что шьём">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
@@ -97,7 +102,7 @@ export default function HardwarePage() {
             onChange={setClosure}
             options={closureOptions}
           />
-          <Field label="Цвет ткани" hint="Подскажем нитки в тон">
+          <Field label="Цвет ткани" hint="Подскажем нитки в тон" id="hardware-color">
             <input
               className={inputCls}
               value={color}
@@ -145,7 +150,10 @@ export default function HardwarePage() {
 
       <Card title="Текст для магазина">
         <pre className="whitespace-pre-wrap rounded-plate bg-wash p-4 text-sm">{text}</pre>
-        <button className={btnCls} onClick={copy}>
+        <button
+          className={`${btnCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+          onClick={copy}
+        >
           {copied ? "Скопировано ✓" : "Скопировать список"}
         </button>
       </Card>

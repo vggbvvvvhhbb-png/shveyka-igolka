@@ -248,7 +248,7 @@ describe("ChatWidget", () => {
     vi.mocked(fetch).mockResolvedValue(assistantResponse());
 
     render(<ChatWidget />);
-    fireEvent.click(screen.getByRole("button", { name: "Поиск" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Поиск" }));
     typeQuestion("как шить трикотаж");
     fireEvent.click(screen.getByRole("button", { name: "Отправить" }));
 
@@ -272,7 +272,7 @@ describe("ChatWidget", () => {
     vi.mocked(fetch).mockResolvedValue(assistantResponse());
 
     render(<ChatWidget />);
-    fireEvent.click(screen.getByRole("button", { name: "Поиск" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Поиск" }));
     typeQuestion("как шить трикотаж");
     fireEvent.click(screen.getByRole("button", { name: "Отправить" }));
 
@@ -289,7 +289,7 @@ describe("ChatWidget", () => {
     vi.mocked(fetch).mockResolvedValue(errorResponse(500, "Провайдер не отвечает"));
 
     render(<ChatWidget />);
-    fireEvent.click(screen.getByRole("button", { name: "Рассуждение" }));
+    fireEvent.click(screen.getByRole("radio", { name: "Рассуждение" }));
     typeQuestion("какая игла");
     fireEvent.click(screen.getByRole("button", { name: "Отправить" }));
 

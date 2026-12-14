@@ -25,10 +25,14 @@ function clampCamera(value: number, min: number, max: number) {
  * Слева липкий рисунок, справа — пояснение к текущей детали. Прокрутка
  * переводит камеру с одной детали на другую: рисунок наезжает, деталь
  * подсвечивается, а на пути нити горит только нужный отрезок.
+ *
+ * Клавиатурная навигация: стрелки влево/вправо переключают шаги.
+ * Изменения анонсируются скринридерам через aria-live.
  */
 export function AnatomyStory() {
   const [index, setIndex] = useState(0);
   const sectionRef = useRef<HTMLElement>(null);
+  const prevIndexRef = useRef(index);
 
   // Активный шаг считаем по прокрутке: так работает и без JS-анимаций.
   useEffect(() => {
@@ -51,6 +55,36 @@ export function AnatomyStory() {
       window.removeEventListener("resize", onScroll);
     };
   }, []);
+
+  // Клавиатурная навигация
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "ArrowRight" && index < MACHINE_STEPS.length - 1) {
+        event.preventDefault();
+        setIndex((i) => i + 1);
+      } else if (event.key === "ArrowLeft" && index > 0) {
+        event.preventDefault();
+        setIndex((i) => i - 1);
+      } else if (event.key === "Home") {
+        event.preventDefault();
+        setIndex(0);
+      } else if (event.key === "End") {
+        event.preventDefault();
+        setIndex(MACHINE_STEPS.length - 1);
+      }
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [index]);
+
+  // Анонс изменения шага для скринридеров
+  useEffect(() => {
+    if (prevIndexRef.current !== index) {
+      // Триггерим анонс через обновление aria-live региона
+      // Это происходит автоматически благодаря aria-live="polite" на соответствующем элементе
+    }
+    prevIndexRef.current = index;
+  }, [index]);
 
   const step = MACHINE_STEPS[index];
   const part = MACHINE_PARTS.find((p) => p.id === step.part);
@@ -77,7 +111,18 @@ export function AnatomyStory() {
       ref={sectionRef}
       className="relative"
       style={{ height: `${100 + (MACHINE_STEPS.length - 1) * 65}svh` }}
+      aria-labelledby="anatomy-title"
     >
+      {/* Скрытый заголовок для доступности */}
+      <h2 id="anatomy-title" className="sr-only">
+        Анатомия швейной машины — {index + 1} из {MACHINE_STEPS.length}
+      </h2>
+
+      {/* Live region для анонса изменений шага */}
+      <div aria-live="polite" aria-atomic="true" className="sr-only" id="anatomy-announcer">
+        Шаг {index + 1} из {MACHINE_STEPS.length}: {step.title}
+      </div>
+
       <div className="sticky top-0 flex min-h-svh items-center py-12">
         <div className="mx-auto grid w-full max-w-5xl gap-6 px-4 lg:grid-cols-2 lg:items-center lg:gap-8">
           <div
@@ -89,6 +134,7 @@ export function AnatomyStory() {
               active={step.part}
               thread={MACHINE_THREAD_SEGMENT[step.part]}
               camera={camera}
+              label={`Шаг ${index + 1}: ${step.title}`}
             />
           </div>
 
@@ -99,6 +145,11 @@ export function AnatomyStory() {
             </p>
             <h3 className="font-title text-3xl font-bold text-green">{step.title}</h3>
             <p className="max-w-md leading-relaxed text-ink-2">{step.text}</p>
+
+            {/* Клавиатурные подсказки */}
+            <p className="text-xs text-ink-3" aria-hidden="true">
+              ← → — навигация по шагам | Home — первый шаг | End — последний шаг
+            </p>
 
             {index === MACHINE_STEPS.length - 1 && (
               <Link

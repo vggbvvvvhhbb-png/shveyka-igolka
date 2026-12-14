@@ -189,7 +189,8 @@ export function WeaveFigure({ name, composition }: { name: string; composition: 
         <svg
           className="weave-callouts"
           viewBox={`0 0 ${PLATE.width} ${PLATE.height}`}
-          aria-hidden="true"
+          role="img"
+          aria-label={`Иллюстрация плетения: ${callouts.map((c) => c.label).join(", ")}`}
         >
           {callouts.map((callout, index) => {
             const row = LABEL_ROWS[index] ?? LABEL_ROWS[LABEL_ROWS.length - 1];
@@ -227,8 +228,12 @@ export function WeaveFigure({ name, composition }: { name: string; composition: 
 
       {/* Линейка-масштаб: ползунок увеличивает полотно от 1× до 3×. */}
       <div className="weave-ruler">
+        <label htmlFor="weave-zoom" className="sr-only">
+          Масштаб иллюстрации плетения
+        </label>
         <div className="weave-ruler-track">
           <input
+            id="weave-zoom"
             type="range"
             className="weave-ruler-input"
             min={ZOOM_MIN}
@@ -236,8 +241,11 @@ export function WeaveFigure({ name, composition }: { name: string; composition: 
             step={0.1}
             value={zoom}
             onChange={(event) => setZoom(Number(event.target.value))}
+            onTouchStart={() => {}}
             aria-label="Масштаб иллюстрации плетения"
             aria-valuetext={`Увеличение в ${zoom.toFixed(1)} раза`}
+            aria-valuemin={ZOOM_MIN}
+            aria-valuemax={ZOOM_MAX}
           />
           <div className="weave-ruler-scale" aria-hidden="true">
             {RULER_TICKS.map((tick) => (
@@ -253,14 +261,16 @@ export function WeaveFigure({ name, composition }: { name: string; composition: 
             ))}
           </div>
         </div>
-        <p className="weave-ruler-value">×{zoom.toFixed(1)}</p>
+        <p className="weave-ruler-value" aria-hidden="true">
+          ×{zoom.toFixed(1)}
+        </p>
       </div>
 
       <figcaption className="mt-2 font-latin text-sm italic text-ink-3">
         Табл. Плетение: {weaveLabels[kind]}
       </figcaption>
 
-      <ul className="weave-legend">
+      <ul className="weave-legend" role="list" aria-label="Легенда выносок плетения">
         {callouts.map((callout, index) => (
           <li key={callout.id}>
             <button
@@ -269,7 +279,19 @@ export function WeaveFigure({ name, composition }: { name: string; composition: 
               onMouseLeave={() => setActive(null)}
               onFocus={() => setActive(callout.id)}
               onBlur={() => setActive(null)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" || e.key === " ") {
+                  e.preventDefault();
+                  setActive(callout.id);
+                }
+              }}
+              onTouchStart={(e) => {
+                e.preventDefault();
+                setActive(callout.id);
+              }}
               className="weave-legend-item"
+              aria-pressed={active === callout.id}
+              aria-label={callout.label}
             >
               <span className="weave-legend-number">{index + 1}</span>
               <span className="weave-legend-label">{callout.label}</span>

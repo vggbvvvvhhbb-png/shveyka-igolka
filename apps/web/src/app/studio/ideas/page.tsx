@@ -21,6 +21,9 @@ export default function StudioIdeasPage() {
       subtitle="Опишите желание — покажем варианты изделий"
       latin="Officina · Idea"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XVII.3</p>
+      </div>
       <IdeasClient />
     </PageShell>
   );

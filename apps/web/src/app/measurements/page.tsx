@@ -1,5 +1,6 @@
 import { MeasurementsForm } from "@/components/MeasurementsForm";
 import { getDbSingleton, queries } from "@shveyka/db";
+import { PageShell } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -20,16 +21,18 @@ export default async function MeasurementsPage() {
   };
 
   return (
-    <div className="space-y-6 max-w-2xl">
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold text-ink">Мерки</h1>
-        <p className="text-ink-2">
-          Швейка учитывает мерки, когда подбирает проект и считает расход ткани. Мерки остаются на
-          этом устройстве и никуда не отправляются, пока вы сами не спросите про них в чате.
-        </p>
+    <PageShell
+      title="Мерки"
+      subtitle="Швейка учитывает мерки, когда подбирает проект и считает расход ткани. Мерки остаются на этом устройстве и никуда не отправляются, пока вы сами не спросите про них в чате."
+      latin="Mensurae — fundamentum vestimenti"
+    >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. VII</p>
+        <h1 className="text-4xl font-extrabold text-green md:text-5xl">Мерки</h1>
+        <p className="plate-latin">Mensurae — fundamentum vestimenti</p>
       </div>
 
       <MeasurementsForm initial={initial} />
-    </div>
+    </PageShell>
   );
 }

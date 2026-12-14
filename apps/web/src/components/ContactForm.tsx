@@ -104,15 +104,17 @@ export function ContactForm({
     <div className="space-y-6">
       <fieldset className="space-y-3">
         <legend className="text-sm font-medium text-ink-2">О чём обращение?</legend>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Тема обращения">
           {CONTACT_TOPICS.map((value) => (
             <button
               key={value}
               type="button"
               onClick={() => setTopic(value)}
-              aria-pressed={topic === value}
+              role="radio"
+              aria-checked={topic === value}
               className={[
                 "rounded-plate border px-4 py-2 text-sm transition-colors",
+                "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
                 topic === value
                   ? "border-thread bg-thread text-paper-hi"
                   : "border-hair-2 bg-paper text-ink-2 hover:bg-wash",

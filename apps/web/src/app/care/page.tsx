@@ -21,6 +21,7 @@ import {
   inputCls,
   PageShell,
   SelectField,
+  SectionLabel,
 } from "@/components/ui";
 import { aiUrl } from "@/lib/ai";
 
@@ -37,8 +38,8 @@ function Section({ title, items }: { title: string; items: string[] }) {
   if (items.length === 0) return null;
   return (
     <div>
-      <h3 className="font-medium text-ink">{title}</h3>
-      <ul className="list-disc space-y-0.5 pl-5 text-sm text-ink-2">
+      <SectionLabel>{title}</SectionLabel>
+      <ul className="list-disc space-y-0.5 pl-5 text-sm text-ink-2 mt-3">
         {items.map((t) => (
           <li key={t}>{t}</li>
         ))}
@@ -61,13 +62,19 @@ export default function CarePage() {
     <PageShell
       title="Уход за тканью"
       subtitle="Введи состав — получишь инструкцию как на бирке, только подробнее"
+      latin="Cura · Instructio in tabula"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. IX</p>
+      </div>
+
       <Card title="Ткань">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <Field
               label="Состав"
               hint="Например: «хлопок 95% + эластан 5%», «лён 100%» или просто «шерстяное пальто»"
+              id="care-composition"
             >
               <input className={inputCls} value={text} onChange={(e) => setText(e.target.value)} />
             </Field>
@@ -96,7 +103,10 @@ export default function CarePage() {
           <p className="text-sm">
             Не удалось распознать состав. Напиши, например, «хлопок 100%», или спроси помощника.
           </p>
-          <Link href={aiUrl(`Как ухаживать за тканью: ${text}`)} className={btnGhostCls}>
+          <Link
+            href={aiUrl(`Как ухаживать за тканью: ${text}`)}
+            className={`${btnGhostCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+          >
             Спросить помощника
           </Link>
         </Card>
@@ -106,8 +116,24 @@ export default function CarePage() {
         <>
           {care.warnings.map((w) => (
             <Card key={w} accent>
-              <p>
-                ⚠️ <b>Важно:</b> {w}
+              <p className="flex items-start gap-2">
+                <svg
+                  className="shrink-0 mt-0.5 h-5 w-5 text-orange"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                  <path d="M12 9v4" />
+                  <path d="M12 17h.01" />
+                </svg>
+                <span>
+                  <b>Важно:</b> {w}
+                </span>
               </p>
             </Card>
           ))}
@@ -136,7 +162,10 @@ export default function CarePage() {
               <QRCodeSVG value={care.qrText} size={128} />
               <div className="space-y-2 text-sm">
                 <p>Распечатай и приклей к изделию — там краткая инструкция по уходу.</p>
-                <button className={btnCls} onClick={() => window.print()}>
+                <button
+                  className={`${btnCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+                  onClick={() => window.print()}
+                >
                   Распечатать
                 </button>
               </div>
@@ -147,7 +176,7 @@ export default function CarePage() {
             href={aiUrl(
               `Составь подробную инструкцию по уходу: ${text}, изделие: ${garment}, плотность: ${density}.`
             )}
-            className={btnGhostCls}
+            className={`${btnGhostCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
           >
             Уточнить у помощника
           </Link>

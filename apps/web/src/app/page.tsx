@@ -117,7 +117,7 @@ export default function HomePage() {
           <div className="mt-7">
             <Link
               href="/start"
-              className="inline-block rounded-plate bg-thread px-6 py-2.5 font-medium text-paper-hi transition-colors hover:bg-thread-2"
+              className="inline-block rounded-plate bg-thread px-6 py-2.5 font-medium text-paper-hi transition-colors hover:bg-thread-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
             >
               С чего начать
             </Link>
@@ -247,7 +247,7 @@ export default function HomePage() {
           </p>
           <Link
             href="/assistant"
-            className="inline-flex shrink-0 items-center gap-2 rounded-plate bg-thread px-5 py-2 font-medium text-paper-hi transition-colors hover:bg-thread-2"
+            className="inline-flex shrink-0 items-center gap-2 rounded-plate bg-thread px-5 py-2 font-medium text-paper-hi transition-colors hover:bg-thread-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
           >
             Спросить помощника
           </Link>

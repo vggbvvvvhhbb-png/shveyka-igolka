@@ -1,28 +1,26 @@
-import Link from "next/link";
 import { recommendStart } from "@shveyka/core";
-import { loadCatalog } from "@/lib/catalog";
+import type { LinkItem } from "@shveyka/core";
+import { StartPageContent } from "./start-content";
 
 export const metadata = {
   title: "С чего начать — Швейка",
   description: "Подберём проект, ткань и шов по трём вопросам — из каталога Швейки.",
 };
 
-export const dynamic = "force-dynamic";
-
-type SearchParams = Record<string, string | string[] | undefined>;
-
-const one = (q: SearchParams, key: string): string | undefined =>
+const one = (q: Record<string, string | string[] | undefined>, key: string): string | undefined =>
   typeof q[key] === "string" ? (q[key] as string) : undefined;
 
-const SELECT = "mt-1 block w-full rounded-plate border border-hair-2 bg-paper-hi p-2 text-ink";
+export default async function StartPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
+  const params = await searchParams;
+  const { graph } = await import("@/lib/catalog").then((m) => m.loadCatalog());
 
-export default async function StartPage({ searchParams }: { searchParams: Promise<SearchParams> }) {
-  const q = await searchParams;
-  const { graph } = await loadCatalog();
-
-  const garment = one(q, "garment") || undefined;
-  const fabric = one(q, "fabric") || undefined;
-  const own = one(q, "own");
+  const garment = one(params, "garment") || undefined;
+  const fabric = one(params, "fabric") || undefined;
+  const own = one(params, "own");
 
   const answers = {
     garment,
@@ -30,128 +28,41 @@ export default async function StartPage({ searchParams }: { searchParams: Promis
     ownMachine: own === undefined ? undefined : own === "1",
   };
 
-  // Рекомендация показывается только после отправки формы: пустой ответ
-  // ничего не советует.
-  const asked = Object.keys(q).length > 0;
+  const asked = Object.keys(params).length > 0;
   const rec = asked ? recommendStart(graph, answers) : null;
 
-  // Подпись типа изделия — название первого проекта этого типа: словарь
-  // из десяти garment_type не нужен.
   const garments = [
     ...new Map(
       graph.projects.filter((p) => p.garmentType).map((p) => [p.garmentType, p.name] as const)
     ).entries(),
   ];
 
-  // Изделие, которого в каталоге нет: показываем это прямо, а не молчим.
   const garmentUnknown = Boolean(garment) && !graph.projects.some((p) => p.garmentType === garment);
 
   return (
-    <div className="max-w-2xl mx-auto space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold text-ink">С чего начать</h1>
-        <p className="text-ink-2 leading-relaxed">
-          Ответьте на три вопроса — подберём проект, ткань и шов из каталога Швейки.
-        </p>
-      </div>
-
-      <form method="get" className="rounded-plate border border-hair bg-paper-hi p-6 space-y-5">
-        <label className="block text-sm font-medium text-ink">
-          Что шьёте чаще?
-          <select name="garment" defaultValue={garment ?? ""} className={SELECT}>
-            <option value="">Пока не знаю</option>
-            {garments.map(([value, label]) => (
-              <option key={value} value={value}>
-                {label}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="block text-sm font-medium text-ink">
-          Какая ткань под рукой?
-          <select name="fabric" defaultValue={fabric ?? ""} className={SELECT}>
-            <option value="">Пока никакой</option>
-            {graph.fabrics.map((f) => (
-              <option key={f.slug} value={f.slug}>
-                {f.name}
-              </option>
-            ))}
-          </select>
-        </label>
-
-        <label className="block text-sm font-medium text-ink">
-          Шьёте на Brother LS-200s?
-          <select name="own" defaultValue={own ?? "1"} className={SELECT}>
-            <option value="1">Да</option>
-            <option value="0">Нет, на другой</option>
-          </select>
-        </label>
-
-        <button
-          type="submit"
-          className="rounded-plate bg-thread px-4 py-2 font-medium text-paper-hi hover:bg-thread-2"
-        >
-          Подобрать
-        </button>
-      </form>
-
-      {rec && (
-        <section className="space-y-4" aria-live="polite">
-          <h2 className="text-xl font-semibold text-ink">Что советуем</h2>
-
-          <div className="rounded-plate border border-hair bg-paper-hi p-6 space-y-3">
-            {rec.project ? (
-              <p className="text-ink">
-                <span className="text-ink-3">Проект: </span>
-                <Link
-                  className="font-medium underline underline-offset-4 hover:text-ink-2"
-                  href={rec.project.href}
-                >
-                  {rec.project.name}
-                </Link>
-              </p>
-            ) : null}
-
-            {rec.fabrics.length > 0 && (
-              <p className="text-ink">
-                <span className="text-ink-3">Ткани: </span>
-                {rec.fabrics.map((f, i) => (
-                  <span key={f.slug}>
-                    {i > 0 && ", "}
-                    <Link
-                      className="font-medium underline underline-offset-4 hover:text-ink-2"
-                      href={f.href}
-                    >
-                      {f.name}
-                    </Link>
-                  </span>
-                ))}
-              </p>
-            )}
-
-            {rec.seam && (
-              <p className="text-ink">
-                <span className="text-ink-3">Шов: </span>
-                <Link
-                  className="font-medium underline underline-offset-4 hover:text-ink-2"
-                  href={rec.seam.href}
-                >
-                  {rec.seam.name}
-                </Link>
-              </p>
-            )}
-
-            {(garmentUnknown || (!rec.project && rec.fabrics.length === 0)) && (
-              <p className="text-ink-2">
-                Под такой выбор в каталоге пока ничего нет — попробуйте изменить ответы.
-              </p>
-            )}
-
-            {rec.machineNote && <p className="text-sm text-ink-2">{rec.machineNote}</p>}
-          </div>
-        </section>
-      )}
-    </div>
+    <StartPageContent
+      initialGarment={garment}
+      initialFabric={fabric}
+      initialOwn={own}
+      garments={garments.map(([value, label]) => ({ value, label }))}
+      fabrics={graph.fabrics as unknown as { slug: string; name: string }[]}
+      rec={rec as StartPageContentProps["rec"]}
+      garmentUnknown={garmentUnknown}
+    />
   );
+}
+
+interface StartPageContentProps {
+  initialGarment: string | undefined;
+  initialFabric: string | undefined;
+  initialOwn: string | undefined;
+  garments: { value: string; label: string }[];
+  fabrics: { slug: string; name: string }[];
+  rec: {
+    project: LinkItem | null;
+    fabrics: LinkItem[];
+    seam: LinkItem | null;
+    machineNote: string | null;
+  } | null;
+  garmentUnknown: boolean;
 }

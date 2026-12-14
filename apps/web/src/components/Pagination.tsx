@@ -50,31 +50,93 @@ export function Pagination({ page, totalPages, query, basePath = "/fabrics" }: P
   const hasNext = page < totalPages;
 
   const linkClass =
-    "inline-flex items-center rounded-plate border border-hair-2 px-4 py-2 text-base text-ink-2 transition-colors hover:bg-wash";
+    "inline-flex items-center rounded-plate border border-hair-2 px-3 py-1.5 text-sm text-ink-2 transition-colors hover:bg-wash focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hair-2";
+  const activeClass =
+    "inline-flex items-center rounded-plate bg-thread px-3 py-1.5 text-sm text-paper-hi cursor-default";
   const disabledClass =
-    "inline-flex items-center rounded-plate border border-hair px-4 py-2 text-base text-ink-3";
+    "inline-flex items-center rounded-plate border border-hair px-3 py-1.5 text-sm text-ink-3 cursor-not-allowed";
+
+  /** Страницы для отображения: текущая ±2, первая и последняя. */
+  function visiblePages(): (number | "ellipsis")[] {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+
+    const pages: (number | "ellipsis")[] = [1];
+    const start = Math.max(2, page - 2);
+    const end = Math.min(totalPages - 1, page + 2);
+
+    if (start > 2) pages.push("ellipsis");
+    for (let i = start; i <= end; i++) pages.push(i);
+    if (end < totalPages - 1) pages.push("ellipsis");
+    pages.push(totalPages);
+
+    return pages;
+  }
 
   return (
-    <nav aria-label="Постраничная навигация" className="flex items-center justify-between gap-4">
-      {hasPrevious ? (
-        <Link href={buildPageHref(basePath, query, page - 1)} className={linkClass}>
-          ← Назад
-        </Link>
-      ) : (
-        <span className={disabledClass}>← Назад</span>
-      )}
+    <nav
+      aria-label="Постраничная навигация"
+      className="flex flex-col items-center gap-3 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div
+        className="flex flex-wrap items-center justify-center gap-1.5"
+        role="navigation"
+        aria-label="Страницы"
+      >
+        {hasPrevious ? (
+          <Link
+            href={buildPageHref(basePath, query, page - 1)}
+            className={linkClass}
+            aria-label="Предыдущая страница"
+          >
+            ← Назад
+          </Link>
+        ) : (
+          <span className={disabledClass} aria-hidden="true">
+            ← Назад
+          </span>
+        )}
 
-      <span className="text-sm text-ink-3">
+        {visiblePages().map((p, idx) =>
+          p === "ellipsis" ? (
+            <span key={`ellipsis-${idx}`} className="px-2 text-ink-3" aria-hidden="true">
+              …
+            </span>
+          ) : p === page ? (
+            <span key={p} className={activeClass} aria-current="page" aria-label={`Страница ${p}`}>
+              {p}
+            </span>
+          ) : (
+            <Link
+              key={p}
+              href={buildPageHref(basePath, query, p)}
+              className={linkClass}
+              aria-label={`Страница ${p}`}
+            >
+              {p}
+            </Link>
+          )
+        )}
+
+        {hasNext ? (
+          <Link
+            href={buildPageHref(basePath, query, page + 1)}
+            className={linkClass}
+            aria-label="Следующая страница"
+          >
+            Вперёд →
+          </Link>
+        ) : (
+          <span className={disabledClass} aria-hidden="true">
+            Вперёд →
+          </span>
+        )}
+      </div>
+
+      <span className="text-sm text-ink-3 hidden sm:inline" aria-live="polite">
         Страница {page} из {totalPages}
       </span>
-
-      {hasNext ? (
-        <Link href={buildPageHref(basePath, query, page + 1)} className={linkClass}>
-          Вперёд →
-        </Link>
-      ) : (
-        <span className={disabledClass}>Вперёд →</span>
-      )}
     </nav>
   );
 }

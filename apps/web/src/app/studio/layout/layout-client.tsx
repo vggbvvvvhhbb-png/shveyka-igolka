@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { GARMENT_CATALOG, type GarmentId, type Segment } from "@shveyka/core";
 import { ROLL_WIDTHS } from "@shveyka/core/calculator/cutting";
 import { segmentsToPathD } from "@shveyka/pattern/export/svg";
-import { Card, NumberField, SelectField } from "@/components/ui";
+import { Card, Check, NumberField, SelectField } from "@/components/ui";
 import { studioMeasurements, studioSpec } from "../studio-spec";
 
 /**
@@ -190,14 +190,11 @@ export function LayoutClient() {
             ]}
           />
         </div>
-        <label className="mt-4 flex items-center gap-2 text-sm text-ink-2">
-          <input
-            type="checkbox"
-            checked={allowCrosswise}
-            onChange={(event) => setAllowCrosswise(event.target.checked)}
-          />
-          Разрешить крой поперёк нити основы
-        </label>
+        <Check
+          label="Разрешить крой поперёк нити основы"
+          checked={allowCrosswise}
+          onChange={setAllowCrosswise}
+        />
       </Card>
 
       {error && (

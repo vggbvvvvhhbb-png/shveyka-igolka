@@ -146,6 +146,7 @@ export function TraceChat({
                   "block w-full rounded-plate border-l-4 border border-hair bg-paper-hi px-3 py-2 text-left transition-colors",
                   accent,
                   selected ? "bg-wash" : "hover:bg-wash",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
                 ].join(" ")}
               >
                 {content}

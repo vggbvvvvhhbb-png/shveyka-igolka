@@ -26,6 +26,9 @@ export default function StudioMockupPage() {
       subtitle="Жакет, брюки и свитер под макет: чертёж, раскрой, протокол проверок и журнал примерки"
       latin="Officina · Mockup"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XVII.1</p>
+      </div>
       <MockupStudio />
     </PageShell>
   );

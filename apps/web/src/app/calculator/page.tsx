@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   calculateCutting,
   CUT_DIRECTION_LABELS,
@@ -60,6 +60,44 @@ export default function CalculatorPage() {
   const [shrink, setShrink] = useState(0);
   const [saved, setSaved] = useLocalStorage<SavedCalc[]>("sewing:calcs", []);
   const [shopMode, setShopMode] = useState<SavedCalc | null>(null);
+  const shopModeRef = useRef<HTMLDivElement>(null);
+  const previousActiveElement = useRef<HTMLElement | null>(null);
+
+  // Focus management for shop mode modal
+  useEffect(() => {
+    if (shopMode) {
+      previousActiveElement.current = document.activeElement as HTMLElement;
+      // Focus the modal content
+      setTimeout(() => shopModeRef.current?.focus(), 0);
+      // Trap focus
+      function handleKeyDown(e: KeyboardEvent) {
+        if (e.key === "Escape") {
+          setShopMode(null);
+        }
+        if (e.key === "Tab") {
+          const focusable = shopModeRef.current?.querySelectorAll<HTMLElement>(
+            'button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])'
+          );
+          if (focusable && focusable.length > 0) {
+            const first = focusable[0];
+            const last = focusable[focusable.length - 1];
+            if (e.shiftKey && document.activeElement === first) {
+              e.preventDefault();
+              last.focus();
+            } else if (!e.shiftKey && document.activeElement === last) {
+              e.preventDefault();
+              first.focus();
+            }
+          }
+        }
+      }
+      document.addEventListener("keydown", handleKeyDown);
+      return () => {
+        document.removeEventListener("keydown", handleKeyDown);
+        previousActiveElement.current?.focus();
+      };
+    }
+  }, [shopMode]);
 
   const widths = ROLL_WIDTHS.filter((w) => selected[w]).map((w) => ({
     widthCm: w,
@@ -103,7 +141,12 @@ export default function CalculatorPage() {
     <PageShell
       title="Калькулятор раскроя"
       subtitle="Сколько метров брать и какая ширина рулона выгоднее"
+      latin="Calculatrix · Rationem in modum"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. VIII</p>
+      </div>
+
       <Card title="Что шьём">
         <div className="grid gap-4 sm:grid-cols-2">
           <SelectField
@@ -151,27 +194,34 @@ export default function CalculatorPage() {
 
       <Card title="Ширина рулона и цена за метр">
         <div className="space-y-3">
-          {ROLL_WIDTHS.map((w) => (
-            <div key={w} className="flex items-center gap-3">
-              <div className="w-24">
-                <Check
-                  label={`${w} см`}
-                  checked={!!selected[w]}
-                  onChange={(v) => setSelected({ ...selected, [w]: v })}
-                />
+          {ROLL_WIDTHS.map((w) => {
+            const priceId = `price-${w}`;
+            return (
+              <div key={w} className="flex items-center gap-3">
+                <div className="w-24">
+                  <Check
+                    label={`${w} см`}
+                    checked={!!selected[w]}
+                    onChange={(v) => setSelected({ ...selected, [w]: v })}
+                  />
+                </div>
+                <div className="flex-1">
+                  <label htmlFor={priceId} className="sr-only">
+                    Цена за метр для ширины {w} см
+                  </label>
+                  <input
+                    id={priceId}
+                    className={inputCls}
+                    inputMode="decimal"
+                    placeholder="Цена за метр, ₽"
+                    disabled={!selected[w]}
+                    value={prices[w] ?? ""}
+                    onChange={(e) => setPrices({ ...prices, [w]: e.target.value })}
+                  />
+                </div>
               </div>
-              <div className="flex-1">
-                <input
-                  className={inputCls}
-                  inputMode="decimal"
-                  placeholder="Цена за метр, ₽"
-                  disabled={!selected[w]}
-                  value={prices[w] ?? ""}
-                  onChange={(e) => setPrices({ ...prices, [w]: e.target.value })}
-                />
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
         <p className="text-xs text-ink-3">Отметь несколько ширин, чтобы сравнить.</p>
       </Card>
@@ -212,10 +262,16 @@ export default function CalculatorPage() {
           </ul>
 
           <div className="flex flex-wrap gap-2">
-            <button className={btnCls} onClick={save}>
+            <button
+              className={`${btnCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+              onClick={save}
+            >
               Сохранить расчёт
             </button>
-            <Link href={aiUrl(aiPrompt)} className={btnGhostCls}>
+            <Link
+              href={aiUrl(aiPrompt)}
+              className={`${btnGhostCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+            >
               Отправить в помощника
             </Link>
           </div>
@@ -235,11 +291,14 @@ export default function CalculatorPage() {
                   {s.title} · {s.date}
                 </span>
                 <span className="flex gap-3">
-                  <button className="text-ink-2 underline" onClick={() => setShopMode(s)}>
+                  <button
+                    className="text-ink-2 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+                    onClick={() => setShopMode(s)}
+                  >
                     Показать в магазине
                   </button>
                   <button
-                    className="text-ink-3 underline"
+                    className="text-ink-3 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                     onClick={() => setSaved(saved.filter((x) => x.id !== s.id))}
                   >
                     Удалить
@@ -255,9 +314,19 @@ export default function CalculatorPage() {
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4"
           onClick={() => setShopMode(null)}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="shop-mode-title"
         >
-          <div className="max-w-md space-y-3 rounded-plate bg-paper-hi p-6 text-xl">
-            <h2 className="text-2xl font-semibold text-ink">{shopMode.title}</h2>
+          <div
+            ref={shopModeRef}
+            tabIndex={-1}
+            className="max-w-md space-y-3 rounded-plate bg-paper-hi p-6 text-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 id="shop-mode-title" className="text-2xl font-semibold text-ink">
+              {shopMode.title}
+            </h2>
             {shopMode.lines.map((l) => (
               <p key={l}>{l}</p>
             ))}

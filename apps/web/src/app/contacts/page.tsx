@@ -38,6 +38,10 @@ export default function ContactsPage() {
       latin="Epistola · Замечания и предложения"
       subtitle="Напишите, что не так или что добавить. Если нужна помощь с самим шитьём — спросите помощника: он отвечает по каталогу и по интернету."
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XIV</p>
+      </div>
+
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
         <Card title="Форма обращения">
           <ContactForm mailReady={mailReady} contactEmail={email} />
@@ -83,7 +87,7 @@ export default function ContactsPage() {
             </p>
             <Link
               href="/rules"
-              className="text-sm font-medium text-green underline-offset-4 hover:underline"
+              className="text-sm font-medium text-green underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
             >
               Правила сайта и помощника
             </Link>
@@ -98,7 +102,7 @@ export default function ContactsPage() {
               href={OWNER_TELEGRAM_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className={btnGhostCls}
+              className={`${btnGhostCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
             >
               <TelegramMark className="h-5 w-5" />
               Написать @{OWNER_TELEGRAM}

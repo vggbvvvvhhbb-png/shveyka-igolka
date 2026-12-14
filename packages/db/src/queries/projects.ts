@@ -1,4 +1,4 @@
-import { asc, eq, inArray } from "drizzle-orm";
+import { asc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { DatabaseClient } from "../client";
 import { projects, seams, fabrics } from "../schema";
 import type { Difficulty, Seam, Fabric } from "@shveyka/core";
@@ -11,6 +11,12 @@ export type ProjectWithResolvedRefs = Project & {
   resolvedFabrics: Fabric[];
 };
 
+/** Результат пагинированного списка проектов. */
+export type PaginatedProjects = {
+  projects: Project[];
+  total: number;
+};
+
 /**
  * Get a single project by its slug id.
  */
@@ -19,6 +25,58 @@ export async function getProjectById(db: DatabaseClient, id: string): Promise<Pr
     db.select().from(projects).where(eq(projects.id, id)).limit(1)
   );
   return rows[0];
+}
+
+/**
+ * List projects with pagination, optional search and sorting.
+ */
+export async function listProjectsPaginated(
+  db: DatabaseClient,
+  options: {
+    limit: number;
+    offset: number;
+    sort?: "name" | "category" | "difficulty" | "time";
+    q?: string;
+  }
+): Promise<PaginatedProjects> {
+  const { limit, offset, sort = "name", q } = options;
+
+  // Build where clause for search
+  const whereClause = q ? ilike(projects.name, `%${q}%`) : undefined;
+
+  // Build order by
+  const orderBy = (() => {
+    switch (sort) {
+      case "category":
+        return [asc(projects.category), asc(projects.name)];
+      case "difficulty":
+        return [asc(projects.difficulty), asc(projects.name)];
+      case "time":
+        return [asc(projects.estimated_time_hours), asc(projects.name)];
+      default:
+        return [asc(projects.name)];
+    }
+  })();
+
+  const [data, totalResult] = await Promise.all([
+    withRetry(() =>
+      db
+        .select()
+        .from(projects)
+        .where(whereClause)
+        .orderBy(...orderBy)
+        .limit(limit)
+        .offset(offset)
+    ),
+    withRetry(() =>
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(projects)
+        .where(whereClause)
+    ),
+  ]);
+
+  return { projects: data, total: totalResult[0]?.count ?? 0 };
 }
 
 /**

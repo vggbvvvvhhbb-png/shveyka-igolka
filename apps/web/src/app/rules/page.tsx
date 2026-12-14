@@ -53,6 +53,10 @@ export default function RulesPage() {
       latin="Normae · Как это устроено"
       subtitle="Коротко и без лишних слов: что умеет Швейка, как задавать вопросы помощнику, сколько вопросов можно задать и почему иногда ответ приходит не сразу."
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XV</p>
+      </div>
+
       <div className="space-y-8">
         {/* ---------- Что это за сайт ---------- */}
         <Card title="Швейка в двух словах">
@@ -117,8 +121,14 @@ export default function RulesPage() {
             <Card title="Мерки и журнал">
               <ul className="space-y-2 text-sm text-ink-2">
                 <li>
-                  Мерки вводятся один раз на странице <Link href="/measurements">«Мерки»</Link>.
-                  Дальше помощник подсказывает размер изделия по вашим меркам, а не «на глаз».
+                  Мерки вводятся один раз на странице{" "}
+                  <Link
+                    href="/measurements"
+                    className="underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+                  >
+                    «Мерки»
+                  </Link>
+                  . Дальше помощник подсказывает размер изделия по вашим меркам, а не «на глаз».
                 </li>
                 <li>
                   Журнал шитья: записываете сшитое — потом видно, сколько потратили и сколько
@@ -131,7 +141,14 @@ export default function RulesPage() {
             <Card title="Помощник: на сайте и в Telegram">
               <ul className="space-y-2 text-sm text-ink-2">
                 <li>
-                  На сайте помощник открыт на странице <Link href="/assistant">«Помощник»</Link>.
+                  На сайте помощник открыт на странице{" "}
+                  <Link
+                    href="/assistant"
+                    className="underline underline-offset-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+                  >
+                    «Помощник»
+                  </Link>
+                  .
                 </li>
                 <li>
                   В Telegram тот же помощник и те же калькуляторы — кнопка «Открыть бота» в подвале.
@@ -371,7 +388,7 @@ export default function RulesPage() {
           </p>
           <Link
             href="/contacts"
-            className="inline-flex items-center justify-center rounded-plate bg-thread px-5 py-2 font-medium text-paper-hi transition-colors hover:bg-thread-2"
+            className="inline-flex items-center justify-center rounded-plate bg-thread px-5 py-2 font-medium text-paper-hi transition-colors hover:bg-thread-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
           >
             Контакты для обращения
           </Link>

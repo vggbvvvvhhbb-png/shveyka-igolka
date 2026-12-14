@@ -26,6 +26,10 @@ export default function StudioPage() {
       subtitle="Своими словами или по меркам → чертёж → PDF для печати в масштабе 1:1"
       latin="Officina · Patternum"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XVII</p>
+      </div>
+
       <StudioClient />
       <div className="mt-8">
         <SupplierStudio />

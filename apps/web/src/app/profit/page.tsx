@@ -185,7 +185,12 @@ export default function ProfitPage() {
     <PageShell
       title="Выгодно ли шить самой?"
       subtitle="Полная себестоимость против цены в магазине"
+      latin="Lucrum · Computatio ad veritatem"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XII</p>
+      </div>
+
       <Card title="Материалы">
         <div className="grid gap-4 sm:grid-cols-2">
           <NumberField label="Ткань" suffix="₽" value={form.fabric} onChange={set("fabric")} />
@@ -272,8 +277,9 @@ export default function ProfitPage() {
         </ul>
 
         <div className="space-y-3 border-t border-hair pt-4">
-          <Field label="Название проекта">
+          <Field label="Название проекта" id="profit-title">
             <input
+              id="profit-title"
               className={inputCls}
               placeholder="Платье на день рождения"
               value={title}
@@ -281,7 +287,11 @@ export default function ProfitPage() {
             />
           </Field>
           <Check label="Это подарок (не считать в экономию)" checked={gift} onChange={setGift} />
-          <button className={btnCls} onClick={save} disabled={r.cost <= 0 || busy}>
+          <button
+            className={`${btnCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+            onClick={save}
+            disabled={r.cost <= 0 || busy}
+          >
             {busy ? "Сохраняю…" : "Сохранить в историю"}
           </button>
           {error && (
@@ -321,7 +331,26 @@ export default function ProfitPage() {
             {items.map((item) => (
               <li key={item.id} className="flex justify-between gap-2">
                 <span>
-                  {item.gift ? "🎁 " : ""}
+                  {item.gift ? (
+                    <svg
+                      className="inline h-4 w-4 mr-1 text-orange"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      strokeWidth="1.5"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                      aria-hidden="true"
+                    >
+                      <polyline points="20 12 20 22 4 22 4 12" />
+                      <rect x="2" y="7" width="20" height="5" />
+                      <line x1="12" y1="22" x2="12" y2="7" />
+                      <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+                      <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+                    </svg>
+                  ) : (
+                    ""
+                  )}
                   {item.name} · {item.sewnAt.toISOString().slice(0, 10)}
                 </span>
                 <span className="flex gap-3">
@@ -332,12 +361,18 @@ export default function ProfitPage() {
                     )}
                   </span>
                   <button
-                    className="text-ink-3 underline"
+                    className="text-ink-3 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                     onClick={() =>
                       confirmingId === item.id ? void remove(item.id) : setConfirmingId(item.id)
                     }
-                    onBlur={() => setConfirmingId(null)}
+                    onBlur={(e) => {
+                      // Only clear if not clicking the "Точно удалить?" button
+                      if (!e.currentTarget.contains(e.relatedTarget as Node)) {
+                        setConfirmingId(null);
+                      }
+                    }}
                     aria-label={`Удалить ${item.name}`}
+                    aria-expanded={confirmingId === item.id}
                   >
                     {confirmingId === item.id ? "Точно удалить?" : "×"}
                   </button>

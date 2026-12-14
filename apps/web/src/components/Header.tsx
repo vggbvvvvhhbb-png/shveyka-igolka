@@ -103,17 +103,34 @@ export function Header() {
   const sections = useScrollFade<HTMLElement>();
   const calculators = useScrollFade<HTMLElement>();
 
-  // Шапка сжимается, когда страница прокручена.
+  // Шапка сжимается, когда страница прокручена — с затуханием.
   useEffect(() => {
-    const onScroll = () => setCompact(window.scrollY > 40);
+    let ticking = false;
+    const onScroll = () => {
+      if (!ticking) {
+        window.requestAnimationFrame(() => {
+          setCompact(window.scrollY > 40);
+          ticking = false;
+        });
+        ticking = true;
+      }
+    };
     onScroll();
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
   return (
-    <header data-compact={compact} className="sticky top-0 z-30 border-b border-hair bg-paper">
-      <div className="mx-auto max-w-5xl px-4 py-3 md:py-4">
+    <header
+      data-compact={compact}
+      className="sticky top-0 z-30 border-b border-hair bg-paper transition-all duration-300 ease-ink"
+      style={{
+        boxShadow: compact
+          ? "0 2px 12px -4px color-mix(in srgb, var(--ink) 20%, transparent)"
+          : "none",
+      }}
+    >
+      <div className="mx-auto max-w-5xl px-4 py-3 md:py-4 transition-all duration-300 ease-ink">
         <div className="flex flex-col gap-2 min-[840px]:flex-row min-[840px]:items-center min-[840px]:justify-between min-[840px]:gap-6">
           <Link href="/" className="flex shrink-0 items-center gap-2 text-green">
             <NeedleMark />

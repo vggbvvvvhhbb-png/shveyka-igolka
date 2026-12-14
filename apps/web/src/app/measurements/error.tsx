@@ -1,17 +1,38 @@
 "use client";
 
-export default function MeasurementsError({ reset }: { reset: () => void }) {
+import Link from "next/link";
+import { useEffect } from "react";
+
+export default function MeasurementsError({
+  error,
+  reset,
+}: {
+  error: Error & { digest?: string };
+  reset: () => void;
+}) {
+  useEffect(() => {
+    console.error(error);
+  }, [error]);
+
   return (
-    <div className="max-w-2xl space-y-4 py-12 text-center">
-      <h1 className="text-2xl font-semibold text-ink">Не удалось загрузить мерки</h1>
-      <p className="text-ink-2">Попробуйте ещё раз — возможно, база данных занята.</p>
-      <button
-        type="button"
-        onClick={() => reset()}
-        className="rounded-plate bg-thread px-5 py-2 text-paper-hi hover:bg-thread-2"
-      >
-        Повторить
-      </button>
+    <div className="max-w-xl space-y-4 rounded-plate border border-hair bg-paper-hi p-6">
+      <h1 className="text-2xl font-bold text-ink">Что-то пошло не так</h1>
+      <p className="text-ink-2">Не удалось загрузить мерки. Попробуйте ещё раз.</p>
+
+      <div className="flex flex-wrap gap-3">
+        <button
+          onClick={() => reset()}
+          className="rounded-plate bg-thread px-4 py-2 text-base text-paper-hi transition-colors hover:bg-thread-2"
+        >
+          Повторить
+        </button>
+        <Link
+          href="/"
+          className="rounded-plate border border-hair-2 px-4 py-2 text-base text-ink-2 transition-colors hover:bg-wash"
+        >
+          На главную
+        </Link>
+      </div>
     </div>
   );
 }

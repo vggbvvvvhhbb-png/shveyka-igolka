@@ -439,7 +439,8 @@ export function ChatWidget({
                           key={question}
                           type="button"
                           onClick={() => askFollowUp(question)}
-                          className="rounded-full border border-hair-2 bg-paper-hi px-3 py-1.5 text-left text-sm text-ink-2 transition-colors hover:border-hair-2 hover:bg-paper"
+                          className="rounded-full border border-hair-2 bg-paper-hi px-3 py-1.5 text-left text-sm text-ink-2 transition-colors hover:border-hair-2 hover:bg-paper focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+                          aria-label={`Спросить: ${question}`}
                         >
                           {question}
                         </button>
@@ -463,46 +464,64 @@ export function ChatWidget({
         </p>
       )}
 
-      <form onSubmit={send} className="space-y-2">
-        {/* Режим работы выбирает, откуда берётся ответ: из каталога или из интернета. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-3">Режим</span>
-          {WORK_MODES.map((value) => (
-            <button
-              key={value}
-              type="button"
-              onClick={() => setWorkMode(value)}
-              className={[
-                "rounded-full px-3 py-1 text-sm transition-colors",
-                workMode === value
-                  ? "bg-thread text-paper-hi"
-                  : "bg-wash text-ink-2 hover:bg-wash-2",
-              ].join(" ")}
-            >
-              {WORK_MODE_LABELS[value]}
-            </button>
-          ))}
-        </div>
+      <form onSubmit={send} className="space-y-3">
+        {/* Режимы работы и формата ответа в одной компактной строке. */}
+        <fieldset className="rounded-plate border border-hair bg-paper-hi p-3 space-y-3">
+          <legend className="text-xs font-medium text-ink-3">Настройки ответа</legend>
 
-        <p className="text-xs text-ink-3">{WORK_MODE_HINTS[workMode]}</p>
+          <div className="space-y-2">
+            <span className="text-sm text-ink-3 block">Источник</span>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Источник ответа">
+              {WORK_MODES.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  onClick={() => setWorkMode(value)}
+                  className={[
+                    "rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
+                    workMode === value
+                      ? "bg-thread text-paper-hi shadow-sm"
+                      : "bg-wash text-ink-2 hover:bg-wash-2 hover:text-ink",
+                  ].join(" ")}
+                  aria-pressed={workMode === value}
+                  role="radio"
+                  aria-checked={workMode === value}
+                >
+                  {WORK_MODE_LABELS[value]}
+                </button>
+              ))}
+            </div>
+            <p className="text-xs text-ink-3 pt-1 border-t border-hair">
+              {WORK_MODE_HINTS[workMode]}
+            </p>
+          </div>
 
-        {/* Режим ответа меняет форму ответа: коротко, по шагам или с объяснением. */}
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-sm text-ink-3">Ответ</span>
-          {MODES.map((m) => (
-            <button
-              key={m.label}
-              type="button"
-              onClick={() => setMode(m.value)}
-              className={[
-                "rounded-full px-3 py-1 text-sm transition-colors",
-                mode === m.value ? "bg-green text-paper-hi" : "bg-wash text-ink-2 hover:bg-wash-2",
-              ].join(" ")}
-            >
-              {m.label}
-            </button>
-          ))}
-        </div>
+          <div className="space-y-2">
+            <span className="text-sm text-ink-3 block">Формат</span>
+            <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="Формат ответа">
+              {MODES.map((m) => (
+                <button
+                  key={m.label}
+                  type="button"
+                  onClick={() => setMode(m.value)}
+                  className={[
+                    "rounded-full px-3 py-1.5 text-sm font-medium transition-colors",
+                    "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper",
+                    mode === m.value
+                      ? "bg-green text-paper-hi shadow-sm"
+                      : "bg-wash text-ink-2 hover:bg-wash-2 hover:text-ink",
+                  ].join(" ")}
+                  aria-pressed={mode === m.value}
+                  role="radio"
+                  aria-checked={mode === m.value}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        </fieldset>
 
         <textarea
           ref={textareaRef}
@@ -517,16 +536,17 @@ export function ChatWidget({
           maxLength={MAX_INPUT}
           rows={3}
           placeholder="Спросите про ткань, шов или проект…"
-          className="w-full rounded-plate border border-hair-2 bg-paper-hi p-3 text-ink focus:border-green"
+          className="w-full rounded-plate border border-hair-2 bg-paper-hi p-3 text-ink focus:border-green focus:ring-2 focus:ring-green/20 transition-all"
+          aria-describedby="char-count"
         />
         <div className="flex items-center justify-between">
-          <span className="text-sm text-ink-3">
+          <span id="char-count" className="text-xs text-ink-3" aria-live="polite">
             {input.length} / {MAX_INPUT}
           </span>
           <button
             type="submit"
             disabled={loading || input.trim().length === 0}
-            className="rounded-plate bg-thread px-5 py-2 text-paper-hi disabled:opacity-40 hover:bg-thread-2"
+            className="rounded-plate bg-thread px-6 py-2.5 text-paper-hi font-medium disabled:opacity-40 hover:bg-thread-2 transition-colors focus:ring-2 focus:ring-thread/30 focus:ring-offset-2 focus:ring-offset-paper"
           >
             {loading ? PENDING_TEXT[workMode] : "Отправить"}
           </button>

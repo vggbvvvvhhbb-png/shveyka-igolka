@@ -265,6 +265,7 @@ export function IntroFilm() {
           className="intro-btn"
           onClick={toggleSound}
           aria-pressed={soundOn}
+          aria-label={soundOn ? "Выключить звук швейной машинки" : "Включить звук швейной машинки"}
         >
           {soundOn ? "Звук: вкл" : "Звук: выкл"}
         </button>

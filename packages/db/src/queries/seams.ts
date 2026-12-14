@@ -1,4 +1,4 @@
-import { asc, eq, inArray, sql } from "drizzle-orm";
+import { asc, eq, ilike, inArray, sql } from "drizzle-orm";
 import type { DatabaseClient } from "../client";
 import { seams, fabrics } from "../schema";
 import type { SeamType } from "@shveyka/core";
@@ -6,11 +6,67 @@ import { withRetry } from "../utils/withRetry";
 
 export type Seam = typeof seams.$inferSelect;
 
+/** Результат пагинированного списка швов. */
+export type PaginatedSeams = {
+  seams: Seam[];
+  total: number;
+};
+
 /**
  * List all seams ordered by name.
  */
 export async function listSeams(db: DatabaseClient): Promise<Seam[]> {
   return withRetry(() => db.select().from(seams).orderBy(asc(seams.name)));
+}
+
+/**
+ * List seams with pagination, optional search and sorting.
+ */
+export async function listSeamsPaginated(
+  db: DatabaseClient,
+  options: {
+    limit: number;
+    offset: number;
+    sort?: "name" | "type" | "difficulty";
+    q?: string;
+  }
+): Promise<PaginatedSeams> {
+  const { limit, offset, sort = "name", q } = options;
+
+  // Build where clause for search
+  const whereClause = q ? ilike(seams.name, `%${q}%`) : undefined;
+
+  // Build order by
+  const orderBy = (() => {
+    switch (sort) {
+      case "type":
+        return [asc(seams.type), asc(seams.name)];
+      case "difficulty":
+        return [asc(seams.difficulty), asc(seams.name)];
+      default:
+        return [asc(seams.name)];
+    }
+  })();
+
+  const [data, totalResult] = await Promise.all([
+    withRetry(() =>
+      db
+        .select()
+        .from(seams)
+        .where(whereClause)
+        .orderBy(...orderBy)
+        .limit(limit)
+        .offset(offset)
+    ),
+    withRetry(() =>
+      db
+        .select({ count: sql<number>`count(*)` })
+        .from(seams)
+        .where(whereClause)
+    ),
+  ]);
+
+  return { seams: data, total: totalResult[0]?.count ?? 0 };
 }
 
 /**

@@ -6,6 +6,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { howToJsonLd, readSteps } from "@shveyka/core";
 import { SITE_URL } from "@/lib/site";
 import { ProjectChecklist } from "@/components/ProjectChecklist";
+import { SectionLabel, PageShell } from "@/components/ui";
 import type { ProjectStep } from "@shveyka/core";
 
 export const dynamic = "force-dynamic";
@@ -50,7 +51,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
   const checklist = project.final_checklist as string[];
 
   return (
-    <div className="space-y-8 max-w-3xl mx-auto">
+    <PageShell
+      title={project.name}
+      subtitle={materials.main_fabric}
+      latin="Proiecta · Instructio per gradus"
+    >
       {/* Разметка для поисковиков: проект — пошаговая инструкция со временем. */}
       <JsonLd
         data={howToJsonLd({
@@ -75,9 +80,11 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
         <span className="text-ink">{project.name}</span>
       </nav>
 
-      {/* Title */}
-      <div className="space-y-3">
-        <h1 className="text-3xl font-bold text-ink">{project.name}</h1>
+      {/* Title with plate-label */}
+      <div className="space-y-3 border-b border-hair pb-5">
+        <p className="plate-label">Табл. V</p>
+        <h1 className="text-4xl font-extrabold text-green md:text-5xl">{project.name}</h1>
+        <p className="plate-latin">Proiecta — {project.category}</p>
 
         <div className="flex flex-wrap gap-2">
           <span className="inline-flex items-center rounded-full bg-wash px-3 py-1 text-sm text-ink-2">
@@ -109,14 +116,14 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       {/* Materials and fabric amount */}
       <section className="rounded-plate border border-hair bg-paper p-6 space-y-3">
-        <h2 className="text-xl font-semibold text-ink">Материалы</h2>
+        <SectionLabel>Материалы</SectionLabel>
         <p className="text-ink-2 leading-relaxed">{materials.main_fabric}</p>
         <p className="text-ink-2 leading-relaxed">
           <span className="text-ink-3">Расчёт ткани: </span>
           {project.fabric_amount_formula}
         </p>
         {materials.notions.length > 0 && (
-          <ul className="list-disc pl-5 space-y-1 text-ink-2">
+          <ul className="list-disc pl-5 space-y-1 text-ink-2 mt-3">
             {materials.notions.map((item) => (
               <li key={item}>{item}</li>
             ))}
@@ -126,8 +133,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       {/* Seam allowances */}
       <section className="rounded-plate border border-hair bg-paper p-6 space-y-3">
-        <h2 className="text-xl font-semibold text-ink">Припуски на шов, см</h2>
-        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-base">
+        <SectionLabel>Припуски на шов, см</SectionLabel>
+        <dl className="grid grid-cols-2 sm:grid-cols-3 gap-3 text-base mt-3">
           <dt className="text-ink-3">По боковым срезам</dt>
           <dd className="text-ink">{seamAllowances.side}</dd>
           <dt className="text-ink-3">По плечу</dt>
@@ -144,8 +151,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       {/* Required seams */}
       {project.required_seams.length > 0 && (
         <section>
-          <h2 className="text-xl font-semibold text-ink mb-3">Необходимые швы</h2>
-          <ul className="space-y-2">
+          <SectionLabel>Необходимые швы</SectionLabel>
+          <ul className="space-y-2 mt-3">
             {project.required_seams.map((seamSlug) => {
               const seam = project.resolvedSeams.find((s) => s.id === seamSlug);
               return (
@@ -165,8 +172,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       {/* Steps */}
       <section>
-        <h2 className="text-xl font-semibold text-ink mb-3">Пошаговая инструкция</h2>
-        <ol className="space-y-5">
+        <SectionLabel>Пошаговая инструкция</SectionLabel>
+        <ol className="space-y-5 mt-3">
           {steps.map((step) => (
             <li
               key={step.order}
@@ -203,8 +210,8 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
       {/* Recommended fabrics */}
       {project.resolvedFabrics.length > 0 && (
         <section>
-          <h2 className="text-xl font-semibold text-ink mb-3">Подходящие ткани</h2>
-          <ul className="space-y-2">
+          <SectionLabel>Подходящие ткани</SectionLabel>
+          <ul className="space-y-2 mt-3">
             {project.resolvedFabrics.map((fabric) => (
               <li key={fabric.id}>
                 <Link
@@ -221,10 +228,13 @@ export default async function ProjectDetailPage({ params }: { params: Promise<{ 
 
       {/* Back link */}
       <div className="pt-4">
-        <Link href="/projects" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink">
+        <Link
+          href="/projects"
+          className="inline-flex items-center gap-1 text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+        >
           ← Назад к каталогу
         </Link>
       </div>
-    </div>
+    </PageShell>
   );
 }

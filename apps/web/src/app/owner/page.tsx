@@ -1,6 +1,8 @@
 import { cookies } from "next/headers";
 import { isOwner, OWNER_COOKIE } from "@shveyka/core";
 import { servicesStatus } from "@/lib/services";
+import { PageShell, inputCls, btnCls } from "@/components/ui";
+import { useId } from "react";
 
 export const metadata = {
   title: "Вход владельца — Швейка",
@@ -38,13 +40,11 @@ export default async function OwnerPage({
   if (loggedIn && configured) {
     const rows = servicesStatus();
     return (
-      <div className="max-w-2xl mx-auto space-y-4">
-        <h1 className="text-2xl font-bold text-ink">Состояние сайта</h1>
-        <p className="text-ink-2 leading-relaxed">
-          Видно, какие внешние службы настроены и что с ними происходит. Значения ключей здесь не
-          показываются — только состояние.
-        </p>
-
+      <PageShell
+        title="Состояние сайта"
+        subtitle="Видно, какие внешние службы настроены и что с ними происходит"
+        latin="Status · Officina"
+      >
         <dl className="divide-y divide-hair border-y border-hair">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-wrap gap-x-4 gap-y-1 py-3">
@@ -54,17 +54,25 @@ export default async function OwnerPage({
           ))}
         </dl>
 
-        <p className="text-sm text-ink-3">
+        <p className="text-sm text-ink-3 mt-4">
           Мерки и журнал шитья — на страницах «Мерки» и «Журнал». Они открыты по этому ключу.
         </p>
-      </div>
+      </PageShell>
     );
   }
 
-  return (
-    <div className="max-w-sm mx-auto space-y-4">
-      <h1 className="text-2xl font-bold text-ink">Вход владельца</h1>
+  const keyId = useId();
 
+  return (
+    <PageShell
+      title="Вход владельца"
+      subtitle={
+        configured
+          ? "Мерки и журнал шитья доступны только владельцу сайта. Введите ключ."
+          : "Вход владельца не настроен — личные страницы сейчас доступны всем."
+      }
+      latin="Clavis · Proprietarius"
+    >
       {!configured ? (
         <p className="text-ink-2 leading-relaxed">
           Вход владельца не настроен — личные страницы сейчас доступны всем.
@@ -76,14 +84,15 @@ export default async function OwnerPage({
           </p>
 
           <form method="post" action="/api/owner" className="space-y-4">
-            <label className="block text-sm font-medium text-ink">
+            <label htmlFor={keyId} className="block text-sm font-medium text-ink">
               Ключ
               <input
+                id={keyId}
                 name="key"
                 type="password"
                 required
                 autoComplete="current-password"
-                className="mt-1 block w-full rounded-plate border border-hair-2 bg-paper-hi p-2"
+                className={inputCls}
               />
             </label>
 
@@ -95,13 +104,13 @@ export default async function OwnerPage({
 
             <button
               type="submit"
-              className="rounded-plate bg-thread px-4 py-2 font-medium text-paper-hi hover:bg-thread-2"
+              className={`${btnCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
             >
               Войти
             </button>
           </form>
         </>
       )}
-    </div>
+    </PageShell>
   );
 }

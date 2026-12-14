@@ -22,6 +22,9 @@ export default function StudioLayoutPage() {
       subtitle="Детали на полотне: сколько ткани взять и как кроить"
       latin="Officina · Planum"
     >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XVII.2</p>
+      </div>
       <LayoutClient />
     </PageShell>
   );

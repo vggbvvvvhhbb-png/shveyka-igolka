@@ -3,6 +3,7 @@ import { FabricCard } from "@/components/FabricCard";
 import { Pagination } from "@/components/Pagination";
 import { SortSelect } from "@/components/SortSelect";
 import { getFabricsPageData } from "@/lib/fabricsPageData";
+import { PageShell } from "@/components/ui";
 import {
   clampPage,
   getTotalPages,
@@ -10,7 +11,10 @@ import {
   parsePage,
   parseSort,
   type CatalogQuery,
+  type CatalogSort,
 } from "@/lib/pagination";
+
+type FabricSort = "name" | "weight" | "difficulty";
 
 export const dynamic = "force-dynamic";
 
@@ -28,7 +32,7 @@ export default async function FabricsPage({
 }) {
   const params = await searchParams;
 
-  const sort = parseSort(params.sort) ?? "name";
+  const sort = (parseSort(params.sort) ?? "name") as FabricSort;
   const requestedPage = parsePage(params.page);
 
   const filters = {
@@ -66,27 +70,52 @@ export default async function FabricsPage({
     weight: params.weight,
     stretch: params.stretch,
     q: params.q,
-    sort,
+    sort: sort as CatalogSort,
   };
 
   return (
-    <div className="space-y-6">
+    <PageShell
+      title="Ткани"
+      subtitle="35 тканей с описанием, настройками машины и советами по работе"
+      latin="Textilia — catalogus domesticus"
+    >
       <div className="space-y-2 border-b border-hair pb-5">
         <p className="plate-label">Табл. III</p>
-        <h1 className="text-4xl font-extrabold text-green md:text-5xl">Ткани</h1>
-        <p className="plate-latin">Textilia — {total} образцов</p>
       </div>
 
       <FabricFilters />
 
       <div className="flex justify-end">
-        <SortSelect value={sort} query={query} />
+        <SortSelect
+          value={sort}
+          query={query}
+          options={[
+            { value: "name", label: "По названию" },
+            { value: "weight", label: "По весу" },
+            { value: "difficulty", label: "По сложности" },
+          ]}
+          basePath="/fabrics"
+        />
       </div>
 
       {visibleFabrics.length === 0 ? (
         <div className="text-center py-12">
-          <p className="text-2xl mb-2">🔍</p>
-          <p className="text-ink-2">Ничего не найдено. Попробуйте изменить запрос или фильтры.</p>
+          <svg
+            className="mx-auto h-12 w-12 text-ink-3"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="11" cy="11" r="8" />
+            <path d="M21 21l-4.35-4.35" />
+          </svg>
+          <p className="mt-3 text-ink-2">
+            Ничего не найдено. Попробуйте изменить запрос или фильтры.
+          </p>
         </div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -97,6 +126,6 @@ export default async function FabricsPage({
       )}
 
       <Pagination page={page} totalPages={totalPages} query={query} basePath="/fabrics" />
-    </div>
+    </PageShell>
   );
 }

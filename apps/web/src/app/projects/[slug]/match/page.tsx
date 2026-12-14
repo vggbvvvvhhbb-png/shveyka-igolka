@@ -2,6 +2,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { estimateMeters, rankFabricsForProject, type CompatVerdict } from "@shveyka/core";
 import { getDbSingleton, queries } from "@shveyka/db";
+import { PageShell } from "@/components/ui";
+import { ProjectMatchForm } from "./project-match-form";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +55,22 @@ export default async function ProjectMatchPage({
   const ranked = rankFabricsForProject(project, fabrics);
 
   return (
-    <div className="space-y-6 max-w-3xl mx-auto">
+    <PageShell
+      title={`Какая ткань подойдёт: ${project.name}`}
+      subtitle="Ткани каталога, от самой подходящей. Оценка учитывает вес, швы, сложность и усадку."
+      latin="Electio · Textilia ad projectum"
+    >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. V.1</p>
+        <h1 className="text-4xl font-extrabold text-green md:text-5xl">
+          Какая ткань подойдёт: {project.name}
+        </h1>
+        <p className="plate-latin">Electio textilia</p>
+        <p className="max-w-2xl text-lg leading-relaxed text-ink-2">
+          Ткани каталога, от самой подходящей. Оценка учитывает вес, швы, сложность и усадку.
+        </p>
+      </div>
+
       <nav className="text-sm text-ink-3">
         <Link href="/projects" className="hover:text-ink">
           Проекты
@@ -66,54 +83,13 @@ export default async function ProjectMatchPage({
         <span className="text-ink">Подбор ткани</span>
       </nav>
 
-      <div className="space-y-1">
-        <h1 className="text-3xl font-bold text-ink">Какая ткань подойдёт: {project.name}</h1>
-        <p className="text-ink-2">
-          Ткани каталога, от самой подходящей. Оценка учитывает вес, швы, сложность и усадку.
-        </p>
-      </div>
-
-      <form method="get" className="space-y-3 rounded-plate border border-hair bg-paper p-4">
-        <p className="text-ink-2">
-          Формула проекта: <span className="text-ink">{project.fabric_amount_formula}</span>
-        </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="space-y-1 text-ink-2">
-            Метраж по выкройке, м (для ширины 150 см)
-            <input
-              name="m"
-              defaultValue={m ?? String(DEFAULT_BASE_METERS)}
-              inputMode="decimal"
-              className="block w-32 rounded-plate border border-hair-2 bg-paper-hi p-2 text-ink"
-            />
-          </label>
-          <label className="space-y-1 text-ink-2">
-            Ширина рулона
-            <select
-              name="w"
-              defaultValue={String(width)}
-              className="block rounded-plate border border-hair-2 bg-paper-hi p-2 text-ink"
-            >
-              {ROLL_WIDTHS.map((option) => (
-                <option key={option} value={option}>
-                  {option} см
-                </option>
-              ))}
-            </select>
-          </label>
-          <button
-            type="submit"
-            className="rounded-plate bg-thread px-5 py-2 text-paper-hi hover:bg-thread-2"
-          >
-            Пересчитать
-          </button>
-        </div>
-        {parsedMeters === null && (
-          <p role="alert" className="text-sm text-thread">
-            Метраж — число от 0,1 до 50. Показан расчёт для {DEFAULT_BASE_METERS} м.
-          </p>
-        )}
-      </form>
+      <ProjectMatchForm
+        initialM={m}
+        initialW={w}
+        projectSlug={slug}
+        formula={project.fabric_amount_formula}
+        parsedMeters={parsedMeters}
+      />
 
       <ul className="space-y-3">
         {ranked.map((result) => {
@@ -131,7 +107,7 @@ export default async function ProjectMatchPage({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <Link
                   href={`/fabrics/${result.fabricId}`}
-                  className="text-lg font-semibold text-ink underline-offset-2 hover:underline"
+                  className="text-lg font-semibold text-ink underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                 >
                   {result.fabricName}
                 </Link>
@@ -164,6 +140,6 @@ export default async function ProjectMatchPage({
           );
         })}
       </ul>
-    </div>
+    </PageShell>
   );
 }

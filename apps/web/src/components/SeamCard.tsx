@@ -1,4 +1,7 @@
-import Link from "next/link";
+"use client";
+
+import React from "react";
+import { useRouter } from "next/navigation";
 import type { Seam } from "@shveyka/db";
 
 const typeLabels: Record<string, string> = {
@@ -17,13 +20,32 @@ const difficultyDots: Record<string, { dots: string; label: string }> = {
 };
 
 export function SeamCard({ seam }: { seam: Seam }) {
+  const router = useRouter();
   const difficulty = difficultyDots[seam.difficulty] ?? {
     dots: "○○○",
     label: "Неизвестно",
   };
 
+  function navigate() {
+    router.push(`/seams/${seam.id}`);
+  }
+
+  function onKeyDown(event: React.KeyboardEvent) {
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      navigate();
+    }
+  }
+
   return (
-    <Link href={`/seams/${seam.id}`} className="card-plate p-5">
+    <article
+      className="card-plate p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
+      tabIndex={0}
+      role="button"
+      onClick={navigate}
+      onKeyDown={onKeyDown}
+      aria-label={`Открыть шов «${seam.name}»`}
+    >
       <h3 className="mb-1 font-title text-xl font-bold text-green">{seam.name}</h3>
 
       <p className="mb-3 text-sm text-ink-3">{typeLabels[seam.type] ?? seam.type}</p>
@@ -36,6 +58,6 @@ export function SeamCard({ seam }: { seam: Seam }) {
         </span>
         <span className="text-ink-3">{difficulty.label}</span>
       </div>
-    </Link>
+    </article>
   );
 }

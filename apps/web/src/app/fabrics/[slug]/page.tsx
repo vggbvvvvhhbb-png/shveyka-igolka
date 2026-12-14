@@ -8,6 +8,7 @@ import { JsonLd } from "@/components/JsonLd";
 import { FabricPassport, type PassportSettings } from "@/components/FabricPassport";
 import { loadCatalog } from "@/lib/catalog";
 import { SITE_URL } from "@/lib/site";
+import { PageShell } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -26,7 +27,11 @@ export default async function FabricDetailPage({ params }: { params: Promise<{ s
   const settings = fabric.default_machine_settings as PassportSettings;
 
   return (
-    <div className="space-y-8">
+    <PageShell
+      title={fabric.name}
+      subtitle={`${fabric.composition}. ${fabric.care_instructions}`}
+      latin="Textilia · Instructio per gradus"
+    >
       {/* Разметка для поисковиков: ткань — справочный термин, а не товар. */}
       <JsonLd
         data={fabricJsonLd({
@@ -82,10 +87,13 @@ export default async function FabricDetailPage({ params }: { params: Promise<{ s
 
       {/* Back link */}
       <div className="pt-4">
-        <Link href="/fabrics" className="inline-flex items-center gap-1 text-ink-2 hover:text-ink">
+        <Link
+          href="/fabrics"
+          className="inline-flex items-center gap-1 text-ink-2 hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper rounded"
+        >
           ← Назад к каталогу
         </Link>
       </div>
-    </div>
+    </PageShell>
   );
 }

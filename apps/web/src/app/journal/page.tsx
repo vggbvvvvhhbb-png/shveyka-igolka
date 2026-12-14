@@ -3,6 +3,7 @@ import { buildYearStats } from "@shveyka/core";
 import { getDbSingleton, queries } from "@shveyka/db";
 import { DeleteButton } from "@/components/DeleteButton";
 import { JournalForm } from "@/components/JournalForm";
+import { PageShell } from "@/components/ui";
 
 export const dynamic = "force-dynamic";
 
@@ -57,7 +58,15 @@ export default async function JournalPage({
     },
   ];
   return (
-    <div className="space-y-8 max-w-3xl mx-auto">
+    <PageShell
+      title="Журнал шитья"
+      subtitle="Сколько вещей сшито за год, сколько потрачено и сэкономлено"
+      latin="Diarium · Computus annuus"
+    >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. XIII</p>
+      </div>
+
       <div className="flex flex-wrap items-end justify-between gap-2">
         <h1 className="text-3xl font-bold text-ink">Журнал шитья</h1>
         <nav aria-label="Год" className="flex flex-wrap gap-2 text-sm">
@@ -67,7 +76,7 @@ export default async function JournalPage({
               href={`/journal?y=${option}`}
               className={`rounded-full px-3 py-1 ${
                 option === year ? "bg-thread text-paper-hi" : "bg-wash text-ink-2 hover:bg-wash-2"
-              }`}
+              } focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
             >
               {option}
             </Link>
@@ -135,7 +144,26 @@ export default async function JournalPage({
               >
                 <div className="space-y-0.5">
                   <p className="text-ink">
-                    {item.gift ? "🎁 " : ""}
+                    {item.gift ? (
+                      <svg
+                        className="inline h-4 w-4 mr-1 text-orange"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="1.5"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <polyline points="20 12 20 22 4 22 4 12" />
+                        <rect x="2" y="7" width="20" height="5" />
+                        <line x1="12" y1="22" x2="12" y2="7" />
+                        <path d="M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7z" />
+                        <path d="M12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z" />
+                      </svg>
+                    ) : (
+                      ""
+                    )}
                     {item.name}
                   </p>
                   <p className="text-sm text-ink-3">
@@ -153,6 +181,6 @@ export default async function JournalPage({
           </ul>
         )}
       </section>
-    </div>
+    </PageShell>
   );
 }

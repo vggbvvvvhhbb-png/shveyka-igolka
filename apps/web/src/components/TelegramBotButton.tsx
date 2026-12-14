@@ -31,7 +31,7 @@ export function TelegramBotButton({
       href={TELEGRAM_BOT_URL}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex items-center gap-2 rounded-plate px-4 py-2 text-base transition-colors ${skin} ${className}`}
+      className={`inline-flex items-center gap-2 rounded-plate px-4 py-2 text-base transition-colors ${skin} ${className} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
     >
       <TelegramMark />
       {label}

@@ -75,11 +75,24 @@ export default function AnalogPage() {
     `Подбери дешевле аналоги и объясни, чем они отличаются.`;
 
   return (
-    <PageShell title="Подбор аналога ткани" subtitle="Найдём похожую ткань подешевле">
+    <PageShell
+      title="Подбор аналога ткани"
+      subtitle="Найдём похожую ткань подешевле"
+      latin="Analogum · Similis sed minor"
+    >
+      <div className="space-y-2 border-b border-hair pb-5">
+        <p className="plate-label">Табл. X</p>
+      </div>
+
       <Card title="Какую ткань хочешь заменить">
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Название (если знаешь)" hint="Например: лён, вискоза, драп">
+          <Field
+            label="Название (если знаешь)"
+            hint="Например: лён, вискоза, драп"
+            id="analog-name"
+          >
             <input
+              id="analog-name"
               className={inputCls}
               list="fabric-names"
               value={name}
@@ -129,7 +142,23 @@ export default function AnalogPage() {
 
       {res.warnings.map((w) => (
         <Card key={w} accent>
-          <p>⚠️ {w}</p>
+          <p className="flex items-start gap-2">
+            <svg
+              className="shrink-0 mt-0.5 h-5 w-5 text-orange"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+              <path d="M12 9v4" />
+              <path d="M12 17h.01" />
+            </svg>
+            <span>{w}</span>
+          </p>
         </Card>
       ))}
 
@@ -155,11 +184,39 @@ export default function AnalogPage() {
                 </span>
               </div>
               <p className="text-sm text-ink-2">{a.fabric.composition}</p>
-              <p className="text-sm">
-                👍 {a.fabric.pros}
-                <br />
-                👎 {a.fabric.cons}
-              </p>
+              <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+                <span className="flex items-center gap-1 text-green">
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="20 6 9 17 4 12" />
+                  </svg>
+                  {a.fabric.pros}
+                </span>
+                <span className="flex items-center gap-1 text-thread">
+                  <svg
+                    className="h-4 w-4"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <line x1="18" y1="6" x2="6" y2="18" />
+                    <line x1="6" y1="6" x2="18" y2="18" />
+                  </svg>
+                  {a.fabric.cons}
+                </span>
+              </div>
               {a.differences.length > 0 && (
                 <p className="text-xs text-ink-3">{a.differences.join(" · ")}</p>
               )}
@@ -171,7 +228,7 @@ export default function AnalogPage() {
                 onChange={(e) => setReviews({ ...reviews, [a.fabric.id]: e.target.value })}
               />
               <button
-                className="text-sm text-ink-2 underline"
+                className="text-sm text-ink-2 underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                 onClick={() => setCompareId(a.fabric.id)}
               >
                 Сравнить бок о бок
@@ -234,7 +291,10 @@ export default function AnalogPage() {
         </Card>
       )}
 
-      <Link href={aiUrl(aiPrompt)} className={btnGhostCls}>
+      <Link
+        href={aiUrl(aiPrompt)}
+        className={`${btnGhostCls} focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-thread/30 focus-visible:ring-offset-2 focus-visible:ring-offset-paper`}
+      >
         Описать ткань словами — спросить помощника
       </Link>
     </PageShell>

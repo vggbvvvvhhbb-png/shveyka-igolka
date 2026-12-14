@@ -1,7 +1,8 @@
 "use client";
 
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useId } from "react";
+import { inputCls } from "@/components/ui";
 
 const categoryOptions = [
   { value: "", label: "Все категории" },
@@ -26,12 +27,19 @@ const stretchOptions = [
   { value: "high", label: "Высокая" },
 ];
 
+const selectCls =
+  "rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink transition-colors focus:border-green focus:ring-2 focus:ring-green/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-green/20";
+
 export function FabricFilters() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
 
   const [q, setQ] = useState(searchParams.get("q") ?? "");
+  const searchId = useId();
+  const categoryId = useId();
+  const weightId = useId();
+  const stretchId = useId();
 
   const category = searchParams.get("category") ?? "";
   const weight = searchParams.get("weight") ?? "";
@@ -68,26 +76,30 @@ export function FabricFilters() {
   return (
     <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:flex-wrap">
       <div className="flex-1 min-w-[12rem]">
-        <label htmlFor="fabric-search" className="sr-only">
+        <label htmlFor={searchId} className="sr-only">
           Поиск по названию
         </label>
         <input
-          id="fabric-search"
+          id={searchId}
           type="search"
           value={q}
           onChange={(e) => setQ((e.currentTarget as unknown as HTMLInputElement).value)}
           placeholder="Найти ткань…"
-          className="w-full rounded-plate border border-hair-2 bg-paper-hi px-4 py-2 text-base text-ink placeholder:text-ink-3 focus:ring-2 focus:ring-hair-2"
+          className={inputCls}
         />
       </div>
 
       <div className="flex gap-3 flex-wrap">
+        <label htmlFor={categoryId} className="sr-only">
+          Категория
+        </label>
         <select
+          id={categoryId}
           value={category}
           onChange={(e) =>
             updateParams({ category: (e.currentTarget as unknown as HTMLSelectElement).value })
           }
-          className="rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink focus:ring-2 focus:ring-hair-2"
+          className={selectCls}
         >
           {categoryOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -96,12 +108,16 @@ export function FabricFilters() {
           ))}
         </select>
 
+        <label htmlFor={weightId} className="sr-only">
+          Вес
+        </label>
         <select
+          id={weightId}
           value={weight}
           onChange={(e) =>
             updateParams({ weight: (e.currentTarget as unknown as HTMLSelectElement).value })
           }
-          className="rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink focus:ring-2 focus:ring-hair-2"
+          className={selectCls}
         >
           {weightOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -110,12 +126,16 @@ export function FabricFilters() {
           ))}
         </select>
 
+        <label htmlFor={stretchId} className="sr-only">
+          Растяжимость
+        </label>
         <select
+          id={stretchId}
           value={stretch}
           onChange={(e) =>
             updateParams({ stretch: (e.currentTarget as unknown as HTMLSelectElement).value })
           }
-          className="rounded-plate border border-hair-2 bg-paper-hi px-3 py-2 text-base text-ink focus:ring-2 focus:ring-hair-2"
+          className={selectCls}
         >
           {stretchOptions.map((o) => (
             <option key={o.value} value={o.value}>
@@ -131,7 +151,7 @@ export function FabricFilters() {
             setQ("");
             router.replace(pathname, { scroll: false });
           }}
-          className="rounded-plate border border-hair-2 px-4 py-2 text-base text-ink-2 hover:bg-wash transition-colors"
+          className="rounded-plate border border-hair-2 px-4 py-2 text-base text-ink-2 hover:bg-wash transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-hair-2"
         >
           Сбросить фильтры
         </button>
