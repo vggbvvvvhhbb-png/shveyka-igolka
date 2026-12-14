@@ -37,6 +37,22 @@ export type ClassRequirement = {
   requiredElements: string[];
   /** Правила класса: имя правила → его параметры. */
   rules: Record<string, unknown>;
+  /** Обязательные параметры спецификации для этого класса. */
+  requiredSpec?: Partial<{
+    sleeve: string[];
+    collar: string[];
+    closure: string[];
+    dartPlacement: string[];
+    silhouette: string[];
+  }>;
+  /** Запрещённые параметры спецификации для этого класса. */
+  forbiddenSpec?: Partial<{
+    sleeve: string[];
+    collar: string[];
+    closure: string[];
+    dartPlacement: string[];
+    silhouette: string[];
+  }>;
 };
 
 /** Реестр требований к классам. */
@@ -94,7 +110,11 @@ export function classOfSpec(spec: DesignSpec): string | null {
   if (garment === "skirt" && silhouette === "straight") return "pencil-skirt";
   if (garment === "skirt" && silhouette === "circle") return "gored-skirt";
   if (garment === "dress" && silhouette === "aline") return "a-line-dress";
-  if (garment === "jacket" || garment === "coat") return "fitted-jacket";
+  if (garment === "jacket" || garment === "coat") {
+    // Жакет прямого/коробчатого силуэта: без вытачек по груди, со застёжкой
+    if (silhouette === "straight") return "boxy-jacket";
+    return "fitted-jacket";
+  }
   return null;
 }
 
@@ -200,6 +220,22 @@ function checkClassRules(pieces: PatternPiece[], requirement: ClassRequirement):
           `Для класса «${requirement.label}» верхние углы деталей должны быть сглажены: ` +
           `острый угол в талии не сшивается.`,
         pieces: sharp.map((piece) => piece.id),
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+  }
+
+  // Запрет формообразующего по груди для жакта прямого/коробчатого силуэта
+  if (requirement.rules["forbidden-bust-shaping"] !== undefined) {
+    const withBustShaping = panels.filter((piece) => hasBustShaping(piece));
+    if (withBustShaping.length > 0) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» не допускаются вытачки и рельефные швы по груди. ` +
+          `Найдено деталей с формообразующим по груди: ${withBustShaping.length}.`,
+        pieces: withBustShaping.map((piece) => piece.id),
         source: { book: "class-requirements.json", page: 1 },
       });
     }
@@ -408,4 +444,149 @@ function waistYAt(segment: Segment, x: number): number | null {
   const t = (x - a.x) / (b.x - a.x);
   if (t < 0 || t > 1) return Math.min(a.y, b.y);
   return a.y + (b.y - a.y) * t;
+}
+
+/**
+ * Предварительная проверка спецификации против требований класса (pre-gate).
+ *
+ * Проверяет объявленные параметры спецификации (dartPlacement, sleeve, collar,
+ * closure, silhouette) на соответствие требованиям класса ДО компиляции.
+ * Если противоречие — возвращает ошибку с предложением переклассификации
+ * или честного отказа.
+ */
+export function checkClassSpecPreGate(
+  spec: DesignSpec,
+  requestedClass: string | null
+): { ok: boolean; issues: QcIssue[]; suggestedClass?: string } {
+  const issues: QcIssue[] = [];
+
+  if (!requestedClass) return { ok: true, issues: [] };
+
+  const registry = classRequirements();
+  const requirement = registry.classes[requestedClass];
+  if (!requirement) return { ok: true, issues: [] };
+
+  // Проверка обязательных параметров спецификации
+  if (requirement.requiredSpec) {
+    const req = requirement.requiredSpec;
+    if (req.sleeve && spec.sleeve && !req.sleeve.includes(spec.sleeve)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» нужен рукав: ${req.sleeve.join(" или ")}, ` +
+          `а указано: ${spec.sleeve}.`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+    if (req.closure && spec.closure && !req.closure.includes(spec.closure)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» нужна застёжка: ${req.closure.join(" или ")}, ` +
+          `а указана: ${spec.closure}.`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+    if (req.silhouette && spec.silhouette && !req.silhouette.includes(spec.silhouette)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» нужен силуэт: ${req.silhouette.join(" или ")}, ` +
+          `а указан: ${spec.silhouette}.`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+  }
+
+  // Проверка запрещённых параметров спецификации
+  if (requirement.forbiddenSpec) {
+    const forb = requirement.forbiddenSpec;
+    if (forb.dartPlacement && spec.dartPlacement && forb.dartPlacement.includes(spec.dartPlacement)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» не допускается расположение вытачек «${spec.dartPlacement}». ` +
+          `Замысел противоречит классу: отрицание вытачек требует класса без вытачек.`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+    if (forb.silhouette && spec.silhouette && forb.silhouette.includes(spec.silhouette)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» не допускается силуэт «${spec.silhouette}».`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+    if (forb.waistFinish && spec.waistFinish && forb.waistFinish.includes(spec.waistFinish)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» не допускается обработка талии «${spec.waistFinish}». ` +
+          `Запрошенный класс требует пояс или иную обработку талии.`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+    if (forb.closure && spec.closure && forb.closure.includes(spec.closure)) {
+      issues.push({
+        level: "error",
+        code: "CLASS_SUBSTITUTION",
+        human:
+          `Для класса «${requirement.label}» не допускается отсутствие застёжки. ` +
+          `Запрошенный класс требует застёжку.`,
+        pieces: [],
+        source: { book: "class-requirements.json", page: 1 },
+      });
+    }
+  }
+
+  if (issues.length > 0) {
+    // Попытка переклассификации: ищем класс, который подходит под текущие параметры
+    const suggested = findCompatibleClass(spec, requestedClass);
+    return { ok: false, issues, suggestedClass: suggested };
+  }
+
+  return { ok: true, issues: [] };
+}
+
+/**
+ * Поиск совместимого класса для заданных параметров спецификации.
+ *
+ * Возвращает идентификатор класса, который не противоречит объявленным
+ * параметрам, или null, если подходящего класса нет.
+ */
+function findCompatibleClass(spec: DesignSpec, excludeClass: string): string | null {
+  const registry = classRequirements();
+  for (const [classId, requirement] of Object.entries(registry.classes)) {
+    if (classId === excludeClass) continue;
+
+    let compatible = true;
+
+    if (requirement.requiredSpec) {
+      const req = requirement.requiredSpec;
+      if (req.sleeve && spec.sleeve && !req.sleeve.includes(spec.sleeve)) compatible = false;
+      if (req.closure && spec.closure && !req.closure.includes(spec.closure)) compatible = false;
+      if (req.silhouette && spec.silhouette && !req.silhouette.includes(spec.silhouette)) compatible = false;
+    }
+    if (requirement.forbiddenSpec) {
+      const forb = requirement.forbiddenSpec;
+      if (forb.dartPlacement && spec.dartPlacement && forb.dartPlacement.includes(spec.dartPlacement)) compatible = false;
+      if (forb.silhouette && spec.silhouette && forb.silhouette.includes(spec.silhouette)) compatible = false;
+    }
+
+    if (compatible) return classId;
+  }
+  return null;
 }

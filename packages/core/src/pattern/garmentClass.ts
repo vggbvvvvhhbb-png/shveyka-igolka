@@ -29,6 +29,7 @@ export type GarmentClassId =
   | "gored-skirt"
   | "a-line-dress"
   | "fitted-jacket"
+  | "boxy-jacket"
   | "elastic-skirt"
   | "straight-dress"
   | "shirt-dress"
@@ -72,7 +73,7 @@ export const GARMENT_CLASSES: Record<GarmentClassId, GarmentClass> = {
     id: "pencil-skirt",
     label: "Юбка-карандаш",
     catalogTypes: [],
-    hints: ["карандаш", "pencil skirt"],
+    hints: ["карандаш", "pencil skirt", "юбка карандаш", "юбка-карандаш"],
   },
   "gored-skirt": {
     id: "gored-skirt",
@@ -90,7 +91,24 @@ export const GARMENT_CLASSES: Record<GarmentClassId, GarmentClass> = {
     id: "fitted-jacket",
     label: "Приталенный жакет",
     catalogTypes: [],
-    hints: ["жакет", "пиджак"],
+    hints: ["жакет", "пиджак", "приталенный жакет", "приталенный пиджак"],
+  },
+  "boxy-jacket": {
+    id: "boxy-jacket",
+    label: "Жакет прямой/коробчатый",
+    catalogTypes: [],
+    hints: [
+      "жакет в пижамном стиле",
+      "пижамный жакет",
+      "прямой и свободный жакет",
+      "прямой свободный жакет",
+      "без вытачек жакет",
+      "без рельефов жакет",
+      "коробчатый жакет",
+      "коробчатый пиджак",
+      "прямой силуэт жакет",
+      "boxy jacket",
+    ],
   },
   "elastic-skirt": {
     id: "elastic-skirt",
@@ -169,8 +187,11 @@ export function normalizeClassText(text: string): string {
  * Возвращает `null`, если класс не назван: «юбка» без уточнений — это не
  * «юбка на резинке» и не «юбка-карандаш», и гадать здесь нельзя.
  *
- * Если слова нашлись у нескольких классов, побеждает тот, кто стоит выше в
- * словаре: порядок словаря — это порядокSpecificity, а не случайность.
+ * Приоритет подсказок:
+ * 1. Количество слов в подсказке (многословные важнее однословных)
+ * 2. Длина подсказки в символах
+ * 3. Порядок в словаре (GARMENT_CLASS_IDS)
+ *
  * «Юбка-карандаш на резинке» — это юбка-карандаш, а не юбка на резинке:
  * форма изделия важнее способа её кроя.
  */
@@ -178,14 +199,33 @@ export function detectGarmentClass(text: string): GarmentClassId | null {
   const normalized = normalizeClassText(text);
   if (!normalized) return null;
 
-  for (const id of GARMENT_CLASS_IDS) {
+  let bestMatch: {
+    id: GarmentClassId;
+    hintWords: number;
+    hintLength: number;
+    dictOrder: number;
+  } | null = null;
+
+  for (let dictOrder = 0; dictOrder < GARMENT_CLASS_IDS.length; dictOrder++) {
+    const id = GARMENT_CLASS_IDS[dictOrder];
     for (const hint of GARMENT_CLASSES[id].hints) {
-      // Слово приводится к тому же виду, что и текст: «а-силуэт» и
-      // «а силуэт» — одно и то же, а иначе подсказка никогда не сработала бы.
-      if (normalized.includes(normalizeClassText(hint))) return id;
+      const normalizedHint = normalizeClassText(hint);
+      if (normalized.includes(normalizedHint)) {
+        const hintWords = normalizedHint.split(" ").length;
+        const hintLength = normalizedHint.length;
+        if (
+          !bestMatch ||
+          hintWords > bestMatch.hintWords ||
+          (hintWords === bestMatch.hintWords && hintLength > bestMatch.hintLength) ||
+          (hintWords === bestMatch.hintWords && hintLength === bestMatch.hintLength && dictOrder < bestMatch.dictOrder)
+        ) {
+          bestMatch = { id, hintWords, hintLength, dictOrder };
+        }
+      }
     }
   }
-  return null;
+
+  return bestMatch?.id ?? null;
 }
 
 /** Класс записи каталога по её типу изделия. */

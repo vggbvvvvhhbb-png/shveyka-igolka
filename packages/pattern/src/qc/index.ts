@@ -446,8 +446,9 @@ export function checkNotches(pieces: PatternPiece[]): QcIssue[] {
  * Проверка минимальной ширины низа.
  *
  * По Pivnick (гл. IV): «Usually the minimum sweep for comfort is the width of
- * the hip plus 6 inches». Проверка касается прямых юбок; у круглых размах
- * заведомо больше, поэтому правило для них не применяется.
+ * the hip plus 6 inches». Проверка касается замкнутых низовых изделий без
+ * переда-застёжки; у круглых размах заведомо больше, поэтому правило для них
+ * не применяется. Жакет с застёжкой освобождён (путь надевания, G7).
  *
  * Размах считается по **всему изделию**, а не по одной детали: низ
  * клиньевой юбки собран из N клиньев, и проверка каждого по отдельности
@@ -458,7 +459,7 @@ export function checkHemMin(
   pieces: PatternPiece[],
   hipMm: number | undefined,
   silhouette: DesignSpec["silhouette"],
-  garment?: string
+  spec?: DesignSpec
 ): QcIssue[] {
   if (hipMm === undefined) return [];
   if (silhouette === "circle" || silhouette === "half-circle" || silhouette === "quarter-circle") {
@@ -466,11 +467,16 @@ export function checkHemMin(
   }
   // Комбинация — не юбка: её низ не размах, а обхват, и правило «бёдра плюс
   // 6 дюймов» к ней не относится.
-  if (garment === "slip") return [];
+  if (spec?.garment === "slip") return [];
   // У брюк низ — измеренная ширина штанины, а не размах: по книге «Measure
   // any desired width for the bottom of the trouser» (Pivnick 1949, стр. 261).
   // Требование «бёдра плюс 6 дюймов» к ним не относится.
-  if (garment === "trousers") return [];
+  if (spec?.garment === "trousers") return [];
+  // Жакет с застёжкой — путь надевания через застёжку (G7), размах низа не
+  // ограничивается правилом юбки.
+  if ((spec?.garment === "jacket" || spec?.garment === "coat") && spec?.closure !== "none") {
+    return [];
+  }
   const issues: QcIssue[] = [];
   const required = hipMm + HEM_MIN_EXTRA_MM;
 
@@ -491,13 +497,20 @@ export function checkHemMin(
   );
   if (sweep === 0) return [];
   if (sweep < required) {
+    // Существительное из ярлыка класса, не «юбка» hardcoded
+    const classLabel = spec?.garmentClass
+      ? (() => {
+          const { GARMENT_CLASSES } = require("@shveyka/core/pattern/garmentClass");
+          return GARMENT_CLASSES[spec.garmentClass as keyof typeof GARMENT_CLASSES]?.label ?? "изделие";
+        })()
+      : "изделие";
     issues.push({
       level: "warn",
       code: "HEM_MIN",
       human:
-        `Размах низа изделия — ${sweep.toFixed(0)} мм, ` +
+        `Размах низа ${classLabel} — ${sweep.toFixed(0)} мм, ` +
         `а для комфорта нужно от ${required.toFixed(0)} мм (обхват бёдер + ${HEM_MIN_EXTRA_MM} мм). ` +
-        `Без шлицы такая юбка будет задирать.`,
+        `Без шлицы такое ${classLabel.toLowerCase()} будет задирать.`,
       pieces: hemPieces.map((piece) => piece.id),
       source: { book: "Pivnick 1949", page: 32 },
     });
@@ -904,7 +917,7 @@ export function runQc(
       ...checkLapelNotch(pieces),
       ...checkProportionStatuses(spec.garment, { release: context?.release ?? false }),
       ...checkSleeveEase(pieces, spec),
-      ...checkHemMin(pieces, hipMm, spec.silhouette, spec.garment),
+      ...checkHemMin(pieces, hipMm, spec.silhouette, spec),
       ...checkTrouserSeams(pieces)
     );
     if (expectedWaistMm !== undefined && !WAIST_IS_NOT_GIRTH.has(spec.garment)) {

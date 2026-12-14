@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { extractJson } from "@shveyka/core";
 import { detectGarmentClass, garmentClassLabel } from "@shveyka/core/pattern/garmentClass";
+import { checkClassSpecPreGate } from "@shveyka/pattern/qc/class-requirements";
 import type { GarmentClassId } from "@shveyka/core/pattern/garmentClass";
 import { chat, modelChain, type ChatTurn } from "@shveyka/core/ai/llm";
 import { dedupeSources, exaSearch } from "@shveyka/core/ai/exa";
@@ -686,6 +687,23 @@ export async function runRedThread(
     return { pattern: null, plan, program, trace, failure };
   }
 
+  // Pre-gate: проверка требований класса против объявленных параметров спецификации
+  const preGate = checkClassSpecPreGate(spec, requestedClass ?? undefined);
+  if (!preGate.ok) {
+    for (const issue of preGate.issues) {
+      emit({ t: "qc", level: issue.level, code: issue.code, human: issue.human, pieces: issue.pieces });
+    }
+    let failure = preGate.issues.map((i) => i.human).join("; ");
+    if (preGate.suggestedClass) {
+      const suggestedLabel = garmentClassLabel(preGate.suggestedClass as any);
+      failure += ` Рекомендуемый класс: «${suggestedLabel}». Уточните замысел или смените класс.`;
+    } else {
+      failure += ` Подходящего класса в базе нет. Уточните замысел.`;
+    }
+    emit({ t: "error", message: failure });
+    return { pattern: null, plan, program, trace, failure };
+  }
+
   let pieces: PatternPiece[];
   let qc: QcReport;
   try {
@@ -751,6 +769,20 @@ export async function runRedThread(
     });
   }
 
+  // Проверка QC: если есть ошибки — не публикуем и не выдаём «Готово»
+  const hasErrors = qc.issues.some((issue) => issue.level === "error");
+  const hasWarnings = qc.issues.some((issue) => issue.level === "warn");
+
+  if (hasErrors) {
+    // Ошибки QC: изделие не выдано, причины в трассе
+    const errorMessages = qc.issues
+      .filter((issue) => issue.level === "error")
+      .map((issue) => issue.human);
+    const failure = `Не выдано: ${errorMessages.join("; ")}`;
+    emit({ t: "notice", agent: "Контролёр", message: failure });
+    return { pattern, plan, program, trace, failure };
+  }
+
   let pdfUrl = "";
   let pages = 0;
   if (deps.publish) {
@@ -761,6 +793,13 @@ export async function runRedThread(
     });
     pdfUrl = published.pdfUrl;
     pages = published.pages;
+  }
+
+  // «Готово» при 0 страницах запрещено
+  if (pages === 0) {
+    const failure = "Не выдано: PDF не сформирован (0 страниц).";
+    emit({ t: "notice", agent: "Контролёр", message: failure });
+    return { pattern, plan, program, trace, failure };
   }
 
   emit({ t: "done", pdfUrl, pages, spec });

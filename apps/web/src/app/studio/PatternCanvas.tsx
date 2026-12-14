@@ -93,7 +93,7 @@ export type CanvasTool = "select" | "measure";
 export type CanvasMode = "pieces" | "sheets";
 
 export type PatternCanvasProps = {
-  pieces: PatternPiece[];
+  pieces: readonly PatternPiece[];
   /** Показывать припуски на швы. */
   showAllowance?: boolean;
   /**
@@ -175,9 +175,23 @@ export function PatternCanvas({
   handles = [],
   onHandleDrag,
 }: PatternCanvasProps) {
-  const view = useMemo(() => {
-    // Та же раскладка, что и в PDF: полотно подогнано под целое число листов.
-    const { placed } = layoutForPrint(pieces, { maxWidthMm: fabricWidthMm, gapMm: 20 });
+  // Вспомогательная функция для создания хеша контура детали.
+  const computeOutlineHash = useCallback((outline: PatternPiece["outline"]): string => {
+    return outline.map((s) => {
+      if (s.kind === "line") {
+        return `line:${s.a.x.toFixed(1)}:${s.a.y.toFixed(1)}:${s.b.x.toFixed(1)}:${s.b.y.toFixed(1)}`;
+      } else if (s.kind === "arc") {
+        return `arc:${s.center.x.toFixed(1)}:${s.center.y.toFixed(1)}:${s.r.toFixed(1)}:${s.from.toFixed(1)}:${s.to.toFixed(1)}`;
+      } else if (s.kind === "bezier") {
+        return `bezier:${s.a.x.toFixed(1)}:${s.a.y.toFixed(1)}:${s.c1.x.toFixed(1)}:${s.c1.y.toFixed(1)}:${s.c2.x.toFixed(1)}:${s.c2.y.toFixed(1)}:${s.b.x.toFixed(1)}:${s.b.y.toFixed(1)}`;
+      }
+      return "unknown";
+    }).join('|');
+  }, []);
+
+  // Общая раскладка: вычисляем один раз и используем в dimensionsCache и view.
+  const layout = useMemo(() => {
+    const { placed } = layoutForPrint(pieces as PatternPiece[], { maxWidthMm: fabricWidthMm, gapMm: 20 });
 
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
@@ -202,45 +216,74 @@ export function PatternCanvas({
     const width = maxX - minX + PADDING_MM * 2;
     const height = maxY - minY + PADDING_MM * 2;
 
+    // Предварительно вычисляем хеши контуров для всех деталей.
+    const placedWithHash = placed.map((item) => ({
+      ...item,
+      outlineHash: computeOutlineHash(item.piece.outline),
+      dx: item.offset.x + shiftX,
+      dy: item.offset.y + shiftY,
+    }));
+
+    return { placed: placedWithHash, shiftX, shiftY, width, height, minX, minY, maxX, maxY };
+  }, [pieces, fabricWidthMm, computeOutlineHash]);
+
+  // Кэшируем размерные подписи для каждой детали, чтобы не пересчитывать их при каждом рендере.
+  // Ключ кэша: id детали + её outline + смещение + уровень размеров + fabricWidthMm.
+  const dimensionsCache = useMemo(() => {
+    if (!showDimensions) return new Map();
+
+    const cache = new Map<string, ReturnType<typeof pieceDimensions>>();
+
+    for (const item of layout.placed) {
+      const cacheKey = `${item.piece.id}:${item.outlineHash}:${item.dx.toFixed(1)}:${item.dy.toFixed(1)}:${dimensionLevel}:${fabricWidthMm}`;
+
+      if (!cache.has(cacheKey)) {
+        const dims = pieceDimensions({
+          ...item.piece,
+          outline: translatePath(item.piece.outline, item.dx, item.dy),
+          grain: {
+            from: { x: item.piece.grain.from.x + item.dx, y: item.piece.grain.from.y + item.dy },
+            to: { x: item.piece.grain.to.x + item.dx, y: item.piece.grain.to.y + item.dy },
+          },
+        });
+        cache.set(cacheKey, dims);
+      }
+    }
+
+    return cache;
+  }, [layout.placed, showDimensions, dimensionLevel, fabricWidthMm]);
+
+  const view = useMemo(() => {
+    const { placed, shiftX, shiftY, width, height } = layout;
+
     // Сетка листов печати: по ней и по краям листа виден чертёж.
-    const grid = tileGrid(maxX - minX, maxY - minY);
+    const grid = tileGrid(width - PADDING_MM * 2, height - PADDING_MM * 2);
 
     const items = placed.map((item) => {
       const paths = pieceSvgPaths(item.piece);
       const box = pathBBox(item.piece.outline);
-      const dx = item.offset.x + shiftX;
-      const dy = item.offset.y + shiftY;
       return {
         piece: item.piece,
         paths,
-        transform: `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`,
+        transform: `translate(${item.dx.toFixed(2)} ${item.dy.toFixed(2)})`,
         // Смещение в координатах чертежа: по нему ищется ребро под курсором.
-        offset: { x: dx, y: dy },
+        offset: { x: item.dx, y: item.dy },
         // Подпись ставим у левого нижнего угла детали — в координатах ядра.
         label: {
-          x: dx + box.minX + 8,
-          y: dy + box.minY + 8,
+          x: item.dx + box.minX + 8,
+          y: item.dy + box.minY + 8,
         },
       };
     });
 
-    // Размерные подписи считаем по деталям, сдвинутым на своё место.
-    // Уровень отсекает лишние подписи: на телефоне десятки чисел нечитаемы.
+    // Размерные подписи берём из кэша и фильтруем по уровню.
     const dimensions = showDimensions
       ? placed
           .flatMap((item) => {
-            const dx = item.offset.x + shiftX;
-            const dy = item.offset.y + shiftY;
-            return pieceDimensions({
-              ...item.piece,
-              outline: translatePath(item.piece.outline, dx, dy),
-              grain: {
-                from: { x: item.piece.grain.from.x + dx, y: item.piece.grain.from.y + dy },
-                to: { x: item.piece.grain.to.x + dx, y: item.piece.grain.to.y + dy },
-              },
-            });
+            const cacheKey = `${item.piece.id}:${item.outlineHash}:${item.dx.toFixed(1)}:${item.dy.toFixed(1)}:${dimensionLevel}:${fabricWidthMm}`;
+            const cached = dimensionsCache.get(cacheKey);
+            return cached ? cached.filter((d: { kind: string }) => dimensionVisibleAtLevel(dimensionLevel, d.kind as "width" | "height" | "edge" | "radius" | "angle")) : [];
           })
-          .filter((dimension) => dimensionVisibleAtLevel(dimensionLevel, dimension.kind))
       : [];
 
     return {
@@ -254,7 +297,7 @@ export function PatternCanvas({
       dimensionPath: dimensionLinesPath(dimensions),
       dimensionArcs: dimensionArcsPath(dimensions),
     };
-  }, [pieces, showDimensions, dimensionLevel, fabricWidthMm]);
+  }, [layout, showDimensions, dimensionLevel, fabricWidthMm, dimensionsCache]);
 
   // Размер собранного полотна приходит от самого холста: он считает сетку листов.
   const [sheetSize, setSheetSize] = useState<{ width: number; height: number } | null>(null);
@@ -275,6 +318,7 @@ export function PatternCanvas({
     zoomOut,
     fit,
     focusOn,
+    pan,
     onPointerDown,
     onPointerMove,
     onPointerUp,
@@ -380,15 +424,21 @@ export function PatternCanvas({
   // Парный шов: для наведённого и для выбранного ребра.
   const hoverPartner = useMemo(
     () =>
-      hover ? seamPartner(pieces, { pieceId: hover.pieceId, edgeName: hover.edgeName }) : null,
+      hover ? seamPartner(pieces as PatternPiece[], { pieceId: hover.pieceId, edgeName: hover.edgeName }) : null,
     [hover, pieces]
   );
   const selectedPartner = useMemo(
     () =>
       selected
-        ? seamPartner(pieces, { pieceId: selected.pieceId, edgeName: selected.edgeName })
+        ? seamPartner(pieces as PatternPiece[], { pieceId: selected.pieceId, edgeName: selected.edgeName })
         : null,
     [selected, pieces]
+  );
+
+  // Memoize selected partner piece name for display to avoid repeated .find() in JSX
+  const selectedPartnerPieceName = useMemo(
+    () => selectedPartner ? pieces.find((p) => p.id === selectedPartner.pieceId)?.name ?? "" : "",
+    [selectedPartner, pieces]
   );
 
   /** Отклик родителю: какое ребро выбрано. */
@@ -401,8 +451,101 @@ export function PatternCanvas({
    *
    * Захват ручки должен быть таким же удобным, как захват шва: пять
    * экранных пикселей, переведённые в миллиметры чертежа.
+   * На touch-устройствах делаем мишень 44px (WCAG minimum touch target) для удобства пальца.
    */
-  const handleGrabRadiusMm = PICK_TOLERANCE_PX / Math.max(zoomView.scale, 0.0001);
+  const isTouchDevice =
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: coarse)").matches;
+  const handleGrabRadiusPx = isTouchDevice ? 22 : PICK_TOLERANCE_PX; // 22px радиус = 44px диаметр (WCAG)
+  const handleGrabRadiusMm = handleGrabRadiusPx / Math.max(zoomView.scale, 0.0001);
+
+  /**
+   * Клавиатурная навигация по ручкам.
+   *
+   * Tab — переключение фокуса между ручками.
+   * Стрелки — перемещение выбранной ручки (в режиме фокуса ручки).
+   * Enter/Space — подтверждение позиции.
+   * Escape — отмена/снятие фокуса.
+   */
+  const [focusedHandleIndex, setFocusedHandleIndex] = useState<number | null>(null);
+  const allHandles = useMemo(() => {
+    const result: EditHandle[] = [];
+    for (const handle of handles) {
+      const piece = pieces.find((p) => p.id === handle.pieceId);
+      if (piece) result.push(handle);
+    }
+    return result;
+  }, [handles, pieces]);
+
+  // Клавиатурные сокращения для ручек.
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      const target = event.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
+        return;
+      }
+
+      // Если есть фокус на ручке — обрабатываем стрелки для перемещения
+      if (focusedHandleIndex !== null && focusedHandleIndex < allHandles.length) {
+        const handle = allHandles[focusedHandleIndex];
+        const MOVE_STEP_MM = event.shiftKey ? 10 : 1; // мм за нажатие, Shift = быстрее
+
+        switch (event.key) {
+          case "ArrowLeft":
+            event.preventDefault();
+            onHandleDrag?.(handle.id, { x: handle.point.x - MOVE_STEP_MM, y: handle.point.y });
+            break;
+          case "ArrowRight":
+            event.preventDefault();
+            onHandleDrag?.(handle.id, { x: handle.point.x + MOVE_STEP_MM, y: handle.point.y });
+            break;
+          case "ArrowUp":
+            event.preventDefault();
+            onHandleDrag?.(handle.id, { x: handle.point.x, y: handle.point.y + MOVE_STEP_MM });
+            break;
+          case "ArrowDown":
+            event.preventDefault();
+            onHandleDrag?.(handle.id, { x: handle.point.x, y: handle.point.y - MOVE_STEP_MM });
+            break;
+          case "Enter":
+          case " ":
+            event.preventDefault();
+            setFocusedHandleIndex(null); // подтверждаем и снимаем фокус
+            break;
+          case "Escape":
+            event.preventDefault();
+            setFocusedHandleIndex(null); // отмена
+            break;
+          case "Tab": {
+            // Tab переключает фокус на следующую ручку
+            event.preventDefault();
+            const nextIndex = (focusedHandleIndex + 1) % allHandles.length;
+            setFocusedHandleIndex(nextIndex);
+            break;
+          }
+        }
+        return;
+      }
+
+      // Если фокуса на ручке нет — Tab входит в режим ручек
+      if (event.key === "Tab" && allHandles.length > 0) {
+        event.preventDefault();
+        setFocusedHandleIndex(0);
+        return;
+      }
+
+      // Escape снимает фокус с ручки
+      if (event.key === "Escape" && focusedHandleIndex !== null) {
+        event.preventDefault();
+        setFocusedHandleIndex(null);
+        return;
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [focusedHandleIndex, allHandles, onHandleDrag]);
 
   /**
    * Захват ручки.
@@ -462,6 +605,76 @@ export function PatternCanvas({
     },
     [corePoint, drag, onHandleDrag, view.items]
   );
+
+  /** Отмена перетаскивания ручки по Escape. */
+  const cancelHandleDrag = useCallback(() => {
+    setDrag(null);
+  }, []);
+
+  /** Клавиатурные сокращения для холста. */
+  useEffect(() => {
+    const PAN_STEP_PX = 50; // пикселей за нажатие стрелки
+
+    function onKeyDown(event: KeyboardEvent) {
+      // Не перехватываем ввод в полях.
+      const target = event.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
+        return;
+      }
+
+      switch (event.key) {
+        case "Escape":
+          if (drag) {
+            event.preventDefault();
+            cancelHandleDrag();
+          }
+          break;
+        case "+":
+        case "=":
+          event.preventDefault();
+          zoomIn();
+          break;
+        case "-":
+        case "_":
+          event.preventDefault();
+          zoomOut();
+          break;
+        case "0":
+          event.preventDefault();
+          fit();
+          break;
+        case "f":
+        case "F":
+          event.preventDefault();
+          fit();
+          break;
+        case "m":
+        case "M":
+          event.preventDefault();
+          setTool((current) => (current === "select" ? "measure" : "select"));
+          break;
+        case "ArrowLeft":
+          event.preventDefault();
+          pan(-PAN_STEP_PX, 0);
+          break;
+        case "ArrowRight":
+          event.preventDefault();
+          pan(PAN_STEP_PX, 0);
+          break;
+        case "ArrowUp":
+          event.preventDefault();
+          pan(0, -PAN_STEP_PX);
+          break;
+        case "ArrowDown":
+          event.preventDefault();
+          pan(0, PAN_STEP_PX);
+          break;
+      }
+    }
+
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drag, cancelHandleDrag, zoomIn, zoomOut, fit, pan]);
 
   /** Движение указателя: подсветка ребра и пары. */
   const handlePointerMove = useCallback(
@@ -532,7 +745,9 @@ export function PatternCanvas({
   const rulerFontMm = fontSizeMm(LABEL_PX.ruler, zoomView.scale);
   const measureFontMm = fontSizeMm(LABEL_PX.measure, zoomView.scale);
   // Точка-ручка: тоже экранный размер, иначе на уменьшенном чертеже её нет.
-  const handleRadiusMm = fontSizeMm(HANDLE_PX, zoomView.scale);
+  // На touch-устройствах делаем ручку крупнее (12 пикселей) для удобства пальца.
+  const handleRadiusPx = isTouchDevice ? 12 : HANDLE_PX;
+  const handleRadiusMm = fontSizeMm(handleRadiusPx, zoomView.scale);
 
   // Сетка: линии через весь холст с шагом, подходящим под масштаб.
   const gridLines = useMemo(() => {
@@ -685,11 +900,13 @@ export function PatternCanvas({
         >
           {mode === "sheets" ? (
             <SheetCanvas
-              pieces={pieces}
+              pieces={pieces as PatternPiece[]}
               showAllowance={showAllowance}
               showDimensions={showDimensions}
               highlightPieces={highlightPieces}
               onSize={handleSheetSize}
+              focusPieceId={focusPieceId}
+              focusOn={focusOn}
             />
           ) : (
             <svg
@@ -766,47 +983,82 @@ export function PatternCanvas({
                       />
                       {handles
                         .filter((handle) => handle.pieceId === item.piece.id)
-                        .map((handle) => (
-                          <g
-                            key={handle.id}
-                            style={{ cursor: "grab" }}
-                            onPointerDown={(event) => startHandleDrag(event, handle)}
-                            onPointerMove={moveHandleDrag}
-                            onPointerUp={endHandleDrag}
-                            onPointerCancel={endHandleDrag}
-                          >
-                            {/* Невидимая мишень: ручка должна попадать под курсор
-                                так же надёжно, как шов. Радиус в миллиметрах — те же
-                                5 экранных пикселей, что и допуск захвата ребра. */}
-                            <circle
-                              cx={handle.point.x}
-                              cy={handle.point.y}
-                              r={handleGrabRadiusMm}
-                              fill="transparent"
-                            />
-                            <circle
-                              cx={handle.point.x}
-                              cy={handle.point.y}
-                              r={handleRadiusMm}
-                              fill="var(--thread)"
-                              stroke="var(--paper)"
-                              strokeWidth={STROKE_PX.highlight}
-                              vectorEffect="non-scaling-stroke"
-                            />
-                            {drag?.id === handle.id && (
+                        .map((handle, _index) => {
+                          const handleGlobalIndex = allHandles.findIndex((h) => h.id === handle.id);
+                          const isFocused = focusedHandleIndex === handleGlobalIndex;
+                          const isDragging = drag?.id === handle.id;
+
+                          return (
+                            <g
+                              key={handle.id}
+                              style={{ cursor: "grab" }}
+                              onPointerDown={(event) => startHandleDrag(event, handle)}
+                              onPointerMove={moveHandleDrag}
+                              onPointerUp={endHandleDrag}
+                              onPointerCancel={endHandleDrag}
+                              // Клавиатурный фокус для ручек
+                              tabIndex={0}
+                              onFocus={() => setFocusedHandleIndex(handleGlobalIndex)}
+                              onBlur={() => setFocusedHandleIndex(null)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Enter" || e.key === " ") {
+                                  e.preventDefault();
+                                  setFocusedHandleIndex(null);
+                                } else if (e.key === "Escape") {
+                                  e.preventDefault();
+                                  setFocusedHandleIndex(null);
+                                } else if (e.key === "Tab") {
+                                  e.preventDefault();
+                                  const nextIndex = (handleGlobalIndex + 1) % allHandles.length;
+                                  setFocusedHandleIndex(nextIndex);
+                                }
+                              }}
+                            >
+                              {/* Невидимая мишень: ручка должна попадать под курсор
+                                  так же надёжно, как шов. На touch — 44px (WCAG), на мыши — 5px. */}
                               <circle
-                                cx={drag.point.x}
-                                cy={drag.point.y}
+                                cx={handle.point.x}
+                                cy={handle.point.y}
+                                r={handleGrabRadiusMm}
+                                fill="transparent"
+                              />
+                              <circle
+                                cx={handle.point.x}
+                                cy={handle.point.y}
                                 r={handleRadiusMm}
-                                fill="none"
-                                stroke="var(--thread)"
-                                strokeWidth={STROKE_PX.grain}
-                                strokeDasharray="1.5 1"
+                                fill="var(--thread)"
+                                stroke={isFocused ? "var(--accent)" : "var(--paper)"}
+                                strokeWidth={isFocused ? STROKE_PX.highlight * 2 : STROKE_PX.highlight}
                                 vectorEffect="non-scaling-stroke"
                               />
-                            )}
-                          </g>
-                        ))}
+                              {/* Индикатор фокуса: кольцо вокруг ручки */}
+                              {isFocused && (
+                                <circle
+                                  cx={handle.point.x}
+                                  cy={handle.point.y}
+                                  r={handleRadiusMm + 3 / Math.max(zoomView.scale, 0.0001)}
+                                  fill="none"
+                                  stroke="var(--accent)"
+                                  strokeWidth={2 / Math.max(zoomView.scale, 0.0001)}
+                                  strokeDasharray="3 2"
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                              )}
+                              {isDragging && (
+                                <circle
+                                  cx={drag.point.x}
+                                  cy={drag.point.y}
+                                  r={handleRadiusMm}
+                                  fill="none"
+                                  stroke="var(--thread)"
+                                  strokeWidth={STROKE_PX.grain}
+                                  strokeDasharray="1.5 1"
+                                  vectorEffect="non-scaling-stroke"
+                                />
+                              )}
+                            </g>
+                          );
+                        })}
                     </g>
                   );
                 })}
@@ -988,7 +1240,7 @@ export function PatternCanvas({
         <p className="mt-2 text-xs text-ink-3">
           {`Выбран шов «${selected.edgeName || "без имени"}» — ${selected.lengthMm.toFixed(0)} мм.`}
           {selectedPartner
-            ? ` Парный шов: деталь «${pieces.find((item) => item.id === selectedPartner.pieceId)?.name ?? ""}», ребро «${selectedPartner.edgeName}».`
+            ? ` Парный шов: деталь «${selectedPartnerPieceName}», ребро «${selectedPartner.edgeName}».`
             : " Парного шва в комплекте нет."}
         </p>
       )}

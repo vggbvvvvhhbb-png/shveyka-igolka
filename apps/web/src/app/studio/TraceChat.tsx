@@ -91,7 +91,14 @@ export function TraceChat({
   emptyHint = "Запустите студию — здесь появится ход работы агентов.",
 }: TraceChatProps) {
   if (events.length === 0) {
-    return <p className="text-sm text-ink-3">{busy ? "Собираю выкройку…" : emptyHint}</p>;
+    if (busy) {
+      return (
+        <p className="text-sm text-ink-3">
+          {emptyHint} <span className="text-thread">…</span>
+        </p>
+      );
+    }
+    return <p className="text-sm text-ink-3">{emptyHint}</p>;
   }
 
   return (

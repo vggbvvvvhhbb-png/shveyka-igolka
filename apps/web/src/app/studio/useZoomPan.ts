@@ -112,6 +112,8 @@ export type ZoomPan = {
    * весь экран, а не ищет глазами среди остальных.
    */
   focusOn: (center: ScreenPoint, size: { width: number; height: number }) => void;
+  /** Сдвинуть вид на заданное количество пикселей. */
+  pan: (dx: number, dy: number) => void;
   /** Начало перетаскивания: цепляется к контейнеру. */
   onPointerDown: (event: ReactPointerEvent<HTMLDivElement>) => void;
   /** Движение при перетаскивании. */
@@ -301,6 +303,12 @@ export function useZoomPan(contentWidth: number, contentHeight: number): ZoomPan
     [apply]
   );
 
+  /** Сдвинуть вид на заданное количество пикселей. */
+  const pan = useCallback((dx: number, dy: number) => {
+    const current = viewRef.current;
+    apply({ ...current, x: current.x + dx, y: current.y + dy });
+  }, [apply]);
+
   return {
     containerRef,
     transform: `translate(${transform.x.toFixed(2)}px, ${transform.y.toFixed(2)}px) scale(${transform.scale})`,
@@ -309,6 +317,7 @@ export function useZoomPan(contentWidth: number, contentHeight: number): ZoomPan
     zoomOut: useCallback(() => zoomBy(1 / ZOOM_STEP), [zoomBy]),
     fit,
     focusOn,
+    pan,
     onPointerDown,
     onPointerMove,
     onPointerUp,

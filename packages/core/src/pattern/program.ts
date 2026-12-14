@@ -180,6 +180,7 @@ export const DraftingPlanSchema = z.object({
       "gored-skirt",
       "a-line-dress",
       "fitted-jacket",
+      "boxy-jacket",
       "elastic-skirt",
       "straight-dress",
       "shirt-dress",

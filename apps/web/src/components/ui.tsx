@@ -63,17 +63,20 @@ export function Card({
   title,
   children,
   accent,
+  className,
 }: {
   title?: string;
   children: ReactNode;
   /** Выделяет карточку: важное предупреждение или итог. */
   accent?: boolean;
+  className?: string;
 }) {
   return (
     <section
       className={[
         "space-y-4 rounded-plate border p-5",
         accent ? "border-gold bg-gold-wash" : "border-hair bg-paper-hi",
+        className,
       ].join(" ")}
     >
       {title && <h2 className="text-lg font-bold text-green">{title}</h2>}

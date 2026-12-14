@@ -13,13 +13,13 @@
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, relative } from "node:path";
 
-import { GRAMMAR_VERSION, KERNEL_VERSION, MEASURE_MAP_VERSION } from "../pattern/version";
-import { checkDocCodeDivergence } from "./doc-code";
-import { checkLicenses } from "./licenses";
-import { readRegistry, repoRoot } from "./paths";
+import { GRAMMAR_VERSION, KERNEL_VERSION, MEASURE_MAP_VERSION } from "@shveyka/core/pattern/version";
+import { checkDocCodeDivergence } from "@shveyka/core/registry/doc-code";
+import { checkLicenses } from "@shveyka/core/registry/licenses";
+import { readRegistry, repoRoot } from "@shveyka/core/registry/paths";
 import type { Budgets, Capabilities, GateEfficacy, Manifest, Shims, Suppliers } from "./types";
 
-export { readRegistry, repoRoot } from "./paths";
+export { readRegistry, repoRoot } from "@shveyka/core/registry/paths";
 export type {
   Budgets,
   Capabilities,

@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   GARMENT_CATALOG,
-  PIVNICK_MEASUREMENTS,
   checkProfile,
   recipeMeasurementsFromProfile,
   toMillimeterProfile,
@@ -21,8 +20,17 @@ import {
   type PatternSet,
 } from "@shveyka/pattern/client";
 import { btnCls, btnGhostCls, Card, Check, NumberField, SelectField } from "@/components/ui";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { readTraceStream } from "@/lib/traceStream";
-import { type DimensionLevel } from "./canvas-legibility";
+import { useStudioExportSettings } from "@/lib/studioExportSettings";
+import { useStudioDraft } from "@/lib/studioDraft";
+import { useStudioShare } from "@/lib/studioShare";
+import { useMeasurementValidation } from "@/lib/measurementValidation";
+import { useHandleHistory } from "@/lib/useHandleHistory";
+import { useStudioPanels } from "@/lib/useStudioPanels";
+import { useStudioTrace } from "@/lib/useStudioTrace";
+import { PrintPreview } from "@/lib/studioPrintPreview";
+import { ProjectorCalibration } from "@/lib/projectorCalibration";
 import { IntentClient } from "./intent-client";
 import { MaterialsPanel } from "./materials-panel";
 import { MethodologyPanel } from "./methodology-panel";
@@ -37,11 +45,20 @@ import {
   SLOPER_GARMENTS,
   TORSO_GARMENTS,
   TROUSERS_GARMENTS,
+  PIVNICK_FORM_MEASUREMENTS,
 } from "./studio-spec";
+import type { PatternPiece } from "@shveyka/core";
 import { SewingPanel, type SeamCatalogEntry } from "./sewing-panel";
 import { ProvenanceBadge } from "./supplier-badge";
 import { TraceChat } from "./TraceChat";
 import { SeamGraphInspector } from "./SeamGraphInspector";
+import {
+  MaterialsPanelSkeleton,
+  SewingPanelSkeleton,
+  MethodologyPanelSkeleton,
+  SeamGraphInspectorSkeleton,
+} from "@/components/PanelSkeleton";
+import { PatternComparison } from "@/components/PatternComparison";
 
 /**
  * Студия выкроек: мерки → чертёж → PDF 1:1.
@@ -106,7 +123,6 @@ type ExportFormat = PatternFormat;
  * материалам), в каком порядке собирать (пошив), по чему построено
  * (методика построения) и каков граф швов (проверка парности).
  */
-type StudioTab = "materials" | "sewing" | "methodology" | "seam-graph";
 
 /** Профиль мерок, сохранённый в базе. */
 type SavedProfile = {
@@ -163,10 +179,6 @@ export function StudioClient() {
   const [showAllowance, setShowAllowance] = useState(true);
   // Показывать размерные подписи: длины, ширины, радиусы дуг, углы.
   const [showDimensions, setShowDimensions] = useState(true);
-  // Уровень размерных подписей: габариты, рёбра или углы.
-  const [dimensionLevel, setDimensionLevel] = useState<DimensionLevel>("bounds");
-  // Деталь, которую человек открыл крупно: из списка лекал.
-  const [focusPieceId, setFocusPieceId] = useState<string | null>(null);
   // Входы, по которым собран текущий чертёж: по ним видно, что форма ушла вперёд.
   const [builtInputs, setBuiltInputs] = useState<{
     measurements: Record<string, number>;
@@ -182,16 +194,43 @@ export function StudioClient() {
   // Проектор переворачивает изображение: без отражения деталь пришлось бы
   // вырезать зеркально.
   const [mirror, setMirror] = useState(false);
+  // Настройки экспорта (формат, зеркалирование) — сохраняются в localStorage.
+  const [exportSettings, setExportSettings] = useStudioExportSettings();
+  // Синхронизируем mirror с настройками экспорта.
+  useEffect(() => {
+    setMirror(exportSettings.mirror);
+  }, [exportSettings.mirror]);
+  useEffect(() => {
+    setExportSettings({ mirror });
+  }, [mirror, setExportSettings]);
   // Какая панель открыта рядом с чертежом: лекала, пошив или методика.
-  const [studioTab, setStudioTab] = useState<StudioTab>("materials");
+  // Используем общий хук для панелей.
+  const {
+    studioTab,
+    setStudioTab,
+    dimensionLevel,
+    setDimensionLevel,
+    focusPieceId,
+    setFocusPieceId,
+    highlight,
+    setHighlight,
+  } = useStudioPanels();
+
+  // Трасса работы агентов — используем общий хук.
+  const {
+    events,
+    pushEvent,
+    clearEvents,
+    selectedIndex,
+    selectEvent,
+    highlight: traceHighlight,
+  } = useStudioTrace();
+
+  // Комбинированная подсветка: локальная (от панелей) + от трассы.
+  const combinedHighlight = useMemo(() => [...new Set([...highlight, ...traceHighlight])], [highlight, traceHighlight]);
 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  // Трасса работы агентов и событие, по которому подсвечены детали.
-  const [events, setEvents] = useState<Trace[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [highlight, setHighlight] = useState<string[]>([]);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
 
   // Профиль мерок из базы.
@@ -265,7 +304,28 @@ export function StudioClient() {
     ]
   );
 
+  // Автосохранение и восстановление черновика выкройки.
+  const [draft, saveDraft, clearDraft] = useStudioDraft(garment, spec, measurements);
+
+  // Шаринг выкройки через URL.
+  const [, copyShareUrl] = useStudioShare(garment, spec, measurements);
+
+  // Валидация мерок: мягкие предупреждения и жёсткая проверка перед отправкой.
+  const { getWarning, validate: validateMeasurements, warnings: measurementWarnings } =
+    useMeasurementValidation(garment, measurements);
+
   const [pattern, setPattern] = useState<PatternSet | { error: string } | null>(null);
+  // Предыдущие детали для сравнения после перестройки.
+  const [previousPieces, setPreviousPieces] = useState<PatternPiece[]>([]);
+  // Показывать сравнение версий.
+  const [showComparison, setShowComparison] = useState(false);
+  // Показать предпросмотр печати.
+  const [showPrintPreview, setShowPrintPreview] = useState(false);
+  // Показать калибровку проектора.
+  const [showProjectorCalibration, setShowProjectorCalibration] = useState(false);
+
+  // История изменений ручек (undo/redo).
+  const handleHistory = useHandleHistory();
 
   useEffect(() => {
     let cancelled = false;
@@ -409,6 +469,43 @@ export function StudioClient() {
     setVersion(null);
   }, [garment, lengthCm, waistFinish, easeProfile, waistCm, hipCm, sloperInches]);
 
+  // Клавиатурные сокращения: Undo (Ctrl+Z) / Redo (Ctrl+Y).
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      // Не перехватываем ввод в полях.
+      const target = event.target as HTMLElement;
+      if (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.isContentEditable) {
+        return;
+      }
+      const isMac = navigator.platform.toUpperCase().includes("MAC");
+      const modifier = isMac ? event.metaKey : event.ctrlKey;
+
+      if (modifier && event.key === "z" && !event.shiftKey) {
+        event.preventDefault();
+        if (handleHistory.canUndo) {
+          const entry = handleHistory.undo();
+          if (entry) {
+            setCorrectedSpec(entry.spec);
+            setVersion(entry.version);
+            setPatternId(entry.patternId ?? null);
+          }
+        }
+      } else if (modifier && (event.key === "y" || (event.key === "z" && event.shiftKey))) {
+        event.preventDefault();
+        if (handleHistory.canRedo) {
+          const entry = handleHistory.redo();
+          if (entry) {
+            setCorrectedSpec(entry.spec);
+            setVersion(entry.version);
+            setPatternId(entry.patternId ?? null);
+          }
+        }
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [handleHistory]);
+
   /**
    * Человек отпустил ручку.
    *
@@ -456,13 +553,22 @@ export function StudioClient() {
         const data = (await response.json()) as { spec: DesignSpec; version: number };
         setCorrectedSpec(data.spec);
         setVersion(data.version);
+        // Добавляем в историю для undo/redo.
+        handleHistory.push({
+          spec: data.spec,
+          version: data.version,
+          patternId: patternId,
+          handleId,
+          point,
+          timestamp: Date.now(),
+        });
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : "Не удалось применить правку.");
       } finally {
         setBusy(false);
       }
     },
-    [correctedSpec, measurements, patternId, spec]
+    [correctedSpec, measurements, patternId, spec, handleHistory]
   );
 
   /** Рендеринг содержимого карточки «Чертёж». */
@@ -477,19 +583,24 @@ export function StudioClient() {
 
     return (
       <div>
-        <PatternCanvas
-          pieces={pieces}
-          showAllowance={showAllowance}
-          highlightPieces={highlight}
-          mode={canvasMode}
-          showDimensions={showDimensions}
-          dimensionLevel={dimensionLevel}
-          onDimensionLevelChange={setDimensionLevel}
-          focusPieceId={focusPieceId ?? undefined}
-          showTileOverlay={showTileOverlay}
-          handles={handles}
-          onHandleDrag={applyHandleDrag}
-        />
+        <ErrorBoundary
+          errorTitle="Чертёж не загрузился"
+          errorMessage="Попробуйте перестроить выкройку или обновить страницу."
+        >
+          <PatternCanvas
+            pieces={pieces}
+            showAllowance={showAllowance}
+            highlightPieces={combinedHighlight}
+            mode={canvasMode}
+            showDimensions={showDimensions}
+            dimensionLevel={dimensionLevel}
+            onDimensionLevelChange={setDimensionLevel}
+            focusPieceId={focusPieceId ?? undefined}
+            showTileOverlay={showTileOverlay}
+            handles={handles}
+            onHandleDrag={applyHandleDrag}
+          />
+        </ErrorBoundary>
         {showVersion && (
           <p className="mt-2 text-xs text-ink-3">
             {`Версия выкройки: ${version}. Точки на чертеже — ручки: потяните их, чтобы изменить параметр.`}
@@ -526,49 +637,108 @@ export function StudioClient() {
             </button>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <SelectField
+            label="Формат"
+            value={exportSettings.format}
+            onChange={(value) => setExportSettings({ format: value as PatternFormat })}
+            options={[
+              { value: "a4-butt", label: "A4, листы встык" },
+              { value: "a4-bleed", label: "A4, в обрез" },
+              { value: "a0", label: "A0" },
+              { value: "projector", label: "Проектор" },
+            ]}
+          />
           <button
             className={btnCls}
             disabled={busy || exportBlocked}
-            onClick={() => download("a4-butt")}
+            onClick={() => download(exportSettings.format)}
           >
-            Скачать PDF (A4, листы встык)
+            Скачать PDF
           </button>
           <button
             className={btnGhostCls}
             disabled={busy || exportBlocked}
-            onClick={() => download("a4-bleed")}
+            onClick={() => downloadFile(exportSettings.format, "svg")}
           >
-            Скачать PDF (A4, в обрез — лист не режем)
+            SVG
           </button>
           <button
             className={btnGhostCls}
             disabled={busy || exportBlocked}
-            onClick={() => download("a0")}
+            onClick={() => downloadFile(exportSettings.format, "dxf")}
           >
-            Скачать PDF (A0)
+            DXF
           </button>
           <button
             className={btnGhostCls}
-            disabled={busy || exportBlocked}
-            onClick={() => download("projector")}
+            disabled={busy}
+            onClick={copyShareUrl}
+            title="Скопировать ссылку на эту выкройку"
           >
-            Скачать PDF (проектор)
+            Поделиться
           </button>
+          <Check
+            label="Отразить (проектор)"
+            checked={exportSettings.mirror}
+            onChange={(value) => setExportSettings({ mirror: value })}
+          />
           <button
             className={btnGhostCls}
-            disabled={busy || exportBlocked}
-            onClick={() => downloadFile("a4-butt", "svg")}
+            disabled={busy || exportBlocked || !pieces.length}
+            onClick={() => setShowPrintPreview(true)}
+            title="Предпросмотр листов печати"
           >
-            Скачать SVG (для плоттера и редактора)
+            Предпросмотр печати
           </button>
-          <button
-            className={btnGhostCls}
-            disabled={busy || exportBlocked}
-            onClick={() => downloadFile("a4-butt", "dxf")}
-          >
-            Скачать DXF (для режущего плоттера)
-          </button>
+          {exportSettings.format === "projector" && (
+            <button
+              className={btnGhostCls}
+              disabled={busy}
+              onClick={() => setShowProjectorCalibration(true)}
+              title="Калибровка проектора"
+            >
+              Калибровка проектора
+            </button>
+          )}
+          {/* Undo/Redo для ручек. */}
+          {handleHistory.canUndo || handleHistory.canRedo ? (
+            <div className="flex items-center gap-1 ml-2 border-l border-hair pl-2">
+              <button
+                className={btnGhostCls}
+                disabled={busy || !handleHistory.canUndo}
+                onClick={() => {
+                  const entry = handleHistory.undo();
+                  if (entry) {
+                    setCorrectedSpec(entry.spec);
+                    setVersion(entry.version);
+                    setPatternId(entry.patternId ?? null);
+                  }
+                }}
+                title="Отменить (Ctrl+Z)"
+              >
+                ↶
+              </button>
+              <button
+                className={btnGhostCls}
+                disabled={busy || !handleHistory.canRedo}
+                onClick={() => {
+                  const entry = handleHistory.redo();
+                  if (entry) {
+                    setCorrectedSpec(entry.spec);
+                    setVersion(entry.version);
+                    setPatternId(entry.patternId ?? null);
+                  }
+                }}
+                title="Повторить (Ctrl+Y)"
+              >
+                ↷
+              </button>
+              <span className="text-xs text-ink-3">
+                {handleHistory.past.length} / {handleHistory.past.length + handleHistory.future.length}
+              </span>
+            </div>
+          ) : null}
         </div>
         {exportBlocked && (
           <p className="text-sm text-thread">
@@ -604,26 +774,26 @@ export function StudioClient() {
 
   const patternContent = renderPatternContent();
 
-  /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
-  const selectEvent = useCallback(
-    (index: number) => {
-      setSelectedIndex(index);
-      const event = events[index];
-      if (!event) return;
-      if (event.t === "qc") setHighlight(event.pieces);
-      else if (event.t === "artifact") setHighlight(event.diff.changedPieces);
-    },
-    [events]
-  );
-
   /** Запуск студии: агенты собирают выкройку и объясняют замечания. */
   async function runStudio() {
+    // Жёсткая валидация мерок ДО отправки на сервер.
+    const validationError = validateMeasurements();
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
+    // Если это перестройка (dirty), сохраняем текущие детали для сравнения.
+    const isRebuild = dirty && pieces.length > 0;
+    if (isRebuild) {
+      setPreviousPieces(pieces);
+    }
+
     setBusy(true);
     setError(null);
-    setEvents([]);
-    setSelectedIndex(null);
-    setHighlight([]);
+    clearEvents();
     setPdfUrl(null);
+    setShowComparison(false);
 
     try {
       const response = await fetch("/api/studio/run", {
@@ -639,7 +809,7 @@ export function StudioClient() {
       const collected: Trace[] = [];
       await readTraceStream(response, (event) => {
         collected.push(event);
-        setEvents([...collected]);
+        pushEvent(event);
         if (event.t === "done") {
           setPdfUrl(event.pdfUrl);
           // Контролёр мог поправить параметр: чертёж должен совпадать с PDF.
@@ -649,6 +819,18 @@ export function StudioClient() {
 
       const failure = collected.find((event) => event.t === "error");
       if (failure && failure.t === "error") setError(failure.message);
+
+      // Если это была перестройка, показываем сравнение версий.
+      if (isRebuild && previousPieces.length > 0 && pattern && "pieces" in pattern) {
+        const changed = pattern.pieces.filter(
+          (newPiece) => !previousPieces.some((old) => old.id === newPiece.id)
+        );
+        if (changed.length > 0) {
+          setShowComparison(true);
+          setHighlight(changed.map((p) => p.id));
+        }
+      }
+
       // Запомнили, по чему собрали: дальше форма может уйти вперёд, и тогда
       // чертёж честно покажет, что он устарел.
       setBuiltInputs({ measurements, easeProfile, lengthCm });
@@ -760,6 +942,7 @@ export function StudioClient() {
           format,
           mirror,
           target,
+          projectorCalibrationFactor: exportSettings.projectorCalibrationFactor,
         }),
       });
       if (!response.ok) {
@@ -823,6 +1006,7 @@ export function StudioClient() {
                 suffix="см"
                 step={1}
                 hint="Измеряется свободно, по самому узкому месту"
+                warning={getWarning("waist", waistCm)}
               />
               <NumberField
                 label="Обхват бёдер"
@@ -830,6 +1014,7 @@ export function StudioClient() {
                 onChange={setHipCm}
                 suffix="см"
                 step={1}
+                warning={getWarning("hip", hipCm)}
               />
             </>
           )}
@@ -841,7 +1026,7 @@ export function StudioClient() {
                 шаг в ¼ дюйма совпадает с её точностью (1 дюйм = 2,54 см). Поля пустые: числа
                 книжной таблицы — это размеры одежды, а не ваши мерки.
               </p>
-              {PIVNICK_MEASUREMENTS.filter((def) => def.required).map((def) => (
+              {PIVNICK_FORM_MEASUREMENTS.filter((def) => def.required).map((def) => (
                 <NumberField
                   key={def.key}
                   label={def.labelRu}
@@ -859,7 +1044,7 @@ export function StudioClient() {
                 мерки переда», но числа у спинки свои. Если их не заполнить, основа возьмёт значения
                 переда и честно скажет об этом в проверке сходимости.
               </p>
-              {PIVNICK_MEASUREMENTS.filter((def) => !def.required).map((def) => (
+              {PIVNICK_FORM_MEASUREMENTS.filter((def) => !def.required).map((def) => (
                 <NumberField
                   key={def.key}
                   label={def.labelRu}
@@ -1046,16 +1231,138 @@ export function StudioClient() {
           <button className={btnGhostCls} onClick={saveProfile} disabled={busy}>
             Сохранить мерки в базу
           </button>
+          <button
+            className={btnGhostCls}
+            onClick={() => {
+              const text = Object.entries(measurements)
+                .filter(([, v]) => typeof v === "number" && Number.isFinite(v))
+                .map(([k, v]) => `${k}: ${(v / 10).toFixed(1)} см`)
+                .join("\n");
+              navigator.clipboard.writeText(text);
+            }}
+            disabled={busy || Object.keys(measurements).length === 0}
+            title="Скопировать мерки в буфер обмена"
+          >
+            Копировать мерки
+          </button>
         </div>
         {profileNote && <p className="text-xs text-ink-2">{profileNote}</p>}
+        {measurementWarnings.length > 0 && (
+          <ul className="mt-2 space-y-1 text-xs text-thread">
+            {measurementWarnings.map((warning, i) => (
+              <li key={i}>{warning}</li>
+            ))}
+          </ul>
+        )}
         {profile && (
           <p className="text-xs text-ink-3">
             {`В базе мерок: ${Object.keys(profile.values).length} · единицы: ${profile.units}`}
           </p>
         )}
+        {draft && (
+          <div className="mt-3 p-3 rounded-plate border border-gold bg-gold-wash">
+            <p className="text-sm font-semibold text-ink">Найден черновик выкройки</p>
+            <p className="text-xs text-ink-2">
+              {`Сохранён ${new Date(draft.savedAt).toLocaleString("ru-RU")} · изделие: ${
+                GARMENT_CATALOG.find((g) => g.id === draft.garment)?.label ?? draft.garment
+              }`}
+            </p>
+            <div className="flex flex-wrap gap-2 mt-2">
+              <button
+                className={btnCls}
+                onClick={() => {
+                  // Маппинг ключей черновика на сеттеры состояния.
+                  const measurementMap: Record<string, (value: number) => void> = {
+                    waist: (v) => setWaistCm(Math.round(v / 10)),
+                    hip: (v) => setHipCm(Math.round(v / 10)),
+                    waistToKnee: (v) => setWaistToKneeCm(Math.round(v / 10)),
+                    neckGirth: (v) => setNeckCm(Math.round(v / 10)),
+                    bust: (v) => setBustCm(Math.round(v / 10)),
+                    backLength: (v) => setBackLengthCm(Math.round(v / 10)),
+                    backWidth: (v) => setBackWidthCm(Math.round(v / 10)),
+                    shoulderLength: (v) => setShoulderCm(Math.round(v / 10)),
+                    armholeDepth: (v) => setArmholeCm(Math.round(v / 10)),
+                    underarmToDart: (v) => setUnderarmToDartCm(Math.round(v / 10)),
+                    trouserFrontLength: (v) => setTrouserFrontLengthCm(Math.round(v / 10)),
+                    trouserKneeLength: (v) => setTrouserKneeLengthCm(Math.round(v / 10)),
+                    trouserBottomWidth: (v) => setTrouserBottomWidthCm(Math.round(v / 10)),
+                    trouserCrotchDepth: (v) => setTrouserCrotchDepthCm(Math.round(v / 10)),
+                  };
+
+                  Object.entries(draft.measurements).forEach(([key, value]) => {
+                    const setter = measurementMap[key];
+                    if (setter && typeof value === "number" && Number.isFinite(value)) {
+                      setter(value);
+                    }
+                  });
+
+                  // Восстанавливаем изделие, если отличается.
+                  if (draft.garment !== garment) {
+                    setGarment(draft.garment);
+                  }
+
+                  // Восстанавливаем посадку.
+                  if (draft.spec.easeProfile !== easeProfile) {
+                    setEaseProfile(draft.spec.easeProfile);
+                  }
+
+                  // Восстанавливаем длину.
+                  const draftLengthCm = Math.round((draft.spec.lengthMm ?? 0) / 10);
+                  if (draftLengthCm !== lengthCm) {
+                    setLengthCm(draftLengthCm);
+                  }
+
+                  // Восстанавливаем тип пояса.
+                  if (draft.spec.waistFinish !== waistFinish) {
+                    setWaistFinish(draft.spec.waistFinish);
+                  }
+
+                  // Для основы лифа восстанавливаем дюймы.
+                  if (SLOPER_GARMENTS.has(draft.garment)) {
+                    const sloperInchesMap: Record<string, number> = {};
+                    for (const def of PIVNICK_FORM_MEASUREMENTS) {
+                      const mmValue = draft.measurements[def.key];
+                      if (typeof mmValue === "number" && Number.isFinite(mmValue)) {
+                        sloperInchesMap[def.key] = mmValue / 25.4;
+                      }
+                    }
+                    setSloperInches(sloperInchesMap);
+                  }
+
+                  saveDraft({
+                    ...draft,
+                    savedAt: new Date().toISOString(),
+                  });
+                }}
+                disabled={busy}
+              >
+                Восстановить
+              </button>
+              <button className={btnGhostCls} onClick={clearDraft} disabled={busy}>
+                Отменить
+              </button>
+            </div>
+          </div>
+        )}
       </Card>
 
       <Card title="Чертёж">{patternContent}</Card>
+
+      {showComparison && previousPieces.length > 0 && pattern && "pieces" in pattern && (
+        <PatternComparison
+          beforePieces={previousPieces}
+          afterPieces={pattern.pieces}
+          highlightPieces={combinedHighlight}
+          mode={canvasMode}
+          showDimensions={showDimensions}
+          dimensionLevel={dimensionLevel}
+          onDimensionLevelChange={setDimensionLevel}
+          showAllowance={showAllowance}
+          showTileOverlay={showTileOverlay}
+          beforeLabel="До перестройки"
+          afterLabel="После перестройки"
+        />
+      )}
 
       {/*
         Панели рядом с чертежом: что резать и из чего, в каком порядке
@@ -1091,34 +1398,66 @@ export function StudioClient() {
         </div>
 
         {studioTab === "materials" && (
-          <MaterialsPanel
-            pieces={pieces}
-            selectedPieceId={focusPieceId}
-            onSelectPiece={(pieceId) => setHighlight([pieceId])}
-            onFocusPiece={setFocusPieceId}
-          />
+          <>
+            {pieces.length > 0 ? (
+              <MaterialsPanel
+                pieces={pieces}
+                selectedPieceId={focusPieceId}
+                onSelectPiece={(pieceId) => setHighlight([pieceId])}
+                onFocusPiece={setFocusPieceId}
+              />
+            ) : pattern && "pieces" in pattern ? (
+              <p className="text-sm text-ink-3">Лекал пока нет: выкройка не собрана.</p>
+            ) : (
+              <MaterialsPanelSkeleton />
+            )}
+          </>
         )}
 
         {studioTab === "sewing" && (
-          <SewingPanel
-            steps={sewingSteps}
-            pieces={pieces}
-            seams={seamCatalog ?? undefined}
-            issues={issues}
-            onSelectPiece={(pieceId) => setHighlight([pieceId])}
-          />
+          <>
+            {pieces.length > 0 ? (
+              <SewingPanel
+                steps={sewingSteps}
+                pieces={pieces}
+                seams={seamCatalog ?? undefined}
+                issues={issues}
+                onSelectPiece={(pieceId) => setHighlight([pieceId])}
+              />
+            ) : pattern && "pieces" in pattern ? (
+              <p className="text-sm text-ink-3">Лекал пока нет: выкройка не собрана.</p>
+            ) : (
+              <SewingPanelSkeleton />
+            )}
+          </>
         )}
 
         {studioTab === "methodology" && (
-          <MethodologyPanel pieces={pieces} garmentSource={recipe?.source ?? null} />
+          <>
+            {pieces.length > 0 ? (
+              <MethodologyPanel pieces={pieces} garmentSource={recipe?.source ?? null} />
+            ) : pattern && "pieces" in pattern ? (
+              <p className="text-sm text-ink-3">Лекал пока нет: выкройка не собрана.</p>
+            ) : (
+              <MethodologyPanelSkeleton />
+            )}
+          </>
         )}
 
         {studioTab === "seam-graph" && (
-          <SeamGraphInspector
-            spec={pattern && "spec" in pattern ? pattern.spec : (correctedSpec ?? spec)}
-            pieces={pieces}
-            qcIssues={issues}
-          />
+          <>
+            {pieces.length > 0 ? (
+              <SeamGraphInspector
+                spec={pattern && "spec" in pattern ? pattern.spec : (correctedSpec ?? spec)}
+                pieces={pieces}
+                qcIssues={issues}
+              />
+            ) : pattern && "pieces" in pattern ? (
+              <p className="text-sm text-ink-3">Лекал пока нет: выкройка не собрана.</p>
+            ) : (
+              <SeamGraphInspectorSkeleton />
+            )}
+          </>
         )}
       </Card>
 
@@ -1190,6 +1529,25 @@ export function StudioClient() {
         <Card accent>
           <p className="text-sm text-thread">{error}</p>
         </Card>
+      )}
+
+      {showPrintPreview && pattern && "pieces" in pattern && (
+        <PrintPreview
+          pieces={pattern.pieces}
+          format={exportSettings.format}
+          mirror={exportSettings.mirror}
+          title="Предпросмотр печати"
+          onClose={() => setShowPrintPreview(false)}
+        />
+      )}
+
+      {showProjectorCalibration && (
+        <ProjectorCalibration
+          onClose={() => setShowProjectorCalibration(false)}
+          onCalibrated={(factor) => {
+            setExportSettings({ projectorCalibrationFactor: factor });
+          }}
+        />
       )}
     </div>
   );

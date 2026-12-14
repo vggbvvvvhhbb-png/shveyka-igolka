@@ -11,6 +11,15 @@
           "count": 1,
           "description": "Минимум одна вытачка или сужение по талии: без этого юбка-карандаш — прямоугольник."
         }
+      },
+      "requiredSpec": {
+        "waistFinish": ["band"],
+        "dartPlacement": ["waist", "side"],
+        "silhouette": ["straight"]
+      },
+      "forbiddenSpec": {
+        "waistFinish": ["elastic", "none"],
+        "silhouette": ["aline", "circle", "half-circle", "quarter-circle", "princess"]
       }
     },
     "gored-skirt": {
@@ -24,6 +33,13 @@
         "smooth-top-corners": {
           "description": "Верхние углы клиньев сглажены: острый угол в талии не сшивается."
         }
+      },
+      "requiredSpec": {
+        "silhouette": ["gored-4", "gored-6", "gored-12"],
+        "waistFinish": ["band", "elastic"]
+      },
+      "forbiddenSpec": {
+        "silhouette": ["straight", "aline", "circle", "half-circle", "quarter-circle"]
       }
     },
     "a-line-dress": {
@@ -34,12 +50,49 @@
           "value": 1.2,
           "description": "Подол шире линии талии: без расклеша это прямое платье, а не А-силуэт."
         }
+      },
+      "requiredSpec": {
+        "silhouette": ["aline"],
+        "sleeve": ["set-in-1", "set-in-2", "raglan", "kimono", "cap", "puff"],
+        "collar": ["band", "flat", "peter-pan", "shirt", "shawl"]
+      },
+      "forbiddenSpec": {
+        "silhouette": ["straight", "circle", "half-circle", "quarter-circle", "princess"]
       }
     },
     "fitted-jacket": {
       "label": "Приталенный жакет",
       "requiredElements": ["sleeve", "collar-or-lapel", "bust-dart-or-princess"],
-      "rules": {}
+      "rules": {},
+      "requiredSpec": {
+        "sleeve": ["set-in-1", "set-in-2"],
+        "collar": ["band", "flat", "peter-pan", "shirt", "shawl"],
+        "closure": ["center-front", "buttons", "side-placket", "back-zip"],
+        "silhouette": ["straight"],
+        "dartPlacement": ["waist", "side", "shoulder"]
+      },
+      "forbiddenSpec": {
+        "dartPlacement": ["none"],
+        "silhouette": ["aline", "circle", "half-circle", "quarter-circle"]
+      }
+    },
+    "boxy-jacket": {
+      "label": "Жакет прямой/коробчатый",
+      "requiredElements": ["sleeve", "closure"],
+      "rules": {
+        "forbidden-bust-shaping": {
+          "description": "В якете прямого силуэта нет вытачек и рельефов по груди. Если они построены — это не тот класс."
+        }
+      },
+      "requiredSpec": {
+        "sleeve": ["set-in-1", "set-in-2"],
+        "closure": ["center-front", "buttons", "side-placket"],
+        "silhouette": ["straight"]
+      },
+      "forbiddenSpec": {
+        "dartPlacement": ["waist", "side", "shoulder"],
+        "silhouette": ["aline", "circle", "half-circle", "quarter-circle", "princess"]
+      }
     },
     "shirt-dress": {
       "label": "Платье-рубашка",
@@ -49,6 +102,16 @@
           "count": 2,
           "description": "Минимум полочка и спинка: платье-рубашка шьётся из двух основных деталей."
         }
+      },
+      "requiredSpec": {
+        "sleeve": ["set-in-1", "set-in-2"],
+        "collar": ["band", "shirt", "flat"],
+        "closure": ["center-front", "buttons", "side-placket"],
+        "silhouette": ["straight"]
+      },
+      "forbiddenSpec": {
+        "closure": ["none"],
+        "silhouette": ["aline", "circle", "half-circle", "quarter-circle", "princess"]
       }
     }
     },
@@ -66,6 +129,17 @@
       "waistband-mandatory": {
         "description": "Пояс обязателен: без пояса брюки не держатся на талии."
       }
+    },
+    "requiredSpec": {
+      "waistFinish": ["band"],
+      "closure": ["fly", "side-placket"],
+      "silhouette": ["straight"],
+      "dartPlacement": ["waist", "side"]
+    },
+    "forbiddenSpec": {
+      "waistFinish": ["elastic", "none"],
+      "closure": ["none"],
+      "dartPlacement": ["none"]
     }
   }
 }

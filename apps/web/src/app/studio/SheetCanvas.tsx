@@ -42,6 +42,12 @@ export type SheetCanvasProps = {
   showAllowance?: boolean;
   /** Детали, которые нужно подсветить. */
   highlightPieces?: string[];
+  /** Деталь, которую нужно показать во весь экран. */
+  focusPieceId?: string;
+  /**
+   * Функция для фокусировки на детали.
+   */
+  focusOn?: (center: { x: number; y: number }, size: { width: number; height: number }) => void;
   /**
    * Сообщает размер собранного полотна.
    *
@@ -56,6 +62,8 @@ export function SheetCanvas({
   showDimensions = true,
   showAllowance = true,
   highlightPieces = [],
+  focusPieceId,
+  focusOn,
   onSize,
 }: SheetCanvasProps) {
   const view = useMemo(() => {
@@ -87,6 +95,8 @@ export function SheetCanvas({
       piece: item.piece,
       paths: pieceSvgPaths(item.piece),
       transform: `translate(${(item.offset.x - minX).toFixed(2)} ${(item.offset.y - minY).toFixed(2)})`,
+      // Смещение в координатах полотна: для фокуса на детали.
+      offset: { x: item.offset.x - minX, y: item.offset.y - minY },
       // Подпись детали — у левого нижнего угла, в координатах ядра.
       label: {
         x: item.offset.x - minX + item.bbox.minX + 8,
@@ -168,6 +178,47 @@ export function SheetCanvas({
   useEffect(() => {
     onSize?.({ width: view.width, height: view.height });
   }, [onSize, view.width, view.height]);
+
+  // Показать выбранную деталь: человек выбрал лекало в списке — оно открылось крупно.
+  useEffect(() => {
+    if (!focusPieceId || !focusOn) return;
+    const item = view.items.find((entry) => entry.piece.id === focusPieceId);
+    if (!item) return;
+    const box = item.piece.outline.reduce(
+      (acc, segment) => {
+        let points: { x: number; y: number }[] = [];
+        if (segment.kind === "line") {
+          points = [segment.a, segment.b];
+        } else if (segment.kind === "arc") {
+          // Для дуги берём центр и крайние точки
+          points = [
+            { x: segment.center.x + segment.r, y: segment.center.y },
+            { x: segment.center.x - segment.r, y: segment.center.y },
+            { x: segment.center.x, y: segment.center.y + segment.r },
+            { x: segment.center.x, y: segment.center.y - segment.r },
+          ];
+        } else if (segment.kind === "bezier") {
+          points = [segment.a, segment.b, segment.c1, segment.c2];
+        }
+        for (const p of points) {
+          if (p) {
+            acc.minX = Math.min(acc.minX, p.x);
+            acc.minY = Math.min(acc.minY, p.y);
+            acc.maxX = Math.max(acc.maxX, p.x);
+            acc.maxY = Math.max(acc.maxY, p.y);
+          }
+        }
+        return acc;
+      },
+      { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity }
+    );
+    // Координаты центра детали в координатах SVG (уже с учётом transform и flip Y).
+    const center = {
+      x: PADDING_MM + item.offset.x + (box.minX + box.maxX) / 2,
+      y: PADDING_MM + view.grid.height - (item.offset.y + (box.minY + box.maxY) / 2),
+    };
+    focusOn(center, { width: box.maxX - box.minX + 40, height: box.maxY - box.minY + 40 });
+  }, [focusPieceId, focusOn, view.items, view.grid.height]);
 
   return (
     <svg

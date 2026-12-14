@@ -21,11 +21,15 @@ import {
   SIZES,
   type Gender,
   type SizeTableKey,
+  DEFAULT_SEAM_ALLOWANCE_MM,
 } from "@shveyka/core";
 import type { Provenance } from "@shveyka/core/pattern/provenance";
 import { RECIPES } from "@shveyka/pattern/client";
-import { btnCls, btnGhostCls, Card, NumberField, SelectField } from "@/components/ui";
-import { type DimensionLevel } from "./canvas-legibility";
+import { btnCls, btnGhostCls, Card, NumberField, SelectField, Check } from "@/components/ui";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { useStudioExportSettings } from "@/lib/studioExportSettings";
+import { useStudioPanels } from "@/lib/useStudioPanels";
+import { useStudioTrace } from "@/lib/useStudioTrace";
 import { MaterialsPanel } from "./materials-panel";
 import { MethodologyPanel } from "./methodology-panel";
 import { PatternCanvas } from "./PatternCanvas";
@@ -114,9 +118,15 @@ export function IntentClient() {
   const [toast, setToast] = useState<string | null>(null);
 
   // Ход работы агентов и детали, к которым относится выбранное событие.
-  const [events, setEvents] = useState<Trace[]>([]);
-  const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
-  const [highlight, setHighlight] = useState<string[]>([]);
+  const {
+    events,
+    pushEvent: tracePushEvent,
+    clearEvents,
+    selectedIndex,
+    selectEvent: traceSelectEvent,
+    highlight: traceHighlight,
+  } = useStudioTrace();
+
   const [pieces, setPieces] = useState<PatternPiece[]>([]);
   const [qc, setQc] = useState<QcReport | null>(null);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
@@ -133,16 +143,35 @@ export function IntentClient() {
   // Чертёж устарел: мерки или посадка изменились после сборки.
   const [dirty, setDirty] = useState(false);
 
-  // Уровень размерных подписей и деталь, открытая во весь экран.
-  const [dimensionLevel, setDimensionLevel] = useState<DimensionLevel>("bounds");
-  const [focusPieceId, setFocusPieceId] = useState<string | null>(null);
+  // Панели и размерные подписи — используем общий хук.
+  const {
+    studioTab,
+    setStudioTab,
+    dimensionLevel,
+    setDimensionLevel,
+    focusPieceId,
+    setFocusPieceId,
+    highlight: panelHighlight,
+    setHighlight: setPanelHighlight,
+  } = useStudioPanels();
 
-  /**
-   * Панели рядом с чертежом: что и из чего резать, в каком порядке собирать и
-   * по чему построено. Три отдельных вопроса — три отдельных списка.
-   */
-  type StudioTab = "materials" | "sewing" | "methodology";
-  const [studioTab, setStudioTab] = useState<StudioTab>("materials");
+  // Комбинированная подсветка: локальная (от панелей) + от трассы.
+  const combinedHighlight = useMemo(
+    () => [...new Set([...panelHighlight, ...traceHighlight])],
+    [panelHighlight, traceHighlight]
+  );
+
+  // Настройки экспорта (формат, зеркалирование) — сохраняются в localStorage.
+  const [exportSettings, setExportSettings] = useStudioExportSettings();
+
+  // Синхронизируем mirror с настройками экспорта (как в StudioClient).
+  const [mirror, setMirror] = useState(false);
+  useEffect(() => {
+    setMirror(exportSettings.mirror);
+  }, [exportSettings.mirror]);
+  useEffect(() => {
+    setExportSettings({ mirror });
+  }, [mirror, setExportSettings]);
 
   /**
    * Названия швов каталога.
@@ -340,16 +369,14 @@ export function IntentClient() {
   /** Клик по событию трассы: подсветить детали, о которых оно говорит. */
   const selectEvent = useCallback(
     (index: number) => {
-      setSelectedIndex(index);
+      traceSelectEvent(index);
       const event = events[index];
       if (!event) return;
-      if (event.t === "qc") setHighlight(event.pieces);
-      else if (event.t === "artifact") setHighlight(event.diff.changedPieces);
       // Событие с источниками открывает методику: человек спросил «на чём
       // построено», и ответ должен быть на экране.
-      else if (opensMethodology(event)) setStudioTab("methodology");
+      if (opensMethodology(event)) setStudioTab("methodology");
     },
-    [events]
+    [events, traceSelectEvent]
   );
 
   /** Сборка выкройки по замыслу: здесь работает модель. */
@@ -372,9 +399,7 @@ export function IntentClient() {
     setBusy(true);
     setError(null);
     setFailure(null);
-    setEvents([]);
-    setSelectedIndex(null);
-    setHighlight([]);
+    clearEvents();
     setPieces([]);
     setQc(null);
     setPdfUrl(null);
@@ -391,7 +416,10 @@ export function IntentClient() {
         setError(data?.error ?? "Не удалось собрать выкройку по замыслу.");
         return;
       }
-      setEvents(data?.trace ?? []);
+      // Используем pushEvent для каждого события, чтобы трасса накопилась
+      for (const event of data?.trace ?? []) {
+        tracePushEvent(event);
+      }
       setPieces(data?.pieces ?? []);
       setQc(data?.qc ?? null);
       setPatternProvenance(data?.provenance ?? null);
@@ -446,11 +474,85 @@ export function IntentClient() {
       setVersion(nextVersion);
       setBuiltAt(timeLabel());
       setPdfUrl(data?.pdfUrl ? data.pdfUrl : null);
-      setHighlight(changed);
+      setPanelHighlight(changed);
       setDirty(false);
       setToast(`Чертёж перестроен: версия ${nextVersion}`);
     } catch {
       setError("Сервер недоступен. Проверьте соединение.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /**
+   * Спецификация для экспорта: собираем из текущих значений формы.
+   */
+  const exportSpec = useMemo<DesignSpec | null>(() => {
+    if (!garmentKey) return null;
+    // Силуэт под изделие: он следует из самого изделия.
+    const SILHOUETTE: Record<string, DesignSpec["silhouette"]> = {
+      "circle-skirt": "circle",
+      "half-circle-skirt": "half-circle",
+      "quarter-circle-skirt": "quarter-circle",
+      "gored-skirt": "gored-6",
+      slip: "straight",
+      waist: "straight",
+      jacket: "straight",
+      nightgown: "aline",
+      trousers: "straight",
+    };
+    // Длина изделия: берем из измеренных мерок (в мм) или дефолт.
+    const lengthMm = measured.lengthMm ?? measured.length ?? 600;
+    return {
+      garment: garmentKey as DesignSpec["garment"],
+      silhouette: SILHOUETTE[garmentKey] ?? "straight",
+      waistFinish: "band" as DesignSpec["waistFinish"],
+      dartPlacement: garmentKey === "slip" ? ("gathered" as DesignSpec["dartPlacement"]) : ("none" as DesignSpec["dartPlacement"]),
+      sleeve: "none" as DesignSpec["sleeve"],
+      collar: "none" as DesignSpec["collar"],
+      closure: "none" as DesignSpec["closure"],
+      lengthMm,
+      easeProfile: exportSettings.format === "projector" ? "classic" : easeProfile,
+      seamAllowanceMm: DEFAULT_SEAM_ALLOWANCE_MM,
+    };
+  }, [garmentKey, measured, easeProfile, exportSettings.format]);
+
+  /** Выгрузка файла через серверный экспорт. */
+  async function downloadFile(
+    format: "a4-butt" | "a4-bleed" | "a0" | "projector",
+    target: "pdf" | "svg" | "dxf"
+  ) {
+    if (!exportSpec || pieces.length === 0) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const response = await fetch("/api/studio/export", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          spec: exportSpec,
+          measurements: measured,
+          format,
+          target,
+          mirror: exportSettings.mirror,
+          projectorCalibrationFactor: exportSettings.projectorCalibrationFactor,
+        }),
+      });
+      if (!response.ok) {
+        const data = (await response.json().catch(() => null)) as { error?: string } | null;
+        throw new Error(data?.error ?? "Не удалось собрать файл.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `vykroyka-${exportSpec.garment}.${target}`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Не удалось собрать файл.");
     } finally {
       setBusy(false);
     }
@@ -570,7 +672,48 @@ export function IntentClient() {
               {busy ? "Перестраиваю…" : "Перестроить чертёж"}
             </button>
           )}
-          {pdfUrl && (
+          {pieces.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 mt-2">
+              <SelectField
+                label="Формат"
+                value={exportSettings.format}
+                onChange={(value) => setExportSettings({ format: value as "a4-butt" | "a4-bleed" | "a0" | "projector" })}
+                options={[
+                  { value: "a4-butt", label: "A4, листы встык" },
+                  { value: "a4-bleed", label: "A4, в обрез" },
+                  { value: "a0", label: "A0" },
+                  { value: "projector", label: "Проектор" },
+                ]}
+              />
+              <button
+                className={btnCls}
+                disabled={busy}
+                onClick={() => downloadFile(exportSettings.format, "pdf")}
+              >
+                Скачать PDF
+              </button>
+              <button
+                className={btnGhostCls}
+                disabled={busy}
+                onClick={() => downloadFile(exportSettings.format, "svg")}
+              >
+                SVG
+              </button>
+              <button
+                className={btnGhostCls}
+                disabled={busy}
+                onClick={() => downloadFile(exportSettings.format, "dxf")}
+              >
+                DXF
+              </button>
+              <Check
+                label="Отразить (проектор)"
+                checked={exportSettings.mirror}
+                onChange={(value) => setExportSettings({ mirror: value })}
+              />
+            </div>
+          )}
+          {pdfUrl && !pieces.length && (
             <a className={btnGhostCls} href={pdfUrl} download>
               Скачать PDF
             </a>
@@ -611,14 +754,19 @@ export function IntentClient() {
           {/* Бейдж происхождения: чья это форма и по чему она построена (гейт 26). */}
           {patternProvenance && <ProvenanceBadge provenance={patternProvenance} className="mb-3" />}
           <div className={stale ? "opacity-60" : undefined}>
-            <PatternCanvas
-              pieces={pieces}
-              highlightPieces={highlight}
-              mode="pieces"
-              dimensionLevel={dimensionLevel}
-              onDimensionLevelChange={setDimensionLevel}
-              focusPieceId={focusPieceId ?? undefined}
-            />
+            <ErrorBoundary
+              errorTitle="Чертёж не загрузился"
+              errorMessage="Попробуйте перестроить выкройку или обновить страницу."
+            >
+              <PatternCanvas
+                pieces={pieces}
+                highlightPieces={combinedHighlight}
+                mode="pieces"
+                dimensionLevel={dimensionLevel}
+                onDimensionLevelChange={setDimensionLevel}
+                focusPieceId={focusPieceId ?? undefined}
+              />
+            </ErrorBoundary>
           </div>
           <p className="text-xs text-ink-3">
             Печатайте без масштабирования: 100%, без «подгонки под страницу». В PDF есть
@@ -654,7 +802,7 @@ export function IntentClient() {
             <MaterialsPanel
               pieces={pieces}
               selectedPieceId={focusPieceId}
-              onSelectPiece={(pieceId) => setHighlight([pieceId])}
+              onSelectPiece={(pieceId) => setPanelHighlight([pieceId])}
               onFocusPiece={setFocusPieceId}
             />
           )}
@@ -665,7 +813,7 @@ export function IntentClient() {
               pieces={pieces}
               seams={seamCatalog ?? undefined}
               issues={qc?.issues ?? []}
-              onSelectPiece={(pieceId) => setHighlight([pieceId])}
+              onSelectPiece={(pieceId) => setPanelHighlight([pieceId])}
             />
           )}
 

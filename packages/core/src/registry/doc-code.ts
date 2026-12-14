@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-import { repoRoot, readRegistry } from "./paths";
+import { repoRoot, readRegistry } from "@shveyka/core/registry/paths";
 import type { Budgets, Manifest } from "./types";
 
 /**

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, readdirSync, realpathSync } from "node:fs";
 import { basename, join } from "node:path";
 
-import { repoRoot, readRegistry } from "./paths";
+import { repoRoot, readRegistry } from "@shveyka/core/registry/paths";
 import type { Suppliers } from "./types";
 
 /**

@@ -1,6 +1,28 @@
-import type { DesignSpec, GarmentId, SeamConstruction } from "@shveyka/core";
-import { PIVNICK_MEASUREMENTS, inchToMm, mmToInch } from "@shveyka/core";
+import type { DesignSpec, GarmentId, PatternFormat, SeamConstruction } from "@shveyka/core";
+import { inchToMm, mmToInch } from "@shveyka/core";
 import { DEFAULT_SEAM_ALLOWANCE_MM } from "@shveyka/core/registry/norms";
+
+/** Режим показа чертежа. */
+export type CanvasMode = "pieces" | "sheets";
+
+/** Уровень размерных подписей. */
+export type DimensionLevel = "bounds" | "edges" | "all";
+
+/** Профиль мерок, сохранённый в базе. */
+export type SavedProfile = {
+  units: "mm" | "cm" | "inch";
+  values: Record<string, number>;
+  source: string;
+  flags: string[];
+  shape?: {
+    type: "hourglass" | "pear" | "apple" | "rectangle" | "triangle";
+    hipProjection: "high" | "normal" | "low";
+    pelvisWidth: "wide" | "medium" | "narrow";
+  };
+};
+
+/** Формат выгрузки. */
+export type ExportFormat = PatternFormat;
 
 /**
  * Общие параметры студии.
@@ -64,6 +86,65 @@ export const SLOPER_GARMENTS = new Set<string>(["bodice-sloper"]);
 export const TROUSERS_GARMENTS = new Set<string>(["trousers"]);
 
 /**
+ * Изделия, у которых длину задают мерки, а не человек.
+ *
+ * У лифа и жакета длина корпуса считается из мерок спины, поэтому вопрос про
+ * длину в форме лишний. У брюк длина — это длина переда: она и есть мерка.
+ */
+export const LENGTH_FROM_MEASURES = new Set<string>(["waist", "jacket", "trousers"]);
+
+/**
+ * Панталоны: у них своя вторая мерка — от талии через бедро до колена, —
+ * и своя обработка пояса. В форме это другие поля, поэтому список отдельный.
+ */
+export const DRAWERS = new Set<string>(["drawers-child", "drawers-adult"]);
+
+/**
+ * Изделия без пояса: у комбинации его нет вовсе, спрашивать нечего.
+ */
+export const NO_WAISTBAND = new Set<string>(["slip"]);
+
+/** Длина комбинации по умолчанию: 40 дюймов — пример из книги (ICS 1926, стр. 5). */
+export const SLIP_DEFAULT_LENGTH_CM = 102;
+
+/**
+ * Мерки корпуса: лифу, жакету и ночной рубашке.
+ *
+ * Значения по умолчанию — книжная фигура Blair (горловина 12″, грудь 34″,
+ * спина 16″, ширина спины 11½″, плечо 5½″, пройма 8½″). Человек правит
+ * их под себя.
+ */
+export const TORSO_DEFAULTS = {
+  neck: 36,
+  bust: 86,
+  backLength: 40,
+  backWidth: 29,
+  shoulder: 14,
+  armhole: 21,
+};
+
+/**
+ * Мерки основа лифа, дюймы.
+ *
+ * Так их снимает книга («1½ дюйма ниже проймы»), и шаг ¼″ совпадает с
+ * книжной точностью. Поля пустые: книжные числа таблицы — это размеры
+ * одежды, а не мерки человека, подставлять их вместо замера нельзя.
+ * Это упрощённый набор для формы — полный набор в core (PIVNICK_MEASUREMENTS).
+ */
+export const PIVNICK_FORM_MEASUREMENTS = [
+  { key: "neckBase", labelRu: "Основание шеи", required: true, howToRu: "Вокруг основания шеи" },
+  { key: "bustWidth", labelRu: "Ширина груди", required: true, howToRu: "От бока до бока по линии груди" },
+  { key: "waistWidth", labelRu: "Ширина талии", required: true, howToRu: "От бока до бока по линии талии" },
+  { key: "hipWidth", labelRu: "Ширина бёдер", required: true, howToRu: "От бока до бока по линии бёдер" },
+  { key: "backWidth", labelRu: "Ширина спины", required: true, howToRu: "Поперёк лопаток" },
+  { key: "shoulder", labelRu: "Длина плеча", required: true, howToRu: "От шеи до плечевого шва" },
+  { key: "armhole", labelRu: "Глубина проймы", required: true, howToRu: "От подмышки до талии" },
+  { key: "underarmToDart", labelRu: "От подмышки до вытачки", required: false, howToRu: "1½ дюйма ниже проймы" },
+  { key: "neckBaseWidth", labelRu: "Основание шеи (ширина)", required: false, howToRu: "Так же, как основание шеи" },
+  { key: "backNeckToWaist", labelRu: "Длина спины до талии", required: false, howToRu: "От основания шеи до талии" },
+] as const;
+
+/**
  * Мерки основа лифа из формы студии, миллиметры.
  *
  * В форме мерки в дюймах — так их снимает книга («1½ дюйма ниже проймы»), и
@@ -74,7 +155,7 @@ export const TROUSERS_GARMENTS = new Set<string>(["trousers"]);
  */
 export function studioSloperMeasurements(inches: Record<string, number>): Record<string, number> {
   const result: Record<string, number> = {};
-  for (const def of PIVNICK_MEASUREMENTS) {
+  for (const def of PIVNICK_FORM_MEASUREMENTS) {
     const value = inches[def.key];
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       result[def.key] = inchToMm(value);
@@ -91,7 +172,7 @@ export function studioSloperMeasurements(inches: Record<string, number>): Record
  */
 export function sloperInchesFromProfile(mm: Record<string, number>): Record<string, number> {
   const result: Record<string, number> = {};
-  for (const def of PIVNICK_MEASUREMENTS) {
+  for (const def of PIVNICK_FORM_MEASUREMENTS) {
     const value = mm[def.key];
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       result[def.key] = mmToInch(value);

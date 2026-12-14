@@ -9,7 +9,11 @@
     "./pattern/*": "./src/pattern/*.ts",
     "./mockup/*": "./src/mockup/*.ts",
     "./registry/*": "./src/registry/*.ts",
-    "./supplier/*": "./src/supplier/*.ts"
+    "./supplier/*": "./src/supplier/*.ts",
+    "./pattern/version": "./src/pattern/version.ts",
+    "./registry/doc-code": "./src/registry/doc-code.ts",
+    "./registry/licenses": "./src/registry/licenses.ts",
+    "./registry/paths": "./src/registry/paths.ts"
   },
   "scripts": {
     "lint": "eslint src/",
