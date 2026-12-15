@@ -182,7 +182,14 @@ function segmentPoints(segment: PatternPiece["outline"][number]) {
 }
 
 const jacket = buildPatternSet({
-  spec: spec("jacket", 700),
+  spec: {
+    ...spec("jacket", 700),
+    garmentClass: "fitted-jacket",
+    dartPlacement: "waist",
+    sleeve: "set-in-1",
+    collar: "band",
+    closure: "center-front",
+  },
   measurements: TORSO_MEASURES,
 });
 const trousers = buildPatternSet({

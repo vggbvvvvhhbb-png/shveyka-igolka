@@ -158,6 +158,12 @@ export type PatternCanvasProps = {
    * целиком и сохраняется новой версией.
    */
   onHandleDrag?: (handleId: string, point: Point) => void;
+  /**
+   * Смена режима показа: детали отдельно / листы встык.
+   *
+   * Если задан — в тулбаре появляется переключатель режимов.
+   */
+  onModeChange?: (mode: CanvasMode) => void;
 };
 
 export function PatternCanvas({
@@ -168,6 +174,7 @@ export function PatternCanvas({
   showDimensions = true,
   dimensionLevel = "bounds",
   onDimensionLevelChange,
+  onModeChange,
   focusPieceId,
   showTileOverlay = false,
   fabricWidthMm = FABRIC_WIDTH_MM,
@@ -177,21 +184,26 @@ export function PatternCanvas({
 }: PatternCanvasProps) {
   // Вспомогательная функция для создания хеша контура детали.
   const computeOutlineHash = useCallback((outline: PatternPiece["outline"]): string => {
-    return outline.map((s) => {
-      if (s.kind === "line") {
-        return `line:${s.a.x.toFixed(1)}:${s.a.y.toFixed(1)}:${s.b.x.toFixed(1)}:${s.b.y.toFixed(1)}`;
-      } else if (s.kind === "arc") {
-        return `arc:${s.center.x.toFixed(1)}:${s.center.y.toFixed(1)}:${s.r.toFixed(1)}:${s.from.toFixed(1)}:${s.to.toFixed(1)}`;
-      } else if (s.kind === "bezier") {
-        return `bezier:${s.a.x.toFixed(1)}:${s.a.y.toFixed(1)}:${s.c1.x.toFixed(1)}:${s.c1.y.toFixed(1)}:${s.c2.x.toFixed(1)}:${s.c2.y.toFixed(1)}:${s.b.x.toFixed(1)}:${s.b.y.toFixed(1)}`;
-      }
-      return "unknown";
-    }).join('|');
+    return outline
+      .map((s) => {
+        if (s.kind === "line") {
+          return `line:${s.a.x.toFixed(1)}:${s.a.y.toFixed(1)}:${s.b.x.toFixed(1)}:${s.b.y.toFixed(1)}`;
+        } else if (s.kind === "arc") {
+          return `arc:${s.center.x.toFixed(1)}:${s.center.y.toFixed(1)}:${s.r.toFixed(1)}:${s.from.toFixed(1)}:${s.to.toFixed(1)}`;
+        } else if (s.kind === "bezier") {
+          return `bezier:${s.a.x.toFixed(1)}:${s.a.y.toFixed(1)}:${s.c1.x.toFixed(1)}:${s.c1.y.toFixed(1)}:${s.c2.x.toFixed(1)}:${s.c2.y.toFixed(1)}:${s.b.x.toFixed(1)}:${s.b.y.toFixed(1)}`;
+        }
+        return "unknown";
+      })
+      .join("|");
   }, []);
 
   // Общая раскладка: вычисляем один раз и используем в dimensionsCache и view.
   const layout = useMemo(() => {
-    const { placed } = layoutForPrint(pieces as PatternPiece[], { maxWidthMm: fabricWidthMm, gapMm: 20 });
+    const { placed } = layoutForPrint(pieces as PatternPiece[], {
+      maxWidthMm: fabricWidthMm,
+      gapMm: 20,
+    });
 
     let minX = Number.POSITIVE_INFINITY;
     let minY = Number.POSITIVE_INFINITY;
@@ -278,12 +290,18 @@ export function PatternCanvas({
 
     // Размерные подписи берём из кэша и фильтруем по уровню.
     const dimensions = showDimensions
-      ? placed
-          .flatMap((item) => {
-            const cacheKey = `${item.piece.id}:${item.outlineHash}:${item.dx.toFixed(1)}:${item.dy.toFixed(1)}:${dimensionLevel}:${fabricWidthMm}`;
-            const cached = dimensionsCache.get(cacheKey);
-            return cached ? cached.filter((d: { kind: string }) => dimensionVisibleAtLevel(dimensionLevel, d.kind as "width" | "height" | "edge" | "radius" | "angle")) : [];
-          })
+      ? placed.flatMap((item) => {
+          const cacheKey = `${item.piece.id}:${item.outlineHash}:${item.dx.toFixed(1)}:${item.dy.toFixed(1)}:${dimensionLevel}:${fabricWidthMm}`;
+          const cached = dimensionsCache.get(cacheKey);
+          return cached
+            ? cached.filter((d: { kind: string }) =>
+                dimensionVisibleAtLevel(
+                  dimensionLevel,
+                  d.kind as "width" | "height" | "edge" | "radius" | "angle"
+                )
+              )
+            : [];
+        })
       : [];
 
     return {
@@ -424,20 +442,29 @@ export function PatternCanvas({
   // Парный шов: для наведённого и для выбранного ребра.
   const hoverPartner = useMemo(
     () =>
-      hover ? seamPartner(pieces as PatternPiece[], { pieceId: hover.pieceId, edgeName: hover.edgeName }) : null,
+      hover
+        ? seamPartner(pieces as PatternPiece[], {
+            pieceId: hover.pieceId,
+            edgeName: hover.edgeName,
+          })
+        : null,
     [hover, pieces]
   );
   const selectedPartner = useMemo(
     () =>
       selected
-        ? seamPartner(pieces as PatternPiece[], { pieceId: selected.pieceId, edgeName: selected.edgeName })
+        ? seamPartner(pieces as PatternPiece[], {
+            pieceId: selected.pieceId,
+            edgeName: selected.edgeName,
+          })
         : null,
     [selected, pieces]
   );
 
   // Memoize selected partner piece name for display to avoid repeated .find() in JSX
   const selectedPartnerPieceName = useMemo(
-    () => selectedPartner ? pieces.find((p) => p.id === selectedPartner.pieceId)?.name ?? "" : "",
+    () =>
+      selectedPartner ? (pieces.find((p) => p.id === selectedPartner.pieceId)?.name ?? "") : "",
     [selectedPartner, pieces]
   );
 
@@ -855,6 +882,26 @@ export function PatternCanvas({
         >
           {tool === "measure" ? "Рулетка: включена" : "Рулетка"}
         </button>
+        {onModeChange && (
+          <span className="flex flex-wrap items-center gap-1">
+            <button
+              type="button"
+              className={btnGhostCls}
+              aria-pressed={mode === "pieces"}
+              onClick={() => onModeChange("pieces")}
+            >
+              Детали отдельно
+            </button>
+            <button
+              type="button"
+              className={btnGhostCls}
+              aria-pressed={mode === "sheets"}
+              onClick={() => onModeChange("sheets")}
+            >
+              Листы: встык, без наложений
+            </button>
+          </span>
+        )}
         {showDimensions && onDimensionLevelChange && (
           <span className="flex flex-wrap items-center gap-1 text-xs text-ink-3">
             <span>Размеры:</span>
@@ -1028,7 +1075,9 @@ export function PatternCanvas({
                                 r={handleRadiusMm}
                                 fill="var(--thread)"
                                 stroke={isFocused ? "var(--accent)" : "var(--paper)"}
-                                strokeWidth={isFocused ? STROKE_PX.highlight * 2 : STROKE_PX.highlight}
+                                strokeWidth={
+                                  isFocused ? STROKE_PX.highlight * 2 : STROKE_PX.highlight
+                                }
                                 vectorEffect="non-scaling-stroke"
                               />
                               {/* Индикатор фокуса: кольцо вокруг ручки */}

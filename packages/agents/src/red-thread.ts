@@ -688,14 +688,20 @@ export async function runRedThread(
   }
 
   // Pre-gate: проверка требований класса против объявленных параметров спецификации
-  const preGate = checkClassSpecPreGate(spec, requestedClass ?? undefined);
+  const preGate = checkClassSpecPreGate(spec, (requestedClass ?? null) as string | null);
   if (!preGate.ok) {
     for (const issue of preGate.issues) {
-      emit({ t: "qc", level: issue.level, code: issue.code, human: issue.human, pieces: issue.pieces });
+      emit({
+        t: "qc",
+        level: issue.level,
+        code: issue.code,
+        human: issue.human,
+        pieces: issue.pieces,
+      });
     }
     let failure = preGate.issues.map((i) => i.human).join("; ");
     if (preGate.suggestedClass) {
-      const suggestedLabel = garmentClassLabel(preGate.suggestedClass as any);
+      const suggestedLabel = garmentClassLabel(preGate.suggestedClass as GarmentClassId);
       failure += ` Рекомендуемый класс: «${suggestedLabel}». Уточните замысел или смените класс.`;
     } else {
       failure += ` Подходящего класса в базе нет. Уточните замысел.`;
@@ -771,7 +777,6 @@ export async function runRedThread(
 
   // Проверка QC: если есть ошибки — не публикуем и не выдаём «Готово»
   const hasErrors = qc.issues.some((issue) => issue.level === "error");
-  const hasWarnings = qc.issues.some((issue) => issue.level === "warn");
 
   if (hasErrors) {
     // Ошибки QC: изделие не выдано, причины в трассе

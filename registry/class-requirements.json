@@ -113,33 +113,33 @@
         "closure": ["none"],
         "silhouette": ["aline", "circle", "half-circle", "quarter-circle", "princess"]
       }
-    }
     },
-  "trousers": {
-    "label": "Брюки классические",
-    "requiredElements": ["waistband", "fly", "side-seam", "inseam", "crotch-dart"],
-    "rules": {
-      "inseam-min": {
-        "mm": 350,
-        "description": "Внутренний шаг минимум 350 мм: короче — шорты, не брюки."
+    "trousers": {
+      "label": "Брюки классические",
+      "requiredElements": ["waistband", "fly", "side-seam", "inseam", "crotch-dart"],
+      "rules": {
+        "inseam-min": {
+          "mm": 350,
+          "description": "Внутренний шаг минимум 350 мм: короче — шорты, не брюки."
+        },
+        "crotch-dart-or-taper": {
+          "description": "Минимум одна вытачка по сиденью или сужение в талии: без этого брюки — мешок."
+        },
+        "waistband-mandatory": {
+          "description": "Пояс обязателен: без пояса брюки не держатся на талии."
+        }
       },
-      "crotch-dart-or-taper": {
-        "description": "Минимум одна вытачка по сиденью или сужение в талии: без этого брюки — мешок."
+      "requiredSpec": {
+        "waistFinish": ["band"],
+        "closure": ["fly", "side-placket"],
+        "silhouette": ["straight"],
+        "dartPlacement": ["waist", "side"]
       },
-      "waistband-mandatory": {
-        "description": "Пояс обязателен: без пояса брюки не держатся на талии."
+      "forbiddenSpec": {
+        "waistFinish": ["elastic", "none"],
+        "closure": ["none"],
+        "dartPlacement": ["none"]
       }
-    },
-    "requiredSpec": {
-      "waistFinish": ["band"],
-      "closure": ["fly", "side-placket"],
-      "silhouette": ["straight"],
-      "dartPlacement": ["waist", "side"]
-    },
-    "forbiddenSpec": {
-      "waistFinish": ["elastic", "none"],
-      "closure": ["none"],
-      "dartPlacement": ["none"]
     }
   }
 }

@@ -14,6 +14,7 @@ import {
   type DeclaredSeamSide,
 } from "@shveyka/core/supplier/seam-graph";
 import { checkContourHealth } from "@shveyka/core/pattern/contour";
+import { GARMENT_CLASSES } from "@shveyka/core/pattern/garmentClass";
 import {
   RIGHT_ANGLE_DEG,
   STRAIGHT_ANGLE_DEG,
@@ -474,7 +475,7 @@ export function checkHemMin(
   if (spec?.garment === "trousers") return [];
   // Жакет с застёжкой — путь надевания через застёжку (G7), размах низа не
   // ограничивается правилом юбки.
-  if ((spec?.garment === "jacket" || spec?.garment === "coat") && spec?.closure !== "none") {
+  if (spec?.garment === "jacket" && spec?.closure !== "none") {
     return [];
   }
   const issues: QcIssue[] = [];
@@ -499,10 +500,7 @@ export function checkHemMin(
   if (sweep < required) {
     // Существительное из ярлыка класса, не «юбка» hardcoded
     const classLabel = spec?.garmentClass
-      ? (() => {
-          const { GARMENT_CLASSES } = require("@shveyka/core/pattern/garmentClass");
-          return GARMENT_CLASSES[spec.garmentClass as keyof typeof GARMENT_CLASSES]?.label ?? "изделие";
-        })()
+      ? (GARMENT_CLASSES[spec.garmentClass as keyof typeof GARMENT_CLASSES]?.label ?? "изделие")
       : "изделие";
     issues.push({
       level: "warn",

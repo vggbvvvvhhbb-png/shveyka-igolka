@@ -44,6 +44,7 @@ export type ClassRequirement = {
     closure: string[];
     dartPlacement: string[];
     silhouette: string[];
+    waistFinish: string[];
   }>;
   /** Запрещённые параметры спецификации для этого класса. */
   forbiddenSpec?: Partial<{
@@ -52,6 +53,7 @@ export type ClassRequirement = {
     closure: string[];
     dartPlacement: string[];
     silhouette: string[];
+    waistFinish: string[];
   }>;
 };
 
@@ -457,7 +459,7 @@ function waistYAt(segment: Segment, x: number): number | null {
 export function checkClassSpecPreGate(
   spec: DesignSpec,
   requestedClass: string | null
-): { ok: boolean; issues: QcIssue[]; suggestedClass?: string } {
+): { ok: boolean; issues: QcIssue[]; suggestedClass?: string | null } {
   const issues: QcIssue[] = [];
 
   if (!requestedClass) return { ok: true, issues: [] };
@@ -507,7 +509,11 @@ export function checkClassSpecPreGate(
   // Проверка запрещённых параметров спецификации
   if (requirement.forbiddenSpec) {
     const forb = requirement.forbiddenSpec;
-    if (forb.dartPlacement && spec.dartPlacement && forb.dartPlacement.includes(spec.dartPlacement)) {
+    if (
+      forb.dartPlacement &&
+      spec.dartPlacement &&
+      forb.dartPlacement.includes(spec.dartPlacement)
+    ) {
       issues.push({
         level: "error",
         code: "CLASS_SUBSTITUTION",
@@ -522,8 +528,7 @@ export function checkClassSpecPreGate(
       issues.push({
         level: "error",
         code: "CLASS_SUBSTITUTION",
-        human:
-          `Для класса «${requirement.label}» не допускается силуэт «${spec.silhouette}».`,
+        human: `Для класса «${requirement.label}» не допускается силуэт «${spec.silhouette}».`,
         pieces: [],
         source: { book: "class-requirements.json", page: 1 },
       });
@@ -578,12 +583,19 @@ function findCompatibleClass(spec: DesignSpec, excludeClass: string): string | n
       const req = requirement.requiredSpec;
       if (req.sleeve && spec.sleeve && !req.sleeve.includes(spec.sleeve)) compatible = false;
       if (req.closure && spec.closure && !req.closure.includes(spec.closure)) compatible = false;
-      if (req.silhouette && spec.silhouette && !req.silhouette.includes(spec.silhouette)) compatible = false;
+      if (req.silhouette && spec.silhouette && !req.silhouette.includes(spec.silhouette))
+        compatible = false;
     }
     if (requirement.forbiddenSpec) {
       const forb = requirement.forbiddenSpec;
-      if (forb.dartPlacement && spec.dartPlacement && forb.dartPlacement.includes(spec.dartPlacement)) compatible = false;
-      if (forb.silhouette && spec.silhouette && forb.silhouette.includes(spec.silhouette)) compatible = false;
+      if (
+        forb.dartPlacement &&
+        spec.dartPlacement &&
+        forb.dartPlacement.includes(spec.dartPlacement)
+      )
+        compatible = false;
+      if (forb.silhouette && spec.silhouette && forb.silhouette.includes(spec.silhouette))
+        compatible = false;
     }
 
     if (compatible) return classId;

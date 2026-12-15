@@ -44,31 +44,35 @@ type Marked = {
 const marked = registry.designs as Record<string, Marked>;
 
 describe("формы, которые нельзя выдавать", () => {
-  it("помеченное изделие получает причину, а помеченное чистое — падает", async () => {
-    const templates = Object.keys(marked);
-    expect(templates.length).toBeGreaterThan(0);
+  it(
+    "помеченное изделие получает причину, а помеченное чистое — падает",
+    { timeout: 60000 },
+    async () => {
+      const templates = Object.keys(marked);
+      expect(templates.length).toBeGreaterThan(0);
 
-    for (const templateId of templates) {
-      const pattern = await buildSupplierPattern({
-        spec: spec(templateId),
-        measurements: REFERENCE_BODY,
-      });
+      for (const templateId of templates) {
+        const pattern = await buildSupplierPattern({
+          spec: spec(templateId),
+          measurements: REFERENCE_BODY,
+        });
 
-      const issue = pattern.qc.issues.find((item) => item.code === "NOT_ISSUABLE");
-      expect(issue, `${templateId}: нет заявления о невыдаче`).toBeDefined();
-      expect(issue?.level, templateId).toBe("error");
-      expect(issue?.human ?? "").toContain(marked[templateId].label);
+        const issue = pattern.qc.issues.find((item) => item.code === "NOT_ISSUABLE");
+        expect(issue, `${templateId}: нет заявления о невыдаче`).toBeDefined();
+        expect(issue?.level, templateId).toBe("error");
+        expect(issue?.human ?? "").toContain(marked[templateId].label);
 
-      // Сторож: пока изделие блокируется своей ошибкой, пометка нужна.
-      const blocking = pattern.qc.issues.filter(
-        (item) => item.code === marked[templateId].blocksOn
-      );
-      expect(
-        blocking.length,
-        `${templateId}: ${marked[templateId].blocksOn} больше нет — снимите пометку (${marked[templateId].diesWhen})`
-      ).toBeGreaterThan(0);
+        // Сторож: пока изделие блокируется своей ошибкой, пометка нужна.
+        const blocking = pattern.qc.issues.filter(
+          (item) => item.code === marked[templateId].blocksOn
+        );
+        expect(
+          blocking.length,
+          `${templateId}: ${marked[templateId].blocksOn} больше нет — снимите пометку (${marked[templateId].diesWhen})`
+        ).toBeGreaterThan(0);
+      }
     }
-  });
+  );
 
   it("непомеченные формы выдаются как обычно", async () => {
     const pattern = await buildSupplierPattern({

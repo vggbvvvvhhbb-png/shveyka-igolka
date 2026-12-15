@@ -2,6 +2,9 @@ import { describe, expect, it, vi } from "vitest";
 import type { ChatTurn } from "@shveyka/core/ai/llm";
 import type { Source } from "@shveyka/core/ai/source";
 import { runRedThread, type RedThreadDeps, type RedThreadInput } from "./red-thread";
+import { detectGarmentClass } from "@shveyka/core/pattern/garmentClass";
+import { checkClassSpecPreGate } from "@shveyka/pattern/qc/class-requirements";
+import { DesignSpecSchema } from "@shveyka/core/pattern/contracts";
 
 /**
  * Проверки «красной нити».
@@ -316,7 +319,14 @@ describe("красная нить: класс не подменяется", () =
   it("план того же класса принимается", async () => {
     const result = await run(
       { analyze: async () => answerWithPlan(PENCIL_SKIRT_PLAN) },
-      { intent: pencilIntent }
+      {
+        intent: pencilIntent,
+        spec: {
+          waistFinish: "band",
+          dartPlacement: "waist",
+          silhouette: "straight",
+        },
+      }
     );
 
     expect(result.failure).toBeNull();
@@ -334,7 +344,14 @@ describe("красная нить: класс не подменяется", () =
           return answerWithPlan(PENCIL_SKIRT_PLAN);
         },
       },
-      { intent: pencilIntent }
+      {
+        intent: pencilIntent,
+        spec: {
+          waistFinish: "band",
+          dartPlacement: "waist",
+          silhouette: "straight",
+        },
+      }
     );
 
     expect(requests[0].length).toBeGreaterThan(1);
@@ -346,13 +363,20 @@ describe("красная нить: класс не подменяется", () =
 
   it("объявление модели — не доказательство: подмену ловит контролёр по геометрии", async () => {
     // Модель объявила тот же класс, что просили, — предварительная проверка
-    // прошла. Но построено полотнище с расклешем: ни пояса, ни сужения по
-    // талии у юбки-карандаш нет. Настоящая проверка — по построенным деталям,
+    // прошла (spec соответствует классу). Но построено полотнище с расклешем:
+    // нет сужения по талии у юбки-карандаш. Настоящая проверка — по геометрии,
     // а не по слову модели.
     const sameClass = { ...VALID_PLAN, garmentClass: "pencil-skirt" };
     const result = await run(
       { analyze: async () => answerWithPlan(sameClass) },
-      { intent: pencilIntent }
+      {
+        intent: pencilIntent,
+        spec: {
+          waistFinish: "band",
+          dartPlacement: "waist",
+          silhouette: "straight",
+        },
+      }
     );
 
     const substitution = result.pattern?.qc.issues.find(
@@ -660,14 +684,14 @@ describe("красная нить: жакет прямой/коробчатый 
   };
 
   it("класс boxy-jacket распознаётся по замыслу с негативными ограничениями", () => {
-    const { detectGarmentClass } = require("@shveyka/core/pattern/garmentClass");
+    // Using static import: detectGarmentClass
     const detected = detectGarmentClass(boxyJacketIntent);
     expect(detected).toBe("boxy-jacket");
   });
 
   it("pre-gate пропускает спецификацию без вытачек для boxy-jacket", async () => {
-    const { checkClassSpecPreGate } = require("@shveyka/pattern/qc/class-requirements");
-    const { DesignSpecSchema } = require("@shveyka/core/pattern/contracts");
+    // Using static import: checkClassSpecPreGate
+    // Using static import: DesignSpecSchema
 
     const spec = DesignSpecSchema.parse({
       garment: "custom",
@@ -690,8 +714,8 @@ describe("красная нить: жакет прямой/коробчатый 
   });
 
   it("pre-gate блокирует fitted-jacket при dartPlacement: none", async () => {
-    const { checkClassSpecPreGate } = require("@shveyka/pattern/qc/class-requirements");
-    const { DesignSpecSchema } = require("@shveyka/core/pattern/contracts");
+    // Using static import: checkClassSpecPreGate
+    // Using static import: DesignSpecSchema
 
     const spec = DesignSpecSchema.parse({
       garment: "custom",
@@ -755,8 +779,8 @@ describe("красная нить: жакет прямой/коробчатый 
 describe("красная нить: негативные ограничения и переклассификация", () => {
   /** Замысел 1: «брюки без вытачек» → должен переклассифицироваться или отказать. */
   it("негативное ограничение 'без вытачек' для брюк вызывает pre-gate", async () => {
-    const { checkClassSpecPreGate } = require("@shveyka/pattern/qc/class-requirements");
-    const { DesignSpecSchema } = require("@shveyka/core/pattern/contracts");
+    // Using static import: checkClassSpecPreGate
+    // Using static import: DesignSpecSchema
 
     const spec = DesignSpecSchema.parse({
       garment: "custom",
@@ -782,8 +806,8 @@ describe("красная нить: негативные ограничения �
 
   /** Замысел 2: «платье без застёжки» → переклассификация в straight-dress. */
   it("отсутствие застёжки для shirt-dress вызывает переклассификацию", async () => {
-    const { checkClassSpecPreGate } = require("@shveyka/pattern/qc/class-requirements");
-    const { DesignSpecSchema } = require("@shveyka/core/pattern/contracts");
+    // Using static import: checkClassSpecPreGate
+    // Using static import: DesignSpecSchema
 
     const spec = DesignSpecSchema.parse({
       garment: "custom",
@@ -809,8 +833,8 @@ describe("красная нить: негативные ограничения �
 
   /** Замысел 3: «юбка без пояса» → переклассификация в gored-skirt или a-line-dress. */
   it("отсутствие пояса для pencil-skirt вызывает переклассификацию", async () => {
-    const { checkClassSpecPreGate } = require("@shveyka/pattern/qc/class-requirements");
-    const { DesignSpecSchema } = require("@shveyka/core/pattern/contracts");
+    // Using static import: checkClassSpecPreGate
+    // Using static import: DesignSpecSchema
 
     const spec = DesignSpecSchema.parse({
       garment: "custom",
